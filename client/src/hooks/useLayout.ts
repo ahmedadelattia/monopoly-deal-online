@@ -1,40 +1,34 @@
-import { useState, useEffect } from "react";
+import { useSyncExternalStore } from "react";
 
 /**
- * Layout mode picked by viewport width.
+ * Table arrangement, picked from width and height together.
  *
- * - `compact` (<1024px): mobile/tablet. Carousel, bottom-sheet dialogs,
- *   single-column flow.
- * - `table` (≥1024px): desktop. Around-the-table layout with the gold
- *   platter, opponent rail, deck/discard center.
- *
- * Components should NOT sniff `window.innerWidth` directly — go through
- * this hook so the breakpoint is defined in one place.
+ * - `phone`: one opponent board at a time, chosen from tabs.
+ * - `split`: short landscape screens. Opponents beside your side, not above.
+ * - `wide`:  every opponent at once.
+ * - `rail`:  wide, plus a side rail with the piles and the event log.
  */
-export type LayoutMode = "compact" | "table";
+export type LayoutMode = "phone" | "split" | "wide" | "rail";
 
-const TABLE_MIN_WIDTH = 1024;
-
-function pickMode(): LayoutMode {
-  if (typeof window === "undefined") return "table"; // SSR safe default
-  return window.innerWidth >= TABLE_MIN_WIDTH ? "table" : "compact";
+export function pickLayout(w: number, h: number): LayoutMode {
+  if (h < 560 && w > h) return "split";
+  if (w < 700) return "phone";
+  return w >= 1100 ? "rail" : "wide";
 }
 
+const subscribe = (notify: () => void) => {
+  window.addEventListener("resize", notify);
+  return () => window.removeEventListener("resize", notify);
+};
+const read = () => pickLayout(window.innerWidth, window.innerHeight);
+
 export function useLayout(): LayoutMode {
-  const [mode, setMode] = useState<LayoutMode>(pickMode);
+  return useSyncExternalStore(subscribe, read);
+}
 
-  useEffect(() => {
-    let raf = 0;
-    const onResize = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => setMode(pickMode()));
-    };
-    window.addEventListener("resize", onResize);
-    return () => {
-      window.removeEventListener("resize", onResize);
-      cancelAnimationFrame(raf);
-    };
-  }, []);
+const readShort = () => window.innerWidth < 700 && window.innerHeight < 620;
 
-  return mode;
+/** Small phones, where full set blocks would push the hand off screen. */
+export function useSmallPhone(): boolean {
+  return useSyncExternalStore(subscribe, readShort);
 }

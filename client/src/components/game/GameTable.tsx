@@ -1,61 +1,58 @@
-import { useState, useCallback, useEffect, useRef } from "react";
-import type { Card, ClientGameState, PropertyColor } from "../../types/game";
+import { useCallback, useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
 import {
-  GamePhase,
-  TurnPhase,
   CardType,
-  PropertyColor as PropertyColorEnum,
-  isSetComplete,
-  getPropertyColorLabel,
+  GamePhase,
+  PropertyColor,
+  TurnPhase,
+  completeSetCount,
+  mustAnswer,
+  openChains,
+  type Card,
+  type ClientGameState,
+  type GameEvent,
+  type PropertySet,
 } from "../../types/game";
-import { useSoundSettings, useSoundManager } from "../../hooks/useSoundManager";
+import { useSoundManager, useSoundSettings } from "../../hooks/useSoundManager";
 import { useTurnTimer } from "../../hooks/useTurnTimer";
 import { useGameStore } from "../../hooks/useGameStore";
-import { useI18n } from "../../i18n";
-import { fmt } from "../../i18n/format";
-import { getTheme } from "../../theme/colors";
-import { validateActionCard } from "../../utils/card-validation";
-import { PlayerTurnBar } from "./PlayerTurnBar";
-import { CardActionDialog } from "./CardActionDialog";
-import { ActionPrompt } from "./ActionPrompt";
-import { EndGameSummary } from "./EndGameSummary";
-import { WildcardFlipDialog } from "./WildcardFlipDialog";
-import { RainbowGroupDialog } from "./RainbowGroupDialog";
-import { WildcardAssignmentPrompt } from "./WildcardAssignmentPrompt";
-import { DevTools } from "../dev/DevTools";
-import { SettingsPanel } from "./SettingsPanel";
-import { CreditsModal } from "../common/CreditsModal";
-import { ShareModal } from "./ShareModal";
+import { useHandLimit } from "../../hooks/useHandLimit";
+import { useLayout, useSmallPhone } from "../../hooks/useLayout";
 import { useModalParam } from "../../hooks/useModalParam";
-import { TopBar } from "./layout/Chrome";
-import { GameTableDesktop } from "./layout/GameTableDesktop";
-import { GameTableCompact } from "./layout/GameTableCompact";
-import { useLayout } from "../../hooks/useLayout";
+import { usePointerCardDrag } from "../../hooks/usePointerCardDrag";
+import type { TouchDropSpec } from "../../utils/drop-zone";
+import { isProperty, isRainbow, useCardText } from "../../utils/card-text";
+import { fmt } from "../../i18n/format";
+import { DevTools } from "../dev/DevTools";
+import { CreditsModal } from "../common/CreditsModal";
+import { GameRulesModal } from "../common/GameRulesModal";
+import { Sheet } from "../common/Sheet";
+import { GameCard } from "../cards/GameCard";
+import { ActionNotice } from "./ActionNotice";
+import { ColorPicker } from "./ColorPicker";
+import { EndGameSummary } from "./EndGameSummary";
+import { EventLog, Piles } from "./EventLog";
+import { Hand } from "./Hand";
+import { Opponents } from "./Opponents";
+import { GroupSheet, PlaySheet } from "./PlaySheet";
+import { ResponseSheet } from "./ResponseSheet";
+import { ScrollArea } from "./ScrollArea";
+import { BankBlock, BankChip, SetBlock, SetChip } from "./SetBlock";
+import { SettingsPanel } from "./SettingsPanel";
+import { ShareModal } from "./ShareModal";
+import { StatusStrip, type TurnView } from "./StatusStrip";
+import { TopBar } from "./TopBar";
+import { rainbowColors, setCards, whyNot } from "./rules";
 
 interface GameTableProps {
   gameState: ClientGameState;
-  /** Empty for spectators — they match no player, so no hand is shown. */
+  /** Empty for spectators: they match no player, so no hand is shown. */
   playerId: string;
   isSpectating?: boolean;
-  sessionStats?: {
-    wins: number;
-    losses: number;
-    streak: number;
-    gamesPlayed: number;
-  };
+  sessionStats?: { wins: number; losses: number; streak: number; gamesPlayed: number };
   onPlayToBank: (cardId: string) => void;
-  onPlayToProperty: (
-    cardId: string,
-    color: PropertyColor,
-    groupWithUnassigned?: boolean,
-    createNewSet?: boolean,
-  ) => void;
+  onPlayToProperty: (cardId: string, color: PropertyColor, groupWithUnassigned?: boolean, createNewSet?: boolean) => void;
   onPlayAction: (payload: Record<string, unknown>) => void;
-  onRearrangeProperty?: (
-    cardId: string,
-    toColor: PropertyColor,
-    createNewSet?: boolean,
-  ) => void;
+  onRearrangeProperty?: (cardId: string, toColor: PropertyColor, createNewSet?: boolean) => void;
   onAssignReceivedWildcard?: (cardId: string, color: PropertyColor) => void;
   onEndTurn: () => void;
   onDiscardCards: (cardIds: string[]) => void;
@@ -66,660 +63,373 @@ interface GameTableProps {
   onReturnToLobby?: () => void;
   onGoHome?: () => void;
   onResign?: () => void;
-  musicControls?: {
-    isPlaying: boolean;
-    onToggle: () => void;
-    onNext: () => void;
-  };
-  onDevInjectCard?: (
-    cardType: CardType,
-    targetPlayerId: string,
-    colors?: PropertyColor[],
-  ) => void;
+  musicControls?: { isPlaying: boolean; onToggle: () => void; onNext: () => void };
+  onDevInjectCard?: (cardType: CardType, targetPlayerId: string, colors?: PropertyColor[]) => void;
   onDevGiveCompleteSet?: (color: PropertyColor, targetPlayerId: string) => void;
   onDevSetMoney?: (amount: number, targetPlayerId: string) => void;
 }
 
-export function GameTable({
-  gameState,
-  playerId,
-  isSpectating = false,
-  sessionStats,
-  onPlayToBank,
-  onPlayToProperty,
-  onPlayAction,
-  onRearrangeProperty,
-  onAssignReceivedWildcard,
-  onEndTurn,
-  onDiscardCards,
-  onPayWithCards,
-  onJustSayNo,
-  onAcceptAction,
-  onRematch,
-  onReturnToLobby,
-  onGoHome,
-  onResign,
-  musicControls,
-  onDevInjectCard,
-  onDevGiveCompleteSet,
-  onDevSetMoney,
-}: GameTableProps) {
-  const { t } = useI18n();
-  const [selectedCard, setSelectedCard] = useState<Card | null>(null);
-  // With tap-to-confirm on: the hand card tapped once, waiting for the
-  // second tap that plays it.
-  const [armedCardId, setArmedCardId] = useState<string | null>(null);
-  const { modal, open: openModal, close: closeModal } = useModalParam();
-  const showSettings = modal === "settings";
-  const [showDevTools, setShowDevTools] = useState(false);
-  const [shakingCardId, setShakingCardId] = useState<string | null>(null);
-  const [wildcardFlipData, setWildcardFlipData] = useState<{
-    card: Card;
-    currentColor: PropertyColor;
-  } | null>(null);
-  const [rainbowDropData, setRainbowDropData] = useState<{ card: Card } | null>(
-    null,
-  );
-  const [draggingCard, setDraggingCard] = useState<Card | null>(null);
-  const { sfxEnabled, toggleSfx } = useSoundSettings();
-  const { play } = useSoundManager();
-  const { theme, useSocialistTheme, setToast, tapToConfirm } = useGameStore();
-  const themeData = getTheme(theme);
-  const layoutMode = useLayout();
-  const playerRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const headerRef = useRef<HTMLDivElement>(null);
-  const turnControlsRef = useRef<HTMLDivElement>(null);
-  const cardHandRef = useRef<HTMLDivElement>(null);
-
-  const me = gameState.players.find((p) => p.id === playerId);
-
-  // Recalculate layout on window resize
-  useEffect(() => {
-    const calculateHeight = () => {
-      // Trigger re-render on resize
-    };
-
-    calculateHeight();
-    window.addEventListener("resize", calculateHeight);
-
-    const resizeObserver = new ResizeObserver(calculateHeight);
-    if (headerRef.current) resizeObserver.observe(headerRef.current);
-    if (turnControlsRef.current)
-      resizeObserver.observe(turnControlsRef.current);
-    if (cardHandRef.current) resizeObserver.observe(cardHandRef.current);
-
-    return () => {
-      window.removeEventListener("resize", calculateHeight);
-      resizeObserver.disconnect();
-    };
-  }, []);
-
-  // Check if selected card is still in hand
-  const isCardStillInHand =
-    selectedCard && me?.hand?.some((c) => c.id === selectedCard.id);
-
-  // Auto-close dialog if card is no longer in hand
-  useEffect(() => {
-    if (selectedCard && !isCardStillInHand) {
-      console.log("[GameTable] Card no longer in hand, closing dialog");
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSelectedCard(null);
-    }
-  }, [selectedCard, isCardStillInHand]);
-  const opponents = gameState.players.filter((p) => p.id !== playerId);
-  const isMyTurn = gameState.turn?.playerId === playerId;
-  // If the turn ends while a dialog/prompt is open (e.g. the player
-  // started picking targets for a Force Deal but ran out the clock),
-  // close the dialog and toast a clear message instead of leaving an
-  // orphaned prompt over a turn that's no longer ours.
-  useEffect(() => {
-    // A card picked last turn must not play on the first tap of the next.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setArmedCardId(null);
-    if (selectedCard && !isMyTurn) {
-      console.log("[GameTable] Turn ended while dialog open, closing");
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSelectedCard(null);
-      setToast(t.game.timesUp);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isMyTurn]);
-  const turnPhase = gameState.turn?.phase;
-  const cardsPlayed = gameState.turn?.cardsPlayed ?? 0;
-  const timeLeft = useTurnTimer(
-    gameState.phase === GamePhase.Finished
-      ? null
-      : (gameState.turn?.expiresAt ?? null),
-    gameState.phase === GamePhase.Finished
-      ? null
-      : (gameState.turn?.pausedTimeLeft ?? null),
-    gameState.serverNow,
-    play,
-  );
-  const pendingAction = gameState.turn?.pendingAction;
-  const pendingWildcardAssignment =
-    gameState.turn?.pendingWildcardAssignments?.[0] ||
-    gameState.turn?.pendingWildcardAssignment;
-  const hasResigned = me?.connected === false;
-
-  const [isDiscarding, setIsDiscarding] = useState(false);
-
-  useEffect(() => {
-    if (!isMyTurn) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setIsDiscarding(false);
-    }
-  }, [isMyTurn]);
-
-  const hasTooManyCards =
-    isMyTurn &&
-    me &&
-    me.hand &&
-    gameState.settings.maxHandSize !== 999 &&
-    me.hand.length > gameState.settings.maxHandSize;
-
-  const needsDiscard = hasTooManyCards && (cardsPlayed >= 3 || isDiscarding);
-
-  const handleEndTurn = useCallback(() => {
-    if (hasTooManyCards) {
-      setIsDiscarding(true);
-    } else {
-      onEndTurn();
-    }
-  }, [hasTooManyCards, onEndTurn]);
-
-  const handleCardClick = (card: Card) => {
-    console.log("[GameTable] handleCardClick", {
-      cardType: card.type,
-      cardId: card.id,
-      isMyTurn,
-      turnPhase,
-      needsDiscard,
-    });
-
-    if (!isMyTurn) return;
-    if (turnPhase === TurnPhase.ActionPending) return;
-
-    if (needsDiscard) {
-      onDiscardCards([card.id]);
-      if (
-        me &&
-        me.hand &&
-        me.hand.length - 1 <= gameState.settings.maxHandSize
-      ) {
-        if (cardsPlayed >= 3 || isDiscarding) {
-          onEndTurn();
-        }
-      }
-      return;
-    }
-
-    // Only pure money cards can be clicked to bank
-    // Action cards need to show the dialog even if they CAN be banked
-    const isPureMoneyCard = card.type === CardType.Money;
-
-    if (isPureMoneyCard) {
-      onPlayToBank(card.id);
-      return;
-    }
-
-    // For property cards with single color, auto-play to property
-    if (
-      card.type === CardType.Property &&
-      card.colors &&
-      card.colors.length === 1
-    ) {
-      onPlayToProperty(card.id, card.colors[0]);
-      return;
-    }
-
-    // Just Say No cannot be played as an action on your turn, only banked
-    // We don't want to show the action dialog for it, just shake it to indicate
-    // it should be dragged to the bank if they want to bank it.
-    if (card.type === CardType.JustSayNo) {
-      setToast(
-        fmt(t.cardActions.justSayNoOnlyInResponse, {
-          card: useSocialistTheme
-            ? t.socialist.counterIntelligence.replace("!", "")
-            : t.actions.justSayNo,
-          action: useSocialistTheme
-            ? t.socialist.action
-            : t.cardFaces.action.toLowerCase(),
-        }),
-      );
-      setShakingCardId(card.id);
-      play("error");
-      setTimeout(() => setShakingCardId(null), 300);
-      return;
-    }
-
-    // Validate action cards before opening dialog
-    const validatableCardTypes = [
-      CardType.DealBreaker,
-      CardType.SlyDeal,
-      CardType.ForceDeal,
-      CardType.RentDual,
-      CardType.RentWild,
-      CardType.House,
-      CardType.Hotel,
-      CardType.DoubleTheRent,
-    ];
-    const isActionCard = validatableCardTypes.some(
-      (type) => type === card.type,
-    );
-
-    if (isActionCard) {
-      const validation = validateActionCard(
-        card,
-        gameState,
-        playerId,
-        useSocialistTheme,
-      );
-      if (!validation.valid) {
-        // Show error feedback
-        setToast(validation.reason || t.game.cannotPlay);
-        setShakingCardId(card.id);
-        play("error");
-        setTimeout(() => setShakingCardId(null), 300);
-        return;
-      }
-    }
-
-    // For all other cards (action cards, wildcards), show dialog for selection
-    console.log("[GameTable] Opening dialog for card", card.id);
-    setSelectedCard(card);
-  };
-
-  // A tap on a card in the hand. With tap-to-confirm on, the first tap only
-  // picks the card out, so nothing is played by a stray touch; tapping it
-  // again plays it. Drops go straight to handleCardClick and are unaffected.
-  const handleHandCardTap = (card: Card) => {
-    if (tapToConfirm && armedCardId !== card.id) {
-      if (isMyTurn && turnPhase !== TurnPhase.ActionPending) {
-        setArmedCardId(card.id);
-      }
-      return;
-    }
-    setArmedCardId(null);
-    handleCardClick(card);
-  };
-
-  // Only while it's still in the hand — a card played by dragging leaves
-  // its id behind.
-  const armedCard = armedCardId
-    ? (me?.hand?.find((c) => c.id === armedCardId) ?? null)
-    : null;
-
-  const handlePlayToProperty = useCallback(
-    (
-      cardId: string,
-      color: PropertyColor,
-      groupWithUnassigned?: boolean,
-      createNewSet?: boolean,
-    ) => {
-      onPlayToProperty(cardId, color, groupWithUnassigned, createNewSet);
-      setSelectedCard(null);
-    },
-    [onPlayToProperty],
-  );
-
-  const handlePlayAction = useCallback(
-    (payload: Record<string, unknown>) => {
-      console.log("[GameTable] handlePlayAction called", payload);
-      onPlayAction(payload);
-      console.log("[GameTable] Setting selectedCard to null");
-      setSelectedCard(null);
-    },
-    [onPlayAction],
-  );
-
-  const handleWildcardClick = useCallback(
-    (card: Card, currentColor: PropertyColor) => {
-      if (!isMyTurn) return;
-      setWildcardFlipData({ card, currentColor });
-    },
-    [isMyTurn],
-  );
-
-  const handleWildcardFlip = useCallback(
-    (newColor: PropertyColor) => {
-      if (!wildcardFlipData || !onRearrangeProperty) return;
-      // Send REARRANGE_PROPERTY message
-      onRearrangeProperty(wildcardFlipData.card.id, newColor);
-      setWildcardFlipData(null);
-    },
-    [wildcardFlipData, onRearrangeProperty],
-  );
-
-  const handleRainbowDropConfirm = useCallback(
-    (color: PropertyColor, createNewSet: boolean, wildcardIds: string[]) => {
-      if (!rainbowDropData) return;
-      const cardId = rainbowDropData.card.id;
-
-      // Play the card
-      onPlayToProperty(cardId, color, false, createNewSet);
-
-      // Move the wildcards
-      if (onRearrangeProperty) {
-        wildcardIds.forEach((id) => {
-          onRearrangeProperty(id, color, false);
-        });
-      }
-
-      setRainbowDropData(null);
-    },
-    [rainbowDropData, onPlayToProperty, onRearrangeProperty],
-  );
-
-  // ── Unified drop callbacks for pointer-drag (used by CardHand) ──
-  // These must be defined before the early return for GamePhase.Finished
-  // so the hook count is stable across renders (Rules of Hooks).
-  const handleDropToProperty = useCallback(
-    (card: Card, color: PropertyColor) => {
-      if (
-        card.type !== CardType.Property &&
-        card.type !== CardType.PropertyWildcard &&
-        card.type !== CardType.House &&
-        card.type !== CardType.Hotel
-      ) {
-        setToast(
-          fmt(t.cardActions.onlyPropertyCards, {
-            property: useSocialistTheme
-              ? t.socialist.property
-              : t.cardTypes.property.toLowerCase(),
-          }),
-        );
-        return;
-      }
-      onPlayToProperty(card.id, color);
-    },
-    [onPlayToProperty, setToast],
-  );
-
-  const handleCreateNewSet = useCallback(
-    (card: Card) => {
-      // Wildcards / rainbow cards have no inherent single color — defer
-      // to the tap-to-play dialog (CardActionDialog) which lets the
-      // player pick a color.
-      if (card.type !== CardType.Property) {
-        handleCardClick(card);
-        return;
-      }
-      const color = card.colors?.[0];
-      if (!color || color === PropertyColorEnum.Unassigned) return;
-      // Block creating a new set if there's already an incomplete
-      // same-color set on the table.
-      const existing = me?.properties.find(
-        (s) => s.color === color && !isSetComplete(s),
-      );
-      if (existing) {
-        const label = getPropertyColorLabel(t, color, !!useSocialistTheme);
-        setToast(fmt(t.cardActions.incompleteSetDropHint, { color: label }));
-        return;
-      }
-      onPlayToProperty(card.id, color);
-    },
-    [me, onPlayToProperty, setToast, useSocialistTheme],
-  );
-
+export function GameTable(props: GameTableProps) {
+  const { gameState, playerId, sessionStats } = props;
+  const { modal, open, close } = useModalParam();
   if (gameState.phase === GamePhase.Finished) {
     return (
       <>
         <EndGameSummary
-          players={gameState.players}
-          winnerId={gameState.winner}
-          currentPlayerId={playerId}
-          settings={gameState.settings}
-          gameSeed={gameState.startedAt ?? gameState.id}
-          gameStartedAt={gameState.startedAt}
-          sessionStats={sessionStats}
-          onRematch={onRematch}
-          onReturnToLobby={onReturnToLobby}
-          onGoHome={onGoHome}
-          onShare={() => openModal("share")}
+          players={gameState.players} winnerId={gameState.winner} currentPlayerId={playerId}
+          settings={gameState.settings} gameSeed={gameState.startedAt ?? gameState.id}
+          gameStartedAt={gameState.startedAt} sessionStats={sessionStats}
+          onRematch={props.onRematch} onReturnToLobby={props.onReturnToLobby}
+          onGoHome={props.onGoHome} onShare={() => open("share")}
         />
-        <ShareModal
-          isOpen={modal === "share"}
-          onClose={closeModal}
-          gameState={gameState}
-          playerId={playerId}
-          sessionStats={sessionStats}
-        />
+        <ShareModal isOpen={modal === "share"} onClose={close} gameState={gameState} playerId={playerId} sessionStats={sessionStats} />
       </>
     );
   }
+  return <LiveTable {...props} />;
+}
 
-  // Hand peek reset signal — encodes "an event happened that should clear
-  // any current peek state on the hand". Bumps when:
-  //   - a dialog opens (CardActionDialog, ActionPrompt, WildcardFlip,
-  //     RainbowGroup, Settings, DevTools)
-  //   - the hand size changes (a card just got played or drawn)
-  // Encoding all signals as one string keeps the prop stable when nothing
-  // is happening so the hand doesn't re-mount.
-  const peekResetSignal = [
-    selectedCard?.id ?? "",
-    pendingAction?.type ?? "",
-    wildcardFlipData ? "wf" : "",
-    rainbowDropData ? "rd" : "",
-    showSettings ? "s" : "",
-    showDevTools ? "d" : "",
-    me?.hand?.length ?? 0,
-  ].join("|");
+const FRESH: GameEvent["kind"][] = ["payment", "slyDeal", "forceDeal", "dealBreaker", "banked", "played"];
 
-  // Bottom bar (turn pill + end turn + hand) — shared across both layouts.
-  const bottomBar = me ? (
-    <div ref={turnControlsRef}>
-      <PlayerTurnBar
-        gameState={gameState}
-        playerId={playerId}
-        playerRefs={playerRefs}
-        cardHandRef={cardHandRef}
-        needsDiscard={needsDiscard ?? false}
-        timeLeft={timeLeft}
-        selectedCard={selectedCard ?? armedCard}
-        shakingCardId={shakingCardId}
-        onEndTurn={handleEndTurn}
-        onCardClick={handleHandCardTap}
-        onPlayToBank={onPlayToBank}
-        onDropToProperty={handleDropToProperty}
-        onCreateNewSet={handleCreateNewSet}
-        setDraggingCard={setDraggingCard}
-        hideRedundantChrome={layoutMode === "table"}
-        peekResetSignal={peekResetSignal}
-      />
-    </div>
-  ) : null;
+function LiveTable({
+  gameState: state, playerId, isSpectating = false, onPlayToBank, onPlayToProperty, onPlayAction,
+  onRearrangeProperty, onAssignReceivedWildcard, onEndTurn, onDiscardCards, onPayWithCards, onJustSayNo,
+  onAcceptAction, onGoHome, onResign, musicControls, onDevInjectCard, onDevGiveCompleteSet, onDevSetMoney,
+}: GameTableProps) {
+  const text = useCardText();
+  const { t } = text;
+  const x = t.table;
+  const mode = useLayout();
+  const small = useSmallPhone();
+  const { modal, open: openModal, close: closeModal } = useModalParam();
+  const { sfxEnabled, toggleSfx } = useSoundSettings();
+  const { play } = useSoundManager();
+  const setToast = useGameStore((s) => s.setToast);
+  const tapToConfirm = useGameStore((s) => s.tapToConfirm);
+
+  const { turn, settings } = state;
+  const meIndex = state.players.findIndex((p) => p.id === playerId);
+  const me = meIndex >= 0 ? state.players[meIndex] : undefined;
+  // Seated order, starting with whoever plays after you.
+  const others = me ? [...state.players.slice(meIndex + 1), ...state.players.slice(0, meIndex)] : state.players;
+  const hand = useMemo(() => me?.hand ?? [], [me]);
+  const pending = turn?.pendingAction;
+  const assignments = turn?.pendingWildcardAssignments ?? (turn?.pendingWildcardAssignment ? [turn.pendingWildcardAssignment] : []);
+  const myAssignment = assignments.find((a) => a.playerId === playerId);
+  const isMyTurn = !!me && turn?.playerId === playerId;
+  const busy = turn?.phase === TurnPhase.ActionPending || !!pending || assignments.length > 0;
+  const canAct = isMyTurn && !busy;
+
+  const left = Math.max(0, settings.movesPerTurn - (turn?.cardsPlayed ?? 0));
+  const handLimit = useHandLimit(state, playerId);
+  const { excess } = handLimit;
+
+  // Choices below belong to one turn, so they carry the turn they were made in
+  // and expire with it.
+  const turnKey = `${turn?.playerId}:${isMyTurn}`;
+  const [pick, setPick] = useState<{ key: string; id: string } | null>(null);
+  const [sheet, setSheet] = useState<{ key: string; card: Card; kind: "play" | "group" | "recolor" } | null>(null);
+  const [trash, setTrash] = useState<{ key: string; ids: string[] } | null>(null);
+  const [openSet, setOpenSet] = useState<PropertySet["color"] | "bank" | null>(null);
+  const [dragging, setDragging] = useState<Card | null>(null);
+  const [nope, setNope] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState<GameEvent["id"] | null>(null);
+  const [showLog, setShowLog] = useState(false);
+  const [showDev, setShowDev] = useState(false);
+
+  const discarding = canAct && handLimit.isDiscarding;
+  // While plays remain, discarding can be called off to play more cards.
+  const onCancelDiscard = discarding && !handLimit.mustDiscard
+    ? () => { handLimit.cancelDiscard(); setTrash(null); }
+    : undefined;
+  const chosen = (trash?.key === turnKey ? trash.ids : []).filter((id) => hand.some((c) => c.id === id));
+  const picked = !discarding && pick ? (hand.find((c) => c.id === pick.id) ?? null) : null;
+  const sheetCard = sheet && sheet.key === turnKey && canAct ? sheet : null;
+
+  const seconds = useTurnTimer(
+    pending?.responseExpiresAt ?? turn?.expiresAt ?? null, turn?.pausedTimeLeft ?? null, state.serverNow, play,
+  );
+
+  const fresh = useMemo(() => {
+    const recent = (state.events ?? []).filter((e) => FRESH.includes(e.kind)).slice(-3);
+    return new Set(recent.flatMap((e) => (e.cards ?? []).map((c) => c.id)));
+  }, [state.events]);
+
+  const refuse = (card: Card, reason: string) => {
+    setToast(reason);
+    setNope(card.id);
+    play("error");
+    setTimeout(() => setNope(null), 300);
+  };
+
+  const blocked = (card: Card): string | null => {
+    if (!isMyTurn) return x.notYourTurn;
+    if (busy) return x.othersAnswering;
+    if (left === 0) return x.noPlaysLeft;
+    return card.type === CardType.JustSayNo ? null : whyNot(card, state, playerId, t);
+  };
+
+  const bank = (card: Card) => {
+    setPick(null);
+    onPlayToBank(card.id);
+  };
+
+  /** Play a card, asking first for anything it still needs. */
+  const playCard = (card: Card) => {
+    const reason = blocked(card);
+    if (reason) return refuse(card, reason);
+    if (card.type === CardType.Money || card.type === CardType.JustSayNo) return bank(card);
+    if (card.type === CardType.Property && card.colors?.[0]) {
+      setPick(null);
+      return onPlayToProperty(card.id, card.colors[0]);
+    }
+    const now: Partial<Record<CardType, string>> = { [CardType.PassGo]: "passGo", [CardType.Birthday]: "birthday" };
+    if (now[card.type]) {
+      setPick(null);
+      return onPlayAction({ action: now[card.type], cardId: card.id });
+    }
+    setSheet({ key: turnKey, card, kind: "play" });
+  };
+
+  const tapCard = (card: Card) => {
+    if (discarding) {
+      const ids = chosen.includes(card.id)
+        ? chosen.filter((id) => id !== card.id)
+        : chosen.length < excess ? [...chosen, card.id] : [...chosen.slice(1), card.id];
+      setTrash({ key: turnKey, ids });
+      return;
+    }
+    if (picked?.id !== card.id) return setPick({ key: turnKey, id: card.id });
+    if (tapToConfirm) playCard(card);
+    else setPick(null);
+  };
+
+  const endTurn = () => {
+    setPick(null);
+    if (excess > 0) handLimit.startDiscard();
+    else onEndTurn();
+  };
+  const discard = () => {
+    onDiscardCards(chosen);
+    onEndTurn();
+    setTrash(null);
+  };
+
+  const drop = useCallback((card: Card, spec: TouchDropSpec, fromTable: boolean) => {
+    if (fromTable) {
+      if (spec.kind === "set") onRearrangeProperty?.(card.id, spec.color as PropertyColor);
+      else if (spec.kind === "new-set") setSheet({ key: turnKey, card, kind: "recolor" });
+      return;
+    }
+    const reason = blocked(card);
+    if (spec.kind === "bank") {
+      if (!isMyTurn || busy || left === 0) return refuse(card, reason ?? x.notYourTurn);
+      if (isProperty(card)) return refuse(card, x.noBankProperty);
+      return bank(card);
+    }
+    if (reason) return refuse(card, reason);
+    if (spec.kind === "new-set" || !(isProperty(card) || card.type === CardType.House || card.type === CardType.Hotel)) return playCard(card);
+    const color = spec.color as PropertyColor;
+    if (card.type === CardType.House || card.type === CardType.Hotel) {
+      return onPlayAction({ action: card.type === CardType.House ? "house" : "hotel", cardId: card.id, setColor: color });
+    }
+    if (color === PropertyColor.Unassigned && !isRainbow(card)) return setSheet({ key: turnKey, card, kind: "group" });
+    if (card.colors?.includes(color) || isRainbow(card)) {
+      setPick(null);
+      return onPlayToProperty(card.id, color);
+    }
+    refuse(card, text.describe(card));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, turnKey]);
+
+  const handDrag = usePointerCardDrag({
+    onDrop: (card, spec) => drop(card, spec, false),
+    onDragStart: (card) => { setPick(null); setDragging(card); },
+    onDragEnd: () => setDragging(null),
+  });
+  const wildDrag = usePointerCardDrag({
+    onDrop: (card, spec) => drop(card, spec, true),
+    onDragStart: setDragging,
+    onDragEnd: () => setDragging(null),
+  });
+  const dragCard = (e: PointerEvent, card: Card) => {
+    if (canAct && !discarding) handDrag.startDrag(e, card);
+  };
+
+  // Whose move is it?
+  const nameOf = (id: string) => state.players.find((p) => p.id === id)?.name ?? t.prompts.someone;
+  const waitingOn = pending
+    ? [...new Set([
+        ...openChains(pending).map((c) => (c.targetPlayerId === pending.sourcePlayerId ? c.initiatorTargetId : pending.sourcePlayerId)),
+        ...state.players.filter((p) => mustAnswer(pending, p.id)).map((p) => p.id),
+      ])]
+    : assignments.map((a) => a.playerId);
+  let view: TurnView;
+  if (busy && waitingOn.length > 0) view = { kind: "waiting", names: waitingOn.map(nameOf) };
+  else if (!isMyTurn) view = { kind: "theirs", name: nameOf(turn?.playerId ?? "") };
+  else if (discarding) view = { kind: "discard", excess, chosen: chosen.length };
+  else if (excess > 0) view = { kind: "over", left, total: settings.movesPerTurn, count: hand.length, max: settings.maxHandSize };
+  else view = { kind: "mine", left, total: settings.movesPerTurn };
+
+  const mySets = me?.properties.filter((s) => s.cards.length > 0) ?? [];
+  const inspected = openSet === "bank" ? (me?.bank ?? []) : mySets.filter((s) => s.color === openSet).flatMap(setCards);
+  const iMustAnswer = !!pending && !!me && mustAnswer(pending, me.id) !== null;
+  const resigned = me?.connected === false;
+  const answerKey = pending ? `${pending.type}${pending.sourcePlayerId}${openChains(pending).map((c) => c.depth).join()}` : "";
+  const selected = new Set(discarding ? chosen : picked ? [picked.id] : []);
 
   return (
-    <div
-      ref={headerRef}
-      className={`h-dynamic-screen no-text-select ${themeData.feltClass} felt-surface flex flex-col overflow-hidden relative`}
-      style={{ overscrollBehavior: "none" }}
+    <main
+      className={`table-root table-${mode} h-dynamic-screen no-text-select${me ? "" : " table-spectate"}`}
+      onKeyDown={(e: KeyboardEvent) => { if (e.key === "Escape") setPick(null); }}
     >
       <TopBar
-        roomCode={gameState.id}
-        compact={layoutMode === "compact"}
-        useSocialistTheme={!!useSocialistTheme}
-        onSettings={() => openModal("settings")}
-        onResign={onResign}
-        onLeave={onGoHome}
-        onDevTools={() => setShowDevTools(true)}
-        isSpectating={isSpectating}
-        showResign={
-          !isSpectating &&
-          gameState.phase === GamePhase.Playing &&
-          !hasResigned &&
-          !!onResign
-        }
-        showLeave={(hasResigned || isSpectating) && !!onGoHome}
-        showDevTools={
-          import.meta.env.MODE === "development" && !!onDevInjectCard
-        }
+        roomCode={state.id} deckCount={state.deckCount} isSpectating={isSpectating}
+        onLog={mode === "rail" ? undefined : () => setShowLog(true)}
+        onRules={() => openModal("rules")} onSettings={() => openModal("settings")}
+        onResign={!isSpectating && !resigned && state.phase === GamePhase.Playing ? onResign : undefined}
+        onLeave={resigned || isSpectating ? onGoHome : undefined}
+        onDev={import.meta.env.MODE === "development" && onDevInjectCard ? () => setShowDev(true) : undefined}
       />
 
-      {/* Game area — branches on layout mode */}
-      {layoutMode === "table" ? (
-        <GameTableDesktop
-          gameState={gameState}
-          playerId={playerId}
-          draggingCard={draggingCard}
-          onPlayToBank={onPlayToBank}
-          onPlayToProperty={onPlayToProperty}
-          onPlayAction={handlePlayAction}
-          onRainbowDrop={(card) => setRainbowDropData({ card })}
-          onWildcardClick={handleWildcardClick}
-          onRearrangeProperty={onRearrangeProperty}
-          setDraggingCard={setDraggingCard}
-          bottomBar={bottomBar}
-        />
-      ) : (
-        <>
-          <GameTableCompact
-            gameState={gameState}
-            playerId={playerId}
-            draggingCard={draggingCard}
-            selectedCard={selectedCard ?? armedCard}
-            shakingCardId={shakingCardId}
-            needsDiscard={needsDiscard ?? false}
-            onPlayToBank={onPlayToBank}
-            onPlayToProperty={onPlayToProperty}
-            onRainbowDrop={(card) => setRainbowDropData({ card })}
-            onWildcardClick={handleWildcardClick}
-            onRearrangeProperty={onRearrangeProperty}
-            onCardClick={handleHandCardTap}
-            onPlayAction={handlePlayAction}
-            onEndTurn={handleEndTurn}
-            setDraggingCard={setDraggingCard}
-            onDropToProperty={handleDropToProperty}
-            onCreateNewSet={handleCreateNewSet}
-            peekResetSignal={peekResetSignal}
-          />
-          {gameState.turn && gameState.turn.rentMultiplier > 1 && (
-            <div className="absolute top-32 left-1/2 transform -translate-x-1/2 z-10">
-              <div
-                style={{
-                  background: "linear-gradient(180deg, rgba(28,22,20,0.92) 0%, rgba(16,10,8,0.96) 100%)",
-                  border: "1px solid color-mix(in oklab, var(--accent, #f0c14a) 30%, transparent)",
-                  boxShadow: "0 0 24px -4px color-mix(in oklab, var(--accent, #f0c14a) 35%, transparent), 0 8px 16px -4px rgba(0,0,0,0.5)",
-                  borderRadius: 10,
-                  padding: "8px 16px",
-                  fontFamily: "var(--font-display)",
-                  fontSize: 13,
-                  fontWeight: 700,
-                  letterSpacing: "0.04em",
-                  color: "var(--accent, #f0c14a)",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {useSocialistTheme ? t.socialist.rent : t.actions.rent}{" "}
-                {gameState.turn.rentMultiplier}×
-              </div>
+      <div className="t-others" style={{ position: "relative" }}>
+        <Opponents state={state} players={others} mode={mode} fresh={fresh} />
+        {!iMustAnswer && <ActionNotice state={state} playerId={playerId} dismissed={dismissed} onDismiss={setDismissed} />}
+      </div>
+
+      <StatusStrip
+        view={view} seconds={seconds} multiplier={turn?.rentMultiplier ?? 1}
+        onEndTurn={endTurn} onDiscard={discard} onBack={onCancelDiscard}
+      />
+
+      {me && (
+        <section className="mine t-mine on-shell" aria-label={x.yourSide}>
+          <ScrollArea className="mine-scroll" style={{ height: "100%", maxHeight: "inherit" }}>
+            <div className="mine-head">
+              <strong>{x.yourSide}</strong>
+              <span>{fmt(x.setsProgress, { n: completeSetCount(me, settings.allowDuplicateSets), max: settings.setsToWin })}</span>
             </div>
+            <div className={`blocks${small ? " tight" : ""}`} style={{ "--block": small ? "82px" : mode === "rail" ? "116px" : "100px" } as React.CSSProperties}>
+              {small
+                ? <BankChip bank={me.bank} dropId="bank" onOpen={() => setOpenSet("bank")} />
+                : <BankBlock bank={me.bank} fresh={fresh} dropId="bank" onOpen={() => setOpenSet("bank")} />}
+              {mySets.map((s, i) => small ? (
+                <SetChip key={`${s.color}${i}`} set={s} fresh={fresh} dropId={`set:${s.color}`} onOpen={() => setOpenSet(s.color)} />
+              ) : (
+                <SetBlock
+                  key={`${s.color}${i}`} set={s} fresh={fresh} dropId={`set:${s.color}`} onOpen={() => setOpenSet(s.color)}
+                  onDragWild={canAct && onRearrangeProperty ? wildDrag.startDrag : undefined}
+                />
+              ))}
+              {dragging && isProperty(dragging) && <div className="drop-slot" data-touch-drop="new-set">{t.game.newSet}</div>}
+            </div>
+          </ScrollArea>
+        </section>
+      )}
+
+      {me && (
+        <section className="hand t-hand on-shell" aria-label={`${x.yourHand}, ${hand.length}`}>
+          {picked && !sheetCard && (
+            <Tray
+              card={picked} reason={blocked(picked)} canBank={isMyTurn && !busy && left > 0 && !isProperty(picked) && picked.value > 0}
+              onPlay={() => playCard(picked)} onBank={() => bank(picked)} onClose={() => setPick(null)}
+            />
           )}
-        </>
+          <Hand cards={hand} mode={mode} selected={selected} disabledLook={!canAct} nopeId={nope} onPick={tapCard} onDragCard={dragCard} />
+        </section>
       )}
 
-
-      {/* Card action dialog - only show if card is still in hand */}
-      {selectedCard && me && isCardStillInHand && (
-        <CardActionDialog
-          card={selectedCard}
-          player={me}
-          opponents={opponents}
-          settings={gameState.settings}
-          rentMultiplier={gameState.turn?.rentMultiplier ?? 1}
-          cardsPlayed={gameState.turn?.cardsPlayed ?? 0}
-          onClose={() => {
-            console.log("[GameTable] Dialog onClose called (user canceled)");
-            setSelectedCard(null);
-          }}
-          onPlayToProperty={handlePlayToProperty}
-          onPlayAction={handlePlayAction}
-        />
+      {mode === "rail" && (
+        <aside className="t-rail">
+          <div style={{ padding: "12px 14px" }}><Piles state={state} width={104} /></div>
+          <h2>{x.log}</h2>
+          <ScrollArea style={{ flex: 1 }}><div style={{ padding: "0 14px 12px" }}><EventLog state={state} /></div></ScrollArea>
+        </aside>
       )}
 
-      {/* Pending action prompt */}
-      {pendingAction && me && (
-        <ActionPrompt
-          action={pendingAction}
-          playerId={playerId}
-          players={gameState.players}
-          settings={gameState.settings}
-          onPayWithCards={onPayWithCards}
-          onJustSayNo={onJustSayNo}
-          onAccept={onAcceptAction}
-        />
+      {me && iMustAnswer && (
+        <ResponseSheet key={answerKey} state={state} me={me} seconds={seconds} onPay={onPayWithCards} onAccept={onAcceptAction} onSayNo={onJustSayNo} />
       )}
-
-      {/* Wildcard Flip Dialog */}
-      {wildcardFlipData && me && (
-        <WildcardFlipDialog
-          card={wildcardFlipData.card}
-          player={me}
-          settings={gameState.settings}
-          currentColor={wildcardFlipData.currentColor}
-          onFlip={handleWildcardFlip}
-          onClose={() => setWildcardFlipData(null)}
-        />
+      {me && myAssignment && !iMustAnswer && onAssignReceivedWildcard && (
+        <Sheet title={t.game.assignWildcardColor}>
+          <ColorPicker colors={myAssignment.availableColors} player={me} onPick={(c) => onAssignReceivedWildcard(myAssignment.cardId, c)} />
+        </Sheet>
       )}
-
-      {/* Wildcard Assignment Prompt (when receiving wildcard via steal/swap) */}
-      {pendingWildcardAssignment &&
-        pendingWildcardAssignment.playerId === playerId &&
-        me &&
-        onAssignReceivedWildcard && (
-          <WildcardAssignmentPrompt
-            assignment={pendingWildcardAssignment}
-            card={
-              me.properties
-                .flatMap((s) => s.cards)
-                .find((c) => c.id === pendingWildcardAssignment.cardId)!
-            }
-            player={me}
-            settings={gameState.settings}
-            onAssign={onAssignReceivedWildcard}
+      {me && sheetCard?.kind === "play" && hand.some((c) => c.id === sheetCard.card.id) && (
+        <PlaySheet key={sheetCard.card.id} card={sheetCard.card} state={state} me={me} onClose={() => { setSheet(null); setPick(null); }} onSend={onPlayAction} onPlace={onPlayToProperty} />
+      )}
+      {me && sheetCard?.kind === "group" && (
+        <GroupSheet card={sheetCard.card} me={me} onClose={() => setSheet(null)} onConfirm={(color, wilds) => {
+          onPlayToProperty(sheetCard.card.id, color, false);
+          wilds.forEach((id) => onRearrangeProperty?.(id, color, false));
+          setSheet(null);
+        }} />
+      )}
+      {me && sheetCard?.kind === "recolor" && (
+        <Sheet title={t.game.changeWildcardColor} onClose={() => setSheet(null)}>
+          <ColorPicker
+            colors={isRainbow(sheetCard.card) ? rainbowColors(sheetCard.card, me, settings) : (sheetCard.card.colors ?? [])} player={me}
+            current={mySets.find((s) => s.cards.some((c) => c.id === sheetCard.card.id))?.color}
+            onPick={(c) => { onRearrangeProperty?.(sheetCard.card.id, c); setSheet(null); }}
           />
-        )}
+        </Sheet>
+      )}
+      {openSet && inspected.length > 0 && !sheetCard && (
+        <Sheet title={openSet === "bank" ? (text.soc ? t.socialist.bank : t.common.bank) : text.color(openSet)} onClose={() => setOpenSet(null)}>
+          <div className="card-row">
+            {inspected.map((c) => (
+              <div key={c.id} style={{ display: "grid", gap: 8, justifyItems: "center" }}>
+                <GameCard card={c} width={112} />
+                {openSet !== "bank" && c.type === CardType.PropertyWildcard && canAct && onRearrangeProperty && (
+                  <button type="button" className="btn btn-secondary" onClick={() => { setOpenSet(null); setSheet({ key: turnKey, card: c, kind: "recolor" }); }}>{x.changeColor}</button>
+                )}
+              </div>
+            ))}
+          </div>
+        </Sheet>
+      )}
+      {showLog && mode !== "rail" && (
+        <Sheet title={x.log} onClose={() => setShowLog(false)}>
+          <Piles state={state} />
+          <hr className="rule" />
+          <EventLog state={state} />
+        </Sheet>
+      )}
 
-      {/* Settings Panel */}
       <CreditsModal isOpen={modal === "credits"} onClose={closeModal} />
-
-      <SettingsPanel
-        isOpen={showSettings}
-        onClose={closeModal}
-        currentHandLimit={gameState.settings?.maxHandSize ?? 7}
-        canEdit={false}
-        sfxEnabled={sfxEnabled}
-        onToggleSfx={toggleSfx}
-        musicControls={musicControls}
-      />
-
-      {/* Rainbow Drop Dialog */}
-      {rainbowDropData && me && (
-        <RainbowGroupDialog
-          card={rainbowDropData.card}
-          player={me}
-          settings={gameState.settings}
-          onClose={() => setRainbowDropData(null)}
-          onConfirm={handleRainbowDropConfirm}
-        />
+      <GameRulesModal isOpen={modal === "rules"} onClose={closeModal} settings={settings} />
+      <SettingsPanel isOpen={modal === "settings"} onClose={closeModal} sfxEnabled={sfxEnabled} onToggleSfx={toggleSfx} musicControls={musicControls} />
+      {import.meta.env.MODE === "development" && onDevInjectCard && onDevGiveCompleteSet && onDevSetMoney && (
+        <DevTools isOpen={showDev} onClose={() => setShowDev(false)} players={state.players} currentPlayerId={playerId} onInjectCard={onDevInjectCard} onGiveCompleteSet={onDevGiveCompleteSet} onSetMoney={onDevSetMoney} />
       )}
+    </main>
+  );
+}
 
-      {/* Developer Tools Modal (only in development mode) */}
-      {import.meta.env.MODE === "development" &&
-        onDevInjectCard &&
-        onDevGiveCompleteSet &&
-        onDevSetMoney && (
-          <DevTools
-            isOpen={showDevTools}
-            onClose={() => setShowDevTools(false)}
-            players={gameState.players}
-            currentPlayerId={playerId}
-            onInjectCard={onDevInjectCard}
-            onGiveCompleteSet={onDevGiveCompleteSet}
-            onSetMoney={onDevSetMoney}
-          />
-        )}
+/** What the tapped card does, with every choice as a labelled button. */
+function Tray({ card, reason, canBank, onPlay, onBank, onClose }: {
+  card: Card;
+  reason: string | null;
+  canBank: boolean;
+  onPlay: () => void;
+  onBank: () => void;
+  onClose: () => void;
+}) {
+  const text = useCardText();
+  const x = text.t.table;
+  const bankOnly = card.type === CardType.Money || card.type === CardType.JustSayNo;
+  return (
+    <div className="tray" style={{ color: "var(--ink)" }}>
+      <div role="status">
+        <h3>{text.name(card)}</h3>
+        <p>{text.describe(card)}</p>
+        {reason && <p style={{ fontWeight: 700, color: "var(--ink)" }}>{reason}</p>}
+      </div>
+      <div className="tray-row">
+        {!bankOnly && !reason && <button type="button" className="btn btn-primary" onClick={onPlay}>{x.play}</button>}
+        {canBank && <button type="button" className={`btn ${bankOnly ? "btn-primary" : "btn-secondary"}`} onClick={onBank}>{fmt(x.bankFor, { n: card.value })}</button>}
+        <button type="button" className="btn btn-quiet" onClick={onClose}>{reason && !canBank ? text.t.ui.close : text.t.common.cancel}</button>
+      </div>
     </div>
   );
 }

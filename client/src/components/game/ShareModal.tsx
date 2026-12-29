@@ -1,15 +1,5 @@
-// ShareModal — Wordle-style "tweet preview" with platform deep-links.
-//
-// Visual centerpiece is the preview card: a stylized "post draft" showing
-// the user's result with the winning property colors animated in as a row
-// of tinted tiles (the moment you'd want to screenshot or post). Below it,
-// brand-colored buttons deep-link to a pre-filled compose window on X,
-// Bluesky, Threads — plus copy-to-clipboard and (on mobile) the native
-// share sheet for everything else.
-
-import { motion, AnimatePresence } from "framer-motion";
 import { Copy, Share2 } from "lucide-react";
-import { ModalCloseButton } from "../common/ModalCloseButton";
+import { Sheet } from "../common/Sheet";
 import type { ClientGameState, PropertyColor } from "../../types/game";
 import {
   isSetComplete,
@@ -18,7 +8,6 @@ import {
 } from "../../types/game";
 import { useGameStore } from "../../hooks/useGameStore";
 import { useI18n } from "../../i18n";
-import { useButtonStates } from "../../hooks/useButtonStates";
 import { quipForRank, getPlayerRank } from "../../utils/endGameQuips";
 
 declare global {
@@ -142,78 +131,6 @@ function ThreadsIcon() {
   );
 }
 
-// ─── Color tile — styled box version of the emoji squares ─────────
-
-function ColorTile({ color, delay }: { color: PropertyColor; delay: number }) {
-  const hex = PROPERTY_COLOR_HEX[color] ?? "#888";
-  return (
-    <motion.div
-      initial={{ scale: 0.4, opacity: 0, rotateY: -90 }}
-      animate={{ scale: 1, opacity: 1, rotateY: 0 }}
-      transition={{
-        delay,
-        type: "spring",
-        stiffness: 280,
-        damping: 18,
-      }}
-      style={{
-        width: 36,
-        height: 36,
-        borderRadius: 6,
-        background: `linear-gradient(180deg, ${hex} 0%, color-mix(in oklab, ${hex} 65%, #000) 100%)`,
-        boxShadow:
-          "inset 0 1px 0 rgba(255,255,255,0.25), inset 0 -1px 0 rgba(0,0,0,0.25), 0 2px 4px rgba(0,0,0,0.4)",
-        border: "1px solid rgba(0,0,0,0.3)",
-      }}
-    />
-  );
-}
-
-// ─── Platform button ───────────────────────────────────────────────
-
-interface PlatformButtonProps {
-  label: string;
-  icon: React.ReactNode;
-  bg: string;
-  fg: string;
-  onClick: () => void;
-}
-
-function PlatformButton({ label, icon, bg, fg, onClick }: PlatformButtonProps) {
-  const { handlers, transform, filter, transition } = useButtonStates({
-    hoverBrightness: 1.15,
-  });
-  return (
-    <button
-      onClick={onClick}
-      {...handlers}
-      style={{
-        flex: 1,
-        minWidth: 0,
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 8,
-        padding: "10px 12px",
-        borderRadius: 10,
-        background: bg,
-        color: fg,
-        border: "1px solid rgba(255,255,255,0.08)",
-        fontFamily: "var(--font-ui)",
-        fontSize: 12,
-        fontWeight: 600,
-        cursor: "pointer",
-        transform,
-        filter,
-        transition,
-      }}
-    >
-      {icon}
-      <span>{label}</span>
-    </button>
-  );
-}
-
 // ─── Main modal ───────────────────────────────────────────────────
 
 export function ShareModal({
@@ -312,212 +229,24 @@ export function ShareModal({
     : `${data.durationMin}m · ${data.playerCount} comrades · ${formatRecord(data.wins, data.losses)}`;
 
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={onClose}
-          className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-        />
-
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96, y: 16 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 16 }}
-          transition={{ duration: 0.22, ease: [0.22, 0.9, 0.32, 1] }}
-          className="relative w-full max-w-md game-rules-modal flex flex-col"
-          style={{ maxHeight: "85vh" }}
-        >
-          {/* Header */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 12,
-              padding: "16px 20px 12px",
-              borderBottom: "1px solid rgba(255,255,255,0.06)",
-              flexShrink: 0,
-            }}
-          >
-            <h2
-              style={{
-                fontFamily: "var(--font-display)",
-                fontSize: 20,
-                fontWeight: 800,
-                color: "#f5ead0",
-                letterSpacing: "-0.01em",
-                margin: 0,
-              }}
-            >
-              {t.finished.shareTitle}
-            </h2>
-            <ModalCloseButton onClick={onClose} ariaLabel={t.rules.close} />
+    <Sheet title={t.finished.shareTitle} onClose={onClose}>
+      <div className="share-preview">
+        {data.won && setColors.length > 0 && (
+          <div style={{ display: "flex", gap: 6 }}>
+            {setColors.map((c, i) => <i key={i} style={{ width: 38, height: 38, background: PROPERTY_COLOR_HEX[c], border: "1.5px solid var(--ink)" }} />)}
           </div>
-
-          {/* Body */}
-          <div
-            style={{
-              padding: "18px 20px 20px",
-              overflowY: "auto",
-              display: "flex",
-              flexDirection: "column",
-              gap: 16,
-            }}
-          >
-            {/* Preview caption */}
-            <div
-              style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: 9,
-                letterSpacing: "0.12em",
-                textTransform: "uppercase",
-                color: "rgba(245,234,208,0.45)",
-              }}
-            >
-              {t.finished.sharePreviewLabel}
-            </div>
-
-            {/* Preview card — styled like a post draft */}
-            <div
-              style={{
-                position: "relative",
-                background:
-                  "linear-gradient(180deg, rgba(20,16,14,0.95) 0%, rgba(10,6,4,0.98) 100%)",
-                border: "1px solid rgba(245,234,208,0.12)",
-                borderRadius: 14,
-                padding: 18,
-                boxShadow:
-                  "inset 0 1px 0 rgba(255,255,255,0.04), 0 8px 24px -4px rgba(0,0,0,0.5)",
-                fontFamily: "var(--font-ui)",
-                color: "#f5ead0",
-                display: "flex",
-                flexDirection: "column",
-                gap: 10,
-              }}
-            >
-              {/* Subtle accent stripe */}
-              <div
-                style={{
-                  position: "absolute",
-                  top: 0,
-                  left: 18,
-                  right: 18,
-                  height: 1,
-                  background:
-                    "linear-gradient(90deg, transparent, rgba(240,193,74,0.4), transparent)",
-                }}
-              />
-
-              {/* Animated tile row — only when winner. Carries the
-                  Wordle-style visual hook now that the title is gone. */}
-              {data.won && setColors.length > 0 && (
-                <div style={{ display: "flex", gap: 6 }}>
-                  {setColors.map((c, i) => (
-                    <ColorTile
-                      key={`${c}-${i}`}
-                      color={c}
-                      delay={0.1 + i * 0.12}
-                    />
-                  ))}
-                </div>
-              )}
-
-              {/* Flavor quip — italic, gold accent. The narrative hook. */}
-              <motion.div
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  delay:
-                    data.won && setColors.length > 0
-                      ? 0.1 + setColors.length * 0.12 + 0.05
-                      : 0.1,
-                  duration: 0.3,
-                }}
-                style={{
-                  fontFamily: "var(--font-display)",
-                  fontSize: 16,
-                  fontWeight: 700,
-                  fontStyle: "italic",
-                  color: "var(--accent, #f0c14a)",
-                  lineHeight: 1.35,
-                  letterSpacing: "-0.005em",
-                }}
-              >
-                “{quip}”
-              </motion.div>
-
-              <div
-                style={{
-                  fontSize: 13,
-                  color: "rgba(245,234,208,0.75)",
-                  fontVariantNumeric: "tabular-nums",
-                }}
-              >
-                {metaLine}
-              </div>
-
-              <div
-                style={{
-                  fontFamily: "var(--font-mono)",
-                  fontSize: 11,
-                  color: "rgba(245,234,208,0.45)",
-                  marginTop: 4,
-                }}
-              >
-                {typeof window !== "undefined" ? window.location.hostname : "monopolydeal.online"}
-              </div>
-            </div>
-
-            {/* Platform buttons — first row: brand-colored deep-links */}
-            <div style={{ display: "flex", gap: 8 }}>
-              <PlatformButton
-                label={t.finished.shareOnX}
-                icon={<XIcon />}
-                bg="#000"
-                fg="#fff"
-                onClick={() => openIntent(xUrl, "x")}
-              />
-              <PlatformButton
-                label={t.finished.shareOnBluesky}
-                icon={<BlueskyIcon />}
-                bg="#0085ff"
-                fg="#fff"
-                onClick={() => openIntent(bskyUrl, "bluesky")}
-              />
-              <PlatformButton
-                label={t.finished.shareOnThreads}
-                icon={<ThreadsIcon />}
-                bg="#101010"
-                fg="#fff"
-                onClick={() => openIntent(threadsUrl, "threads")}
-              />
-            </div>
-
-            {/* Second row: copy + native */}
-            <div style={{ display: "flex", gap: 8 }}>
-              <PlatformButton
-                label={t.finished.shareCopy}
-                icon={<Copy size={16} />}
-                bg="rgba(255,255,255,0.06)"
-                fg="rgba(245,234,208,0.85)"
-                onClick={handleCopy}
-              />
-              {canNativeShare && (
-                <PlatformButton
-                  label={t.finished.shareNative}
-                  icon={<Share2 size={16} />}
-                  bg="rgba(255,255,255,0.06)"
-                  fg="rgba(245,234,208,0.85)"
-                  onClick={handleNative}
-                />
-              )}
-            </div>
-          </div>
-        </motion.div>
+        )}
+        <p style={{ fontSize: 19, fontWeight: 700 }}><q>{quip}</q></p>
+        <p>{metaLine}</p>
+        <p>{window.location.hostname}</p>
       </div>
-    </AnimatePresence>
+      <div className="setting-links">
+        <button type="button" className="btn btn-secondary" onClick={() => openIntent(xUrl, "x")}><XIcon />{t.finished.shareOnX}</button>
+        <button type="button" className="btn btn-secondary" onClick={() => openIntent(bskyUrl, "bluesky")}><BlueskyIcon />{t.finished.shareOnBluesky}</button>
+        <button type="button" className="btn btn-secondary" onClick={() => openIntent(threadsUrl, "threads")}><ThreadsIcon />{t.finished.shareOnThreads}</button>
+        <button type="button" className="btn btn-primary" onClick={handleCopy}><Copy size={18} aria-hidden="true" />{t.finished.shareCopy}</button>
+        {canNativeShare && <button type="button" className="btn btn-secondary" onClick={handleNative}><Share2 size={18} aria-hidden="true" />{t.finished.shareNative}</button>}
+      </div>
+    </Sheet>
   );
 }

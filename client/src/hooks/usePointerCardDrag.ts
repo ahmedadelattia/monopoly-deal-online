@@ -112,6 +112,7 @@ export function usePointerCardDrag({
         position: fixed;
         left: 0px;
         top: 0px;
+        --w: ${rect.width}px;
         width: ${rect.width}px;
         height: ${rect.height}px;
         pointer-events: none;
@@ -144,11 +145,12 @@ export function usePointerCardDrag({
     (e: PointerEvent) => {
       document.removeEventListener("pointermove", handleMove);
       document.removeEventListener("pointerup", handleUp);
+      document.removeEventListener("pointercancel", handleUp);
 
       const s = stateRef.current;
       if (!s) return;
 
-      if (s.isDragging) {
+      if (s.isDragging && e.type === "pointerup") {
         const zone = findDropZoneAt(e.clientX, e.clientY);
         const card = s.card;
         cleanup();
@@ -169,6 +171,7 @@ export function usePointerCardDrag({
     return () => {
       document.removeEventListener("pointermove", handleMove);
       document.removeEventListener("pointerup", handleUp);
+      document.removeEventListener("pointercancel", handleUp);
       cleanup();
     };
   }, [handleMove, handleUp, cleanup]);
@@ -201,6 +204,7 @@ export function usePointerCardDrag({
 
       document.addEventListener("pointermove", handleMove);
       document.addEventListener("pointerup", handleUp);
+      document.addEventListener("pointercancel", handleUp);
     },
     [handleMove, handleUp],
   );
