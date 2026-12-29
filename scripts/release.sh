@@ -38,16 +38,15 @@ TAG="v$VERSION"
 
 echo "Bumping $CURRENT -> $VERSION ($BUMP)"
 
-# Update version in package.json
-if command -v jq &> /dev/null; then
-  tmp=$(mktemp)
-  jq --arg v "$VERSION" '.version = $v' package.json > "$tmp" && mv "$tmp" package.json
-else
-  sed -i '' "s/\"version\": \"$CURRENT\"/\"version\": \"$VERSION\"/" package.json
-fi
+# The lobby shows the root version; the client and server carry the same one.
+PACKAGES=(package.json client/package.json server/package.json)
+for file in "${PACKAGES[@]}"; do
+  sed -i.bak -E "s/^(  \"version\": )\"[^\"]*\"/\1\"$VERSION\"/" "$file"
+  rm "$file.bak"
+done
 
 # Commit, tag, push
-git add package.json
+git add "${PACKAGES[@]}"
 git commit -m "release: $TAG"
 git tag -a "$TAG" -m "Release $TAG"
 git push origin main
@@ -60,7 +59,7 @@ if command -v gh &> /dev/null; then
   echo "Release $TAG created: $(gh release view "$TAG" --json url -q .url)"
 else
   echo "gh CLI not installed — skipping GitHub release creation."
-  echo "Create it manually at: https://github.com/ahmedadelattia/monopoly-deal-online/releases/new?tag=$TAG"
+  echo "Create the release for $TAG by hand on GitHub."
 fi
 
 echo "Done! Released $TAG"

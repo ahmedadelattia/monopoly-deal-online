@@ -12,9 +12,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # bun.lock is the lockfile this project actually maintains — the
-      # stale client/package-lock.json no longer matches package.json,
-      # so `npm ci` cannot install from it.
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest

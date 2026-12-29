@@ -7,7 +7,7 @@ set -euo pipefail
 #
 # Usage:
 #   ./scripts/maintenance.sh 60                     # warn for 60 minutes, then restart
-#   ./scripts/maintenance.sh 60 "Upgrading to 1.6"  # ...with your own wording
+#   ./scripts/maintenance.sh 60 "Upgrading to 2.1"  # ...with your own wording
 #   ./scripts/maintenance.sh announce 60            # put the banner up, restart by hand
 #   ./scripts/maintenance.sh clear                  # take the banner down
 #
@@ -16,7 +16,7 @@ set -euo pipefail
 #   BASE_URL      where the server answers (default http://localhost:3000)
 
 BASE_URL="${BASE_URL:-http://localhost:3000}"
-RESTART_CMD="${RESTART_CMD:-docker compose up -d --pull always}"
+RESTART_CMD="${RESTART_CMD:-docker compose up -d --build}"
 
 case "${1:-}" in
   ""|-h|--help)

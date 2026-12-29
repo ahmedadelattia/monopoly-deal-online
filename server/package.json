@@ -1,5 +1,6 @@
 {
   "name": "coopoly-deal-server",
+  "version": "2.0.0",
   "module": "src/index.ts",
   "type": "module",
   "private": true,
