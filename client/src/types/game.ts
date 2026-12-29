@@ -171,6 +171,7 @@ export interface ClientPlayer {
   connected: boolean;
   hand?: Card[];
   isBot?: boolean;
+  isHost: boolean;
 }
 
 export const GamePhase = {
@@ -190,6 +191,15 @@ export const TurnPhase = {
 
 export type TurnPhase = (typeof TurnPhase)[keyof typeof TurnPhase];
 
+/** One target's Just Say No exchange with whoever played the action. */
+export interface JustSayNoChain {
+  /** Whoever said no last; the other side has to answer. */
+  targetPlayerId: string;
+  /** The target this exchange belongs to. */
+  initiatorTargetId: string;
+  depth: number;
+}
+
 export interface PendingAction {
   type:
     | "rent"
@@ -202,11 +212,18 @@ export interface PendingAction {
   targetPlayerIds: string[];
   amount?: number;
   respondedPlayerIds: string[];
-  justSayNoChain?: {
-    targetPlayerId: string;
-    initiatorTargetId: string;
-    depth: number;
-  };
+  /** The colour rent is being charged for. */
+  color?: PropertyColor;
+  /** Every open exchange, at most one per target. */
+  justSayNoChains?: JustSayNoChain[];
+  /** The exchange that concerns this player, if any. */
+  justSayNoChain?: JustSayNoChain;
+  /**
+   * Server time at which this player is answered for, or, when the table is
+   * waiting on others, at which the last of them is. Null with the timer off.
+   * Compare against serverNow, as for turn.expiresAt.
+   */
+  responseExpiresAt?: number | null;
   selectedCards?: {
     sourceCardId?: string;
     targetCardId?: string;
@@ -218,6 +235,37 @@ export interface PendingWildcardAssignment {
   playerId: string;
   cardId: string;
   availableColors: PropertyColor[];
+  expiresAt?: number | null;
+}
+
+/** Something that happened at the table, in the order it happened. */
+export interface GameEvent {
+  /** Increasing for the life of the room, rematches included. */
+  id: number;
+  at: number;
+  kind:
+    | "payment"
+    | "rentCharged"
+    | "debtCharged"
+    | "birthday"
+    | "slyDeal"
+    | "dealBreaker"
+    | "forceDeal"
+    | "justSayNo"
+    | "played"
+    | "banked"
+    | "discarded"
+    | "drew"
+    | "turnStarted"
+    | "won";
+  actorId: string;
+  targetId?: string;
+  /** forceDeal: [taken, given]. */
+  cards?: Card[];
+  amount?: number;
+  owed?: number;
+  color?: PropertyColor;
+  reason?: "rent" | "debtCollector" | "birthday";
 }
 
 export interface TurnState {
@@ -247,6 +295,8 @@ export interface ClientGameState {
   settings: GameSettings;
   /** Public rooms are listed in the lobby browser and can be spectated. */
   isPublic?: boolean;
+  /** The latest 40 events, oldest first. */
+  events: GameEvent[];
   /** Server clock when this snapshot was sent — see useTurnTimer. */
   serverNow?: number;
 }
@@ -374,32 +424,34 @@ export function getPropertyName(
   return SOCIALIST_PROPERTY_NAMES[name] || name;
 }
 
-/**
- * SINGLE SOURCE OF TRUTH for property-band hex colors used in JS code
- * (progress badges, end-game pill summaries, etc.).
- *
- * The matching CSS custom properties in `client/src/index.css` (the
- * `--p-{name}` block) MUST be kept in sync with these values. Card
- * bands rendered with `var(--p-utility)` etc. read from there;
- * everything else imports this map.
- *
- * If you need to change a color, change BOTH places in the same diff.
- */
+/** Property colours, used everywhere a colour group is drawn. */
 export const PROPERTY_COLOR_HEX: Record<PropertyColor, string> = {
-  [PropertyColor.Brown]: "#6a4a31",
-  [PropertyColor.LightBlue]: "#6fb7d4",
-  [PropertyColor.Pink]: "#d96aa1",
-  [PropertyColor.Orange]: "#e08840",
-  [PropertyColor.Red]: "#c83a3a",
-  [PropertyColor.Yellow]: "#e6b73c",
-  [PropertyColor.Green]: "#2f8f5e",
-  [PropertyColor.DarkBlue]: "#1c3a6e",
-  [PropertyColor.Railroad]: "#1a1a1a",
-  // Silver. Was #4a3a78 (purple) in CSS / EndGameSummary which created
-  // a "sometimes purple, sometimes silver" mismatch on screen — silver
-  // (Tailwind gray-500) is the canonical Monopoly-Deal utility color.
-  [PropertyColor.Utility]: "#6B7280",
-  [PropertyColor.Unassigned]: "#888",
+  [PropertyColor.Brown]: "#7a4a2b",
+  [PropertyColor.LightBlue]: "#8fd0ea",
+  [PropertyColor.Pink]: "#c93b82",
+  [PropertyColor.Orange]: "#f08a24",
+  [PropertyColor.Red]: "#cf2f2b",
+  [PropertyColor.Yellow]: "#f7d038",
+  [PropertyColor.Green]: "#1b7f45",
+  [PropertyColor.DarkBlue]: "#1f3f9a",
+  [PropertyColor.Railroad]: "#22262a",
+  [PropertyColor.Utility]: "#a9b4ba",
+  [PropertyColor.Unassigned]: "#ffffff",
+};
+
+/** Readable text colour on each property colour (all at least 4.5:1). */
+export const PROPERTY_COLOR_FG: Record<PropertyColor, string> = {
+  [PropertyColor.Brown]: "#ffffff",
+  [PropertyColor.LightBlue]: "#17211d",
+  [PropertyColor.Pink]: "#ffffff",
+  [PropertyColor.Orange]: "#17211d",
+  [PropertyColor.Red]: "#ffffff",
+  [PropertyColor.Yellow]: "#17211d",
+  [PropertyColor.Green]: "#ffffff",
+  [PropertyColor.DarkBlue]: "#ffffff",
+  [PropertyColor.Railroad]: "#ffffff",
+  [PropertyColor.Utility]: "#17211d",
+  [PropertyColor.Unassigned]: "#17211d",
 };
 
 export const CARD_TYPE_LABEL: Record<CardType, string> = {
@@ -481,6 +533,13 @@ export const RENT_VALUES: Record<PropertyColor, number[]> = {
   [PropertyColor.Unassigned]: [0],
 };
 
+/** The ten-colour wildcard: worth nothing, and it cannot stand on its own. */
+export function isRainbowWildcard(card: Card): boolean {
+  return (
+    card.type === CardType.PropertyWildcard && (card.colors?.length ?? 0) > 2
+  );
+}
+
 export function isSetComplete(set: PropertySet): boolean {
   return set.cards.length >= SET_SIZE[set.color];
 }
@@ -503,19 +562,49 @@ export function isPlayerWaitingForAction(
   const pendingAction = gameState.turn?.pendingAction;
   if (!pendingAction) return false;
 
-  if (pendingAction.justSayNoChain) {
-    const shouldRespond =
-      pendingAction.justSayNoChain.targetPlayerId !== playerId;
-    const isChainParticipant =
-      pendingAction.sourcePlayerId === playerId ||
-      playerId === pendingAction.justSayNoChain.initiatorTargetId;
-    return shouldRespond && isChainParticipant;
-  }
+  return mustAnswer(pendingAction, playerId) !== null;
+}
 
-  return (
-    pendingAction.targetPlayerIds.includes(playerId) &&
-    !pendingAction.respondedPlayerIds.includes(playerId)
+/** Every open Just Say No exchange, whichever shape the server sent. */
+export function openChains(action: PendingAction): JustSayNoChain[] {
+  if (action.justSayNoChains) return action.justSayNoChains;
+  return action.justSayNoChain ? [action.justSayNoChain] : [];
+}
+
+/** What this player owes the pending action: a reply to it, a reply to a
+ *  Just Say No, or nothing. */
+export function mustAnswer(
+  action: PendingAction,
+  playerId: string,
+): "action" | JustSayNoChain | null {
+  const chains = openChains(action);
+  const mine = chains.find(
+    (c) =>
+      c.targetPlayerId !== playerId &&
+      (action.sourcePlayerId === playerId || c.initiatorTargetId === playerId),
   );
+  if (mine) return mine;
+  // Older servers hold everyone else while one exchange is open.
+  if (chains.length > 0 && !action.justSayNoChains) return null;
+  if (chains.some((c) => c.initiatorTargetId === playerId)) return null;
+  return action.targetPlayerIds.includes(playerId) &&
+    !action.respondedPlayerIds.includes(playerId)
+    ? "action"
+    : null;
+}
+
+export function bankTotal(player: Pick<ClientPlayer, "bank">): number {
+  return player.bank.reduce((sum, card) => sum + card.value, 0);
+}
+
+export function completeSetCount(
+  player: Pick<ClientPlayer, "properties">,
+  allowDuplicateSets: boolean,
+): number {
+  const full = player.properties.filter(isSetComplete);
+  return allowDuplicateSets
+    ? full.length
+    : new Set(full.map((s) => s.color)).size;
 }
 
 export function calculateRent(set: PropertySet): number {
@@ -557,7 +646,13 @@ export interface ServerNotice {
 export type ServerMessage =
   | {
       type: "ROOM_JOINED";
-      payload: { playerId: string; roomCode: string; state: ClientGameState };
+      payload: {
+        playerId: string;
+        /** Private: whoever has this can take the seat back. */
+        reconnectToken?: string;
+        roomCode: string;
+        state: ClientGameState;
+      };
     }
   | { type: "GAME_STATE_UPDATE"; payload: { state: ClientGameState } }
   | { type: "ERROR"; payload: { message: string } }

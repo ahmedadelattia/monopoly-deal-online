@@ -1,5 +1,6 @@
 import type { Card, ClientGameState } from "../types/game";
 import { CardType, isSetComplete } from "../types/game";
+import { calculateRent } from "./rent-calculator";
 
 export interface ValidationResult {
   valid: boolean;
@@ -100,7 +101,9 @@ export function canPlayRent(
   }
 
   if (card.type === CardType.RentWild) {
-    const hasAnyProperty = player.properties.some((set) => set.cards.length > 0);
+    const hasAnyProperty = player.properties.some(
+      (set) => calculateRent(player, set.color) > 0,
+    );
     if (!hasAnyProperty) {
       return {
         valid: false,
@@ -112,8 +115,9 @@ export function canPlayRent(
 
   // Check if player has at least one property of a valid color
   const validColors = card.colors || [];
-  const hasValidProperty = player.properties.some((set) =>
-    validColors.includes(set.color),
+  const hasValidProperty = player.properties.some(
+    (set) =>
+      validColors.includes(set.color) && calculateRent(player, set.color) > 0,
   );
 
   if (!hasValidProperty) {
@@ -194,7 +198,11 @@ export function canPlayDoubleTheRent(
     return { valid: false, reason: "Player not found" };
   }
 
-  if (gameState.turn && gameState.turn.cardsPlayed >= 2) {
+  // The rent card has to fit in this turn as well.
+  if (
+    gameState.turn &&
+    gameState.turn.cardsPlayed + 1 >= gameState.settings.movesPerTurn
+  ) {
     return {
       valid: false,
       reason: "You need at least 2 remaining moves to play Double the Rent",
