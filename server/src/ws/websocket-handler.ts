@@ -1085,8 +1085,9 @@ export function createWebSocketHandlers(
             (p) => p.connected && !p.isBot,
           );
           if (stillNoHumans.length === 0) {
-            g.phase = GamePhase.Finished;
-            g.winner = g.players.find((p) => p.connected)?.id ?? null;
+            roomManager
+              .getEngine()
+              .finishGame(g, g.players.find((p) => p.connected)?.id ?? null);
             sendStateToAll(roomCode);
             checkGameEnd(roomCode, "resign");
           }

@@ -10,7 +10,7 @@ import {
   GamePhase,
   getOpenResponses,
 } from "../models/types.ts";
-import { GameEngine, choosePaymentCards } from "./game-engine.ts";
+import { GameEngine, choosePaymentCards, keepValue } from "./game-engine.ts";
 
 interface BotAction {
   type: "bank" | "property" | "action";
@@ -223,17 +223,19 @@ export class BotPlayer {
       }
     }
 
+    // With nothing left to draw, bots would pass the same Pass Go cards round
+    // forever and never get to anything else.
     const passGo = hand.find((c) => c.type === CardType.PassGo);
-    if (passGo) {
+    if (passGo && state.deck.length + state.discardPile.length >= 2) {
       return {
         type: "action",
         payload: { action: "passGo", cardId: passGo.id },
       };
     }
 
-    // Check if we have rent cards and double the rent cards
+    // Only the rent cards that would collect something
     const rentCards = hand.filter(
-      (c) => c.type === CardType.RentDual || c.type === CardType.RentWild,
+      (c) => this.engine.canChargeRent(player, c),
     );
     const doubleRentCards = hand.filter(
       (c) => c.type === CardType.DoubleTheRent,
@@ -244,7 +246,9 @@ export class BotPlayer {
       rentCards.length > 0 &&
       doubleRentCards.length > 0 &&
       state.turn &&
-      state.turn.rentMultiplier === 1
+      state.turn.rentMultiplier === 1 &&
+      // The rent card has to fit in this turn as well
+      state.turn.cardsPlayed + 1 < state.settings.movesPerTurn
     ) {
       // Play double the rent first (can play up to 2)
       const doubleRent = doubleRentCards[0];
@@ -438,9 +442,19 @@ export class BotPlayer {
       }
     }
 
-    const bankable = hand.find(
-      (c) => c.type !== CardType.Property && c.value > 0,
-    );
+    // Just Say No and Deal Breaker are worth more in the hand than their 4M
+    // and 5M, so they are banked only when they would be discarded otherwise.
+    const canBank = (c: Card) =>
+      c.type !== CardType.Property &&
+      c.type !== CardType.PropertyWildcard &&
+      c.value > 0;
+    const isPrecious = (c: Card) =>
+      c.type === CardType.JustSayNo || c.type === CardType.DealBreaker;
+    const bankable =
+      hand.find((c) => canBank(c) && !isPrecious(c)) ??
+      (hand.length > state.settings.maxHandSize
+        ? hand.find(canBank)
+        : undefined);
     if (bankable) {
       return { type: "bank", card: bankable };
     }
@@ -523,44 +537,26 @@ export class BotPlayer {
     );
     if (opponents.length === 0) return null;
 
+    const colors = player.properties
+      .map((s) => s.color)
+      .filter(
+        (c) => card.type === CardType.RentWild || card.colors?.includes(c),
+      )
+      .map((color) => ({ color, rent: this.engine.calculateRent(player, color) }))
+      .filter(({ rent }) => rent > 0)
+      .sort((a, b) => b.rent - a.rent);
+    const color = colors[0]?.color;
+    if (!color) return null;
+
     if (card.type === CardType.RentDual) {
-      const colors = card.colors ?? [];
-      let bestColor: PropertyColor | null = null;
-      let bestCount = 0;
-      for (const color of colors) {
-        const count = player.properties
-          .filter((s) => s.color === color)
-          .reduce((sum, s) => sum + s.cards.length, 0);
-        if (count > bestCount) {
-          bestCount = count;
-          bestColor = color;
-        }
-      }
-      if (bestColor && bestCount > 0) {
-        return { action: "rentDual", cardId: card.id, color: bestColor };
-      }
-    } else if (card.type === CardType.RentWild) {
-      let bestColor: PropertyColor | null = null;
-      let bestCount = 0;
-      for (const set of player.properties) {
-        if (set.cards.length > bestCount) {
-          bestCount = set.cards.length;
-          bestColor = set.color;
-        }
-      }
-      if (bestColor) {
-        const richest = this.findRichestOpponent(state, player);
-        if (richest) {
-          return {
-            action: "rentWild",
-            cardId: card.id,
-            color: bestColor,
-            targetPlayerId: richest.id,
-          };
-        }
-      }
+      return { action: "rentDual", cardId: card.id, color };
     }
-    return null;
+    return {
+      action: "rentWild",
+      cardId: card.id,
+      color,
+      targetPlayerId: this.findRichestOpponent(state, player)!.id,
+    };
   }
 
   private findRichestOpponent(state: GameState, player: Player): Player | null {
@@ -634,6 +630,6 @@ export class BotPlayer {
 
   private findLeastValuableCard(hand: Card[]): Card | null {
     if (hand.length === 0) return null;
-    return [...hand].sort((a, b) => a.value - b.value)[0]!;
+    return [...hand].sort((a, b) => keepValue(a) - keepValue(b))[0]!;
   }
 }

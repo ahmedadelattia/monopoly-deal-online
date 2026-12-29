@@ -18,6 +18,7 @@ import {
   SET_SIZE,
   RENT_VALUES,
   isSetComplete,
+  isRainbowWildcard,
   DEFAULT_SETTINGS,
   type GameSettings,
 } from "../models/types.ts";
@@ -54,6 +55,14 @@ export function choosePaymentCards(player: Player, owed: number): string[] {
     paid += card.value;
   }
   return chosen;
+}
+
+/**
+ * How much a card is worth holding on to. Its money value, except that the
+ * ten-colour wildcard is worth 0M and the last thing anyone would throw away.
+ */
+export function keepValue(card: Card): number {
+  return isRainbowWildcard(card) ? 10 : card.value;
 }
 
 function isPaymentAction(action: PendingAction): boolean {
@@ -165,8 +174,7 @@ export class GameEngine {
     // counts connected players; a table can also fall below the minimum by
     // seats being swept after a restart, with nobody connected to count.
     if (state.phase === GamePhase.Playing && state.players.length < MIN_PLAYERS) {
-      state.phase = GamePhase.Finished;
-      state.winner = state.players[0]?.id ?? null;
+      this.finishGame(state, state.players[0]?.id ?? null);
       state.turn = null;
     }
     state.lastActivityAt = Date.now();
@@ -233,8 +241,7 @@ export class GameEngine {
   private handlePlayerLeft(state: GameState, player: Player): void {
     const remaining = state.players.filter((p) => p.connected);
     if (remaining.length <= 1) {
-      state.phase = GamePhase.Finished;
-      state.winner = remaining[0]?.id ?? null;
+      this.finishGame(state, remaining[0]?.id ?? null);
       state.turn = null;
       return;
     }
@@ -587,7 +594,10 @@ export class GameEngine {
       this.discardCards(
         state,
         player.id,
-        player.hand.slice(0, excess).map((c) => c.id),
+        [...player.hand]
+          .sort((a, b) => keepValue(a) - keepValue(b))
+          .slice(0, excess)
+          .map((c) => c.id),
       );
     }
     this.advanceTurn(state);
@@ -726,15 +736,28 @@ export class GameEngine {
     this.startTurn(state);
   }
 
+  /** Discard down to the hand limit; there is no other reason to discard. */
   discardCards(state: GameState, playerId: string, cardIds: string[]): void {
     this.assertCurrentPlayer(state, playerId);
+    if (this.getTurn(state).phase !== TurnPhase.Play) {
+      throw new Error("Must resolve pending action first");
+    }
     const player = this.getPlayer(state, playerId);
+    const excess = this.handExcess(state, player);
+    if (excess === 0) {
+      throw new Error("You can only discard when over the hand limit");
+    }
+    if (cardIds.length > excess || new Set(cardIds).size !== cardIds.length) {
+      throw new Error(`You only need to discard ${excess}`);
+    }
+    for (const cardId of cardIds) {
+      if (!player.hand.some((c) => c.id === cardId)) {
+        throw new Error(`Card ${cardId} not in hand`);
+      }
+    }
 
     for (const cardId of cardIds) {
-      const idx = player.hand.findIndex((c) => c.id === cardId);
-      if (idx === -1) throw new Error(`Card ${cardId} not in hand`);
-      const [card] = player.hand.splice(idx, 1);
-      state.discardPile.push(card!);
+      state.discardPile.push(this.removeFromHand(player, cardId));
     }
     state.lastActivityAt = Date.now();
   }
@@ -749,7 +772,10 @@ export class GameEngine {
     const card = player.hand.find((c) => c.id === cardId);
     if (!card) throw new Error(`Card ${cardId} not in hand`);
 
-    if (card.type === CardType.Property) {
+    if (
+      card.type === CardType.Property ||
+      card.type === CardType.PropertyWildcard
+    ) {
       throw new Error("Property cards cannot be placed in the bank");
     }
 
@@ -826,14 +852,7 @@ export class GameEngine {
   ): void {
     this.assertCurrentPlayer(state, playerId);
 
-    if (payload.action !== "doubleTheRent") {
-      this.assertCanPlay(state);
-    } else {
-      const turn = this.getTurn(state);
-      if (turn.cardsPlayed >= state.settings.movesPerTurn) {
-        throw new Error("Already played maximum cards this turn");
-      }
-    }
+    this.assertCanPlay(state);
 
     const player = this.getPlayer(state, playerId);
     const card = player.hand.find((c) => c.id === payload.cardId);
@@ -860,6 +879,36 @@ export class GameEngine {
 
     // Pre-validate action-specific conditions BEFORE removing from hand
     // so the card isn't lost if a downstream check fails.
+    if ("targetPlayerId" in payload) {
+      if (payload.targetPlayerId === playerId) {
+        throw new Error("You cannot target yourself");
+      }
+      this.getPlayer(state, payload.targetPlayerId);
+    }
+
+    if (payload.action === "slyDeal") {
+      const target = this.getPlayer(state, payload.targetPlayerId);
+      if (!this.findPropertyOnTable(target, payload.targetCardId)) {
+        throw new Error("Target card not found on table");
+      }
+      if (this.isCardInCompleteSet(target, payload.targetCardId)) {
+        throw new Error("Cannot steal from a complete set");
+      }
+    }
+
+    // Doubling nothing would just throw the card away, so there has to be a
+    // rent card that can follow it, and a play left to follow it with.
+    if (payload.action === "doubleTheRent") {
+      if (
+        this.getTurn(state).cardsPlayed + 1 >= state.settings.movesPerTurn ||
+        !player.hand.some((c) => this.canChargeRent(player, c))
+      ) {
+        throw new Error(
+          "Double the Rent needs a rent card you can play right after it",
+        );
+      }
+    }
+
     if (payload.action === "rentDual") {
       if (!card.colors?.includes(payload.color)) {
         throw new Error("Rent card does not match that color");
@@ -1226,6 +1275,7 @@ export class GameEngine {
   // -- Pending action responses --
 
   respondJustSayNo(state: GameState, playerId: string): void {
+    this.assertNotOver(state);
     const turn = this.getTurn(state);
     const action = turn.pendingAction;
     if (!action) throw new Error("No pending action");
@@ -1293,6 +1343,7 @@ export class GameEngine {
   }
 
   respondAcceptAction(state: GameState, playerId: string): void {
+    this.assertNotOver(state);
     const turn = this.getTurn(state);
     const action = turn.pendingAction;
     if (!action) throw new Error("No pending action");
@@ -1319,6 +1370,7 @@ export class GameEngine {
     payerId: string,
     cardIds: string[],
   ): void {
+    this.assertNotOver(state);
     const turn = this.getTurn(state);
     const action = turn.pendingAction;
     if (!action || !action.amount) throw new Error("No pending payment");
@@ -1391,8 +1443,8 @@ export class GameEngine {
     }
 
     action.respondedPlayerIds.push(payerId);
-    this.tryResolveAction(state);
     this.checkWin(state, source);
+    this.tryResolveAction(state);
     state.lastActivityAt = Date.now();
   }
 
@@ -1627,6 +1679,7 @@ export class GameEngine {
     // If setting is enabled, count this as a move (only during Play phase, not during steal/swap)
     // EXCEPTION: Moving a wildcard from the Rainbow set does not cost a move
     const turn = this.getTurn(state);
+    this.checkWin(state, player);
     if (
       state.settings.wildcardFlipCountsAsMove &&
       turn.phase === TurnPhase.Play &&
@@ -1636,7 +1689,6 @@ export class GameEngine {
       this.tryAutoEndTurn(state);
     }
 
-    this.checkWin(state, player);
     state.lastActivityAt = Date.now();
   }
 
@@ -1646,6 +1698,7 @@ export class GameEngine {
     cardId: string,
     color: PropertyColor,
   ): void {
+    this.assertNotOver(state);
     const turn = this.getTurn(state);
 
     // Verify there's a pending assignment for this player and card
@@ -1734,7 +1787,12 @@ export class GameEngine {
     return state.turn;
   }
 
+  private assertNotOver(state: GameState): void {
+    if (state.phase === GamePhase.Finished) throw new Error("The game is over");
+  }
+
   private assertCurrentPlayer(state: GameState, playerId: string): void {
+    this.assertNotOver(state);
     const turn = this.getTurn(state);
     if (turn.playerId !== playerId) throw new Error("Not your turn");
   }
@@ -2052,20 +2110,35 @@ export class GameEngine {
     return false;
   }
 
-  private calculateRent(player: Player, color: PropertyColor): number {
+  /** Whether this is a rent card its holder could collect something with. */
+  canChargeRent(player: Player, card: Card): boolean {
+    if (card.type !== CardType.RentDual && card.type !== CardType.RentWild) {
+      return false;
+    }
+    return player.properties.some(
+      (s) =>
+        (card.type === CardType.RentWild || card.colors?.includes(s.color)) &&
+        this.calculateRent(player, s.color) > 0,
+    );
+  }
+
+  calculateRent(player: Player, color: PropertyColor): number {
     let totalCards = 0;
+    // A ten-colour wildcard has no colour of its own to charge rent for.
+    let hasRealCard = false;
     let hasHouse = false;
     let hasHotel = false;
 
     for (const set of player.properties) {
       if (set.color === color) {
         totalCards += set.cards.length;
+        if (set.cards.some((c) => !isRainbowWildcard(c))) hasRealCard = true;
         if (set.house) hasHouse = true;
         if (set.hotel) hasHotel = true;
       }
     }
 
-    if (totalCards === 0) return 0;
+    if (!hasRealCard) return 0;
 
     const rents = RENT_VALUES[color];
     const idx = Math.min(totalCards, rents.length) - 1;
@@ -2090,7 +2163,22 @@ export class GameEngine {
     return total;
   }
 
+  finishGame(state: GameState, winnerId: string | null): void {
+    state.phase = GamePhase.Finished;
+    state.winner = winnerId;
+    // Nobody is left owing an answer.
+    if (state.turn) {
+      state.turn.pendingAction = null;
+      state.turn.pendingWildcardAssignments = [];
+      state.turn.pendingWildcardAssignment = null;
+    }
+  }
+
   checkWin(state: GameState, player: Player): void {
+    // The first to get there has won. A Force Deal can complete a set for
+    // both sides at once; whoever played it is checked first.
+    if (state.phase === GamePhase.Finished) return;
+
     const completeSets = player.properties.filter((s) => isSetComplete(s));
 
     let winCount = 0;
@@ -2102,8 +2190,7 @@ export class GameEngine {
     }
 
     if (winCount >= state.settings.setsToWin) {
-      state.phase = GamePhase.Finished;
-      state.winner = player.id;
+      this.finishGame(state, player.id);
     }
   }
 
@@ -2115,14 +2202,11 @@ export class GameEngine {
     const player = this.getPlayer(state, playerId);
     player.connected = false;
 
-    // Remove from properties and bank (forfeit all assets)
-    player.hand = [];
-    player.bank = [];
-    player.properties = [];
-
-    // Same cleanup as walking out: settle what the table owed them, pass the
-    // turn on, and end the game only if fewer than two players are left.
+    // Same as walking out: settle what the table was waiting on them for, pass
+    // the turn on, and end the game only if fewer than two players are left.
+    // Everything else they held goes back into circulation.
     this.handlePlayerLeft(state, player);
+    this.discardHoldings(state, player);
 
     state.lastActivityAt = Date.now();
   }

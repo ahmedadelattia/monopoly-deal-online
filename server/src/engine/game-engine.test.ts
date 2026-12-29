@@ -268,14 +268,16 @@ describe("GameEngine", () => {
       expect(player.bank).toContainEqual(card);
     });
 
-    it("plays a wildcard to bank", () => {
+    it("refuses to bank a property wildcard", () => {
       const player = currentPlayer(state);
       const card = givePlayerCard(
         player,
         makeWildcard([PropertyColor.Brown, PropertyColor.LightBlue], 1),
       );
-      engine.playCardToBank(state, player.id, card.id);
-      expect(player.bank).toContainEqual(card);
+      expect(() => engine.playCardToBank(state, player.id, card.id)).toThrow(
+        "Property cards cannot be placed in the bank",
+      );
+      expect(player.hand).toContainEqual(card);
     });
 
     it("blocks playing a property card to bank", () => {
@@ -681,23 +683,24 @@ describe("GameEngine", () => {
         expect(state.turn!.pendingAction!.targetPlayerIds).toEqual([target.id]);
       });
 
-      it("cannot steal from a complete set (on resolution)", () => {
+      it("cannot steal from a complete set", () => {
         const { state, engine } = startTestGame(2);
         const player = currentPlayer(state);
         const target = state.players.find((p) => p.id !== player.id)!;
         const setCards = giveCompleteSet(target, PropertyColor.Brown, 1);
 
         const sly = givePlayerCard(player, makeAction(CardType.SlyDeal, 3));
-        engine.playActionCard(state, player.id, {
-          action: "slyDeal",
-          cardId: sly.id,
-          targetPlayerId: target.id,
-          targetCardId: setCards[0]!.id,
-        });
-
-        expect(() => engine.respondAcceptAction(state, target.id)).toThrow(
-          "Cannot steal from a complete set",
-        );
+        expect(() =>
+          engine.playActionCard(state, player.id, {
+            action: "slyDeal",
+            cardId: sly.id,
+            targetPlayerId: target.id,
+            targetCardId: setCards[0]!.id,
+          }),
+        ).toThrow("Cannot steal from a complete set");
+        // Refused before the card was spent.
+        expect(player.hand).toContainEqual(sly);
+        expect(state.turn!.pendingAction).toBeNull();
       });
 
       it("resolution moves property to source player", () => {
@@ -1216,6 +1219,10 @@ describe("GameEngine", () => {
         // Give player a brown property for rent
         giveCompleteSet(player, PropertyColor.Brown);
 
+        const rent = givePlayerCard(
+          player,
+          makeRentDual(PropertyColor.Brown, PropertyColor.LightBlue),
+        );
         const dtr = givePlayerCard(
           player,
           makeAction(CardType.DoubleTheRent, 1),
@@ -1225,10 +1232,6 @@ describe("GameEngine", () => {
           cardId: dtr.id,
         });
 
-        const rent = givePlayerCard(
-          player,
-          makeRentDual(PropertyColor.Brown, PropertyColor.LightBlue),
-        );
         engine.playActionCard(state, player.id, {
           action: "rentDual",
           cardId: rent.id,
@@ -2157,13 +2160,16 @@ describe("GameEngine", () => {
       const absent = players.find((p) => p.id !== player.id)!;
       engine.removePlayer(state, absent.id);
 
-      engine.playActionCard(state, player.id, {
-        action: "debtCollector",
-        cardId: givePlayerCard(player, makeAction(CardType.DebtCollector, 3))
-          .id,
-        targetPlayerId: absent.id,
-      });
+      const debt = givePlayerCard(player, makeAction(CardType.DebtCollector, 3));
+      expect(() =>
+        engine.playActionCard(state, player.id, {
+          action: "debtCollector",
+          cardId: debt.id,
+          targetPlayerId: absent.id,
+        }),
+      ).toThrow("Player not found");
 
+      expect(player.hand).toContainEqual(debt);
       expect(state.turn!.pendingAction).toBeNull();
       expect(state.turn!.phase).toBe(TurnPhase.Play);
     });
@@ -3518,6 +3524,10 @@ describe("GameEngine", () => {
 
       giveCompleteSet(player, PropertyColor.Brown);
 
+      const rent = givePlayerCard(
+        player,
+        makeRentDual(PropertyColor.Brown, PropertyColor.LightBlue),
+      );
       const dtr1 = givePlayerCard(
         player,
         makeAction(CardType.DoubleTheRent, 1),
@@ -3538,11 +3548,6 @@ describe("GameEngine", () => {
       });
       expect(state.turn!.rentMultiplier).toBe(4);
 
-      // Now play rent — base rent for complete Brown = 2, x4 = 8
-      const rent = givePlayerCard(
-        player,
-        makeRentDual(PropertyColor.Brown, PropertyColor.LightBlue),
-      );
       engine.playActionCard(state, player.id, {
         action: "rentDual",
         cardId: rent.id,
@@ -3570,6 +3575,10 @@ describe("GameEngine", () => {
         hotel: null,
       });
 
+      const rent = givePlayerCard(
+        player,
+        makeRentDual(PropertyColor.Red, PropertyColor.Yellow),
+      );
       const dtr = givePlayerCard(
         player,
         makeAction(CardType.DoubleTheRent, 1),
@@ -3580,10 +3589,6 @@ describe("GameEngine", () => {
       });
       expect(state.turn!.rentMultiplier).toBe(2);
 
-      const rent = givePlayerCard(
-        player,
-        makeRentDual(PropertyColor.Red, PropertyColor.Yellow),
-      );
       engine.playActionCard(state, player.id, {
         action: "rentDual",
         cardId: rent.id,
