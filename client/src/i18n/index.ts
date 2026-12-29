@@ -45,6 +45,7 @@ export type Translations = BaseTranslations & {
 export interface BaseTranslations {
   /** Table states, cards in the tray, and the event log. */
   table: {
+    undo: string;
     playsLeft: string;
     playsLeftOne: string;
     noPlaysLeft: string;
@@ -246,6 +247,7 @@ export interface BaseTranslations {
     selectCards: string;
   };
   finished: {
+    coffee: string;
     youWin: string;
     wins: string;
     losses: string;
@@ -273,7 +275,7 @@ export interface BaseTranslations {
     backgroundMusic: string;
     haptics: string;
     /** Hand cards need a second tap to play. */
-    tapToConfirm: string;
+    undoPlays: string;
     soundTheme: string;
     unlimited: string;
     save: string;

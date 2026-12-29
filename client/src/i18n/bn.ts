@@ -75,6 +75,7 @@ export const bn: BaseTranslations = {
     selectCards: "কার্ড বাছুন",
   },
   finished: {
+    coffee: "সার্ভার চালু রাখতে আমাকে একটা কফি খাওয়ান",
     youWin: "আপনি জিতেছেন!",
     wins: "জয়",
     losses: "পরাজয়",
@@ -101,7 +102,7 @@ export const bn: BaseTranslations = {
     soundEffects: "সাউন্ড এফেক্ট",
     backgroundMusic: "ব্যাকগ্রাউন্ড মিউজিক",
     haptics: "কম্পন",
-    tapToConfirm: "খেলতে আবার ট্যাপ করুন",
+    undoPlays: "প্রতি চালের পরে ফেরানোর বোতাম",
     soundTheme: "সাউন্ড থিম",
     unlimited: "সীমাহীন",
     save: "সেভ করুন",
@@ -282,6 +283,7 @@ export const bn: BaseTranslations = {
     dismiss: "বন্ধ করুন",
   },
   table: {
+    undo: "ফেরান",
     playsLeft: "{n}টি চাল বাকি",
     playsLeftOne: "১টি চাল বাকি",
     noPlaysLeft: "আর চাল নেই",

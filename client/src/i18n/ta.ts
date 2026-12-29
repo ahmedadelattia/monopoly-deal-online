@@ -78,6 +78,7 @@ export const ta: BaseTranslations = {
     selectCards: "கார்டுகளைத் தேர்ந்தெடு",
   },
   finished: {
+    coffee: "சர்வர் தொடர்ந்து இயங்க எனக்கு ஒரு காபி வாங்கித் தாருங்கள்",
     youWin: "நீங்கள் வென்றீர்கள்!",
     wins: "வெற்றிகள்",
     losses: "தோல்விகள்",
@@ -104,7 +105,7 @@ export const ta: BaseTranslations = {
     soundEffects: "ஒலி விளைவுகள்",
     backgroundMusic: "பின்னணி இசை",
     haptics: "அதிர்வு",
-    tapToConfirm: "விளையாட மீண்டும் தட்டவும்",
+    undoPlays: "ஒவ்வொரு ஆட்டத்துக்கும் பின் செயல்தவிர் பொத்தான்",
     soundTheme: "ஒலி வகை",
     unlimited: "வரம்பில்லை",
     save: "சேமி",
@@ -297,6 +298,7 @@ export const ta: BaseTranslations = {
     dismiss: "மூடு",
   },
   table: {
+    undo: "செயல்தவிர்",
     playsLeft: "{n} நகர்வுகள் மீதம்",
     playsLeftOne: "1 நகர்வு மீதம்",
     noPlaysLeft: "நகர்வுகள் இல்லை",

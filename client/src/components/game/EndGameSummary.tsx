@@ -1,4 +1,4 @@
-import { RotateCcw, Share2 } from "lucide-react";
+import { Coffee, RotateCcw, Share2 } from "lucide-react";
 import {
   PROPERTY_COLOR_HEX, bankTotal, completeSetCount, isSetComplete,
   type ClientPlayer, type GameSettings,
@@ -6,6 +6,7 @@ import {
 import { useCardText } from "../../utils/card-text";
 import { fmt } from "../../i18n/format";
 import { quipForRank, sortPlayersByRank } from "../../utils/endGameQuips";
+import { COFFEE_URL } from "../common/links";
 import { House, HouseMark } from "../town/House";
 import { lookOf } from "../town/looks";
 import { SetStack } from "./Pile";
@@ -88,6 +89,7 @@ export function EndGameSummary({ players, winnerId, currentPlayerId, settings, g
         {sessionStats && sessionStats.gamesPlayed > 0 && (
           <p style={{ marginTop: 14 }}>{f.wins}: {sessionStats.wins}, {f.losses}: {sessionStats.losses}{sessionStats.streak > 1 && `, ${f.streak}: ${sessionStats.streak}`}</p>
         )}
+        <p style={{ marginTop: 14 }}><a className="link" href={COFFEE_URL} target="_blank" rel="noopener noreferrer"><Coffee size={16} aria-hidden="true" style={{ display: "inline", verticalAlign: "-3px" }} /> {f.coffee}</a></p>
       </div></main>
       {(onRematch || onGoHome) && (
         <footer className="end-actions on-lot">

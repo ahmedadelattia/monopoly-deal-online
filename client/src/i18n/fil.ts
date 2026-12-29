@@ -78,6 +78,7 @@ export const fil: BaseTranslations = {
     selectCards: "Pumili ng Kard",
   },
   finished: {
+    coffee: "Ilibre mo ako ng kape para tuloy ang server",
     youWin: "Panalo Ka!",
     wins: "Panalo",
     losses: "Talo",
@@ -104,7 +105,7 @@ export const fil: BaseTranslations = {
     soundEffects: "Sound Effects",
     backgroundMusic: "Background Music",
     haptics: "Vibration",
-    tapToConfirm: "I-tap ulit para laruin",
+    undoPlays: "Button na pang-undo pagkatapos ng bawat laro",
     soundTheme: "Tema ng tunog",
     unlimited: "Walang limitasyon",
     save: "I-save",
@@ -297,6 +298,7 @@ export const fil: BaseTranslations = {
     dismiss: "Isara",
   },
   table: {
+    undo: "I-undo",
     playsLeft: "{n} laro pa",
     playsLeftOne: "1 laro pa",
     noPlaysLeft: "Wala nang laro",

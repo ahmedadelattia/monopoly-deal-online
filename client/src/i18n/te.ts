@@ -78,6 +78,7 @@ export const te: BaseTranslations = {
     selectCards: "కార్డులు ఎంచుకోండి",
   },
   finished: {
+    coffee: "సర్వర్ నడుస్తూ ఉండటానికి నాకు ఒక కాఫీ కొనివ్వండి",
     youWin: "మీరు గెలిచారు!",
     wins: "గెలుపులు",
     losses: "ఓటములు",
@@ -104,7 +105,7 @@ export const te: BaseTranslations = {
     soundEffects: "సౌండ్ ఎఫెక్ట్‌లు",
     backgroundMusic: "నేపథ్య సంగీతం",
     haptics: "వైబ్రేషన్",
-    tapToConfirm: "ఆడటానికి మళ్లీ నొక్కండి",
+    undoPlays: "ప్రతి ఆట తర్వాత రద్దు బటన్",
     soundTheme: "సౌండ్ థీమ్",
     unlimited: "అపరిమితం",
     save: "సేవ్ చేయి",
@@ -284,6 +285,7 @@ export const te: BaseTranslations = {
     dismiss: "మూసివేయి",
   },
   table: {
+    undo: "రద్దు చేయి",
     playsLeft: "{n} ఎత్తులు మిగిలాయి",
     playsLeftOne: "1 ఎత్తు మిగిలింది",
     noPlaysLeft: "ఎత్తులు లేవు",

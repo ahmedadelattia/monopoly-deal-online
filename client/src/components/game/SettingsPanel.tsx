@@ -21,7 +21,7 @@ export function SettingsPanel({ isOpen, onClose, sfxEnabled, onToggleSfx, musicC
   musicControls?: MusicProps;
 }) {
   const { t, locale, setLocale } = useI18n();
-  const { theme, setTheme, tapToConfirm, setTapToConfirm } = useGameStore();
+  const { theme, setTheme, undoPlays, setUndoPlays } = useGameStore();
   const { soundTheme, setSoundTheme, hapticsEnabled, toggleHaptics } = useSoundSettings();
   const { open } = useModalParam();
   if (!isOpen) return null;
@@ -47,7 +47,7 @@ export function SettingsPanel({ isOpen, onClose, sfxEnabled, onToggleSfx, musicC
           {LOCALES.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
         </select>
       </label>
-      <ToggleRow label={t.settings.tapToConfirm} checked={tapToConfirm} onChange={setTapToConfirm} />
+      <ToggleRow label={t.settings.undoPlays} checked={undoPlays} onChange={setUndoPlays} />
       <ToggleRow label={t.settings.soundEffects} checked={sfxEnabled} onChange={onToggleSfx} />
       {sfxEnabled && (
         <label className="setting-block">

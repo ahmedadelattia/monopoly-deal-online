@@ -75,6 +75,7 @@ export const es: BaseTranslations = {
     selectCards: "Seleccionar Cartas",
   },
   finished: {
+    coffee: "Invítame a un café para mantener el servidor en marcha",
     youWin: "¡Ganaste!",
     wins: "Victorias",
     losses: "Derrotas",
@@ -101,7 +102,7 @@ export const es: BaseTranslations = {
     soundEffects: "Efectos de Sonido",
     backgroundMusic: "Música de Fondo",
     haptics: "Vibración",
-    tapToConfirm: "Toca de nuevo para jugar",
+    undoPlays: "Botón para deshacer tras cada jugada",
     soundTheme: "Tema de sonido",
     unlimited: "Ilimitado",
     save: "Guardar",
@@ -290,6 +291,7 @@ export const es: BaseTranslations = {
     dismiss: "Descartar",
   },
   table: {
+    undo: "Deshacer",
     playsLeft: "Te quedan {n} jugadas",
     playsLeftOne: "Te queda 1 jugada",
     noPlaysLeft: "Sin jugadas",

@@ -78,6 +78,7 @@ export const id: BaseTranslations = {
     selectCards: "Pilih Kartu",
   },
   finished: {
+    coffee: "Traktir saya kopi agar server tetap jalan",
     youWin: "Kamu Menang!",
     wins: "Menang",
     losses: "Kalah",
@@ -104,7 +105,7 @@ export const id: BaseTranslations = {
     soundEffects: "Efek Suara",
     backgroundMusic: "Musik Latar",
     haptics: "Getaran",
-    tapToConfirm: "Ketuk lagi untuk memainkan",
+    undoPlays: "Tombol urungkan setelah tiap langkah",
     soundTheme: "Tema suara",
     unlimited: "Tanpa batas",
     save: "Simpan",
@@ -285,6 +286,7 @@ export const id: BaseTranslations = {
     dismiss: "Tutup",
   },
   table: {
+    undo: "Urungkan",
     playsLeft: "Sisa {n} langkah",
     playsLeftOne: "Sisa 1 langkah",
     noPlaysLeft: "Langkah habis",

@@ -78,6 +78,7 @@ export const vi: BaseTranslations = {
     selectCards: "Chọn bài",
   },
   finished: {
+    coffee: "Mời tôi một ly cà phê để duy trì máy chủ",
     youWin: "Bạn thắng!",
     wins: "Thắng",
     losses: "Thua",
@@ -104,7 +105,7 @@ export const vi: BaseTranslations = {
     soundEffects: "Hiệu ứng âm thanh",
     backgroundMusic: "Nhạc nền",
     haptics: "Rung",
-    tapToConfirm: "Chạm lần nữa để đánh",
+    undoPlays: "Nút hoàn tác sau mỗi lượt đánh",
     soundTheme: "Kiểu âm thanh",
     unlimited: "Không giới hạn",
     save: "Lưu",
@@ -285,6 +286,7 @@ export const vi: BaseTranslations = {
     dismiss: "Đóng",
   },
   table: {
+    undo: "Hoàn tác",
     playsLeft: "Còn {n} lượt đánh",
     playsLeftOne: "Còn 1 lượt đánh",
     noPlaysLeft: "Hết lượt đánh",

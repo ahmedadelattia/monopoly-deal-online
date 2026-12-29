@@ -621,8 +621,6 @@ function AppMain() {
                 playerId={playerId}
                 sessionStats={sessionStats}
                 onPlayToBank={(cardId) => {
-                  play("cardPlay");
-                  haptic("play");
                   send({
                     type: "PLAY_CARD_TO_BANK",
                     payload: { cardId },
@@ -634,8 +632,6 @@ function AppMain() {
                   groupWithUnassigned,
                   createNewSet,
                 ) => {
-                  play("cardPlay");
-                  haptic("play");
                   send({
                     type: "PLAY_CARD_TO_PROPERTY",
                     payload: {
@@ -647,8 +643,6 @@ function AppMain() {
                   });
                 }}
                 onPlayAction={(payload) => {
-                  play("actionPlayed");
-                  haptic("play");
                   send({ type: "PLAY_ACTION_CARD", payload });
                 }}
                 onRearrangeProperty={(cardId, toColor, createNewSet) => {

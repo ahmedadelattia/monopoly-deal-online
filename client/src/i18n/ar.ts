@@ -78,6 +78,7 @@ export const ar: BaseTranslations = {
     selectCards: "اختر بطاقات",
   },
   finished: {
+    coffee: "ادعُني إلى قهوة ليبقى الخادم يعمل",
     youWin: "لقد فزت!",
     wins: "انتصارات",
     losses: "هزائم",
@@ -104,7 +105,7 @@ export const ar: BaseTranslations = {
     soundEffects: "المؤثرات الصوتية",
     backgroundMusic: "موسيقى الخلفية",
     haptics: "الاهتزاز",
-    tapToConfirm: "انقر مرة أخرى للعب",
+    undoPlays: "زر التراجع بعد كل لعبة",
     soundTheme: "نمط الصوت",
     unlimited: "بلا حد",
     save: "حفظ",
@@ -283,6 +284,7 @@ export const ar: BaseTranslations = {
     dismiss: "إغلاق",
   },
   table: {
+    undo: "تراجع",
     playsLeft: "بقي {n} لعبات",
     playsLeftOne: "بقيت لعبة واحدة",
     noPlaysLeft: "لا لعبات متبقية",

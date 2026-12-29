@@ -79,6 +79,7 @@ export const de: BaseTranslations = {
     selectCards: "Karten wählen",
   },
   finished: {
+    coffee: "Spendier mir einen Kaffee, damit der Server weiterläuft",
     youWin: "Du gewinnst!",
     wins: "Siege",
     losses: "Niederlagen",
@@ -105,7 +106,7 @@ export const de: BaseTranslations = {
     soundEffects: "Soundeffekte",
     backgroundMusic: "Hintergrundmusik",
     haptics: "Vibration",
-    tapToConfirm: "Zum Spielen erneut tippen",
+    undoPlays: "Rückgängig-Knopf nach jedem Zug",
     soundTheme: "Sound-Design",
     unlimited: "Unbegrenzt",
     save: "Speichern",
@@ -293,6 +294,7 @@ export const de: BaseTranslations = {
     dismiss: "Ausblenden",
   },
   table: {
+    undo: "Rückgängig",
     playsLeft: "Noch {n} Züge",
     playsLeftOne: "Noch 1 Zug",
     noPlaysLeft: "Keine Züge mehr",

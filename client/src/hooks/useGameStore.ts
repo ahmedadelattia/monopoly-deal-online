@@ -29,7 +29,7 @@ interface GameStore {
   /** Whether the creator's last game was listed publicly. */
   preferredIsPublic: boolean;
   /** First tap on a hand card selects it; a second tap plays it. */
-  tapToConfirm: boolean;
+  undoPlays: boolean;
 
   setPlayer: (id: string, name: string) => void;
   setPlayerName: (name: string) => void;
@@ -44,7 +44,7 @@ interface GameStore {
   setTheme: (theme: ThemeName) => void;
   setPreferredSettings: (settings: GameSettings) => void;
   setPreferredIsPublic: (isPublic: boolean) => void;
-  setTapToConfirm: (enabled: boolean) => void;
+  setUndoPlays: (enabled: boolean) => void;
   reset: () => void;
 }
 
@@ -68,7 +68,7 @@ export const useGameStore = create<GameStore>()(
       theme: "emerald" as ThemeName,
       preferredSettings: DEFAULT_GAME_SETTINGS,
       preferredIsPublic: false,
-      tapToConfirm: false,
+      undoPlays: true,
 
       setPlayer: (id, name) => set({ playerId: id, playerName: name }),
       setPlayerName: (name) => set({ playerName: name }),
@@ -81,7 +81,7 @@ export const useGameStore = create<GameStore>()(
       setToast: (toast) => set({ toast }),
       setTheme: (theme) => set({ theme }),
       setPreferredSettings: (settings) => set({ preferredSettings: settings }),
-      setTapToConfirm: (enabled) => set({ tapToConfirm: enabled }),
+      setUndoPlays: (enabled) => set({ undoPlays: enabled }),
       setPreferredIsPublic: (isPublic) => set({ preferredIsPublic: isPublic }),
       recordWin: () =>
         set((state) => ({
@@ -129,7 +129,7 @@ export const useGameStore = create<GameStore>()(
         roomCode: state.roomCode,
         preferredSettings: state.preferredSettings,
         preferredIsPublic: state.preferredIsPublic,
-        tapToConfirm: state.tapToConfirm,
+        undoPlays: state.undoPlays,
         sessionStats: state.sessionStats,
       }),
     },

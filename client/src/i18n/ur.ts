@@ -79,6 +79,7 @@ export const ur: BaseTranslations = {
     selectCards: "کارڈ منتخب کریں",
   },
   finished: {
+    coffee: "سرور چلتا رکھنے کے لیے مجھے ایک کافی پلائیں",
     youWin: "آپ جیت گئے!",
     wins: "جیت",
     losses: "ہار",
@@ -105,7 +106,7 @@ export const ur: BaseTranslations = {
     soundEffects: "ساؤنڈ ایفیکٹ",
     backgroundMusic: "پس منظر موسیقی",
     haptics: "وائبریشن",
-    tapToConfirm: "کھیلنے کے لیے دوبارہ ٹیپ کریں",
+    undoPlays: "ہر چال کے بعد واپسی کا بٹن",
     soundTheme: "ساؤنڈ تھیم",
     unlimited: "لامحدود",
     save: "محفوظ کریں",
@@ -290,6 +291,7 @@ export const ur: BaseTranslations = {
     dismiss: "بند کریں",
   },
   table: {
+    undo: "واپس لیں",
     playsLeft: "{n} چالیں باقی",
     playsLeftOne: "1 چال باقی",
     noPlaysLeft: "کوئی چال باقی نہیں",

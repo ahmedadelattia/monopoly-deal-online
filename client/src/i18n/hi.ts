@@ -80,6 +80,7 @@ export const hi: BaseTranslations = {
     selectCards: "कार्ड चुनें",
   },
   finished: {
+    coffee: "सर्वर चालू रखने के लिए मुझे एक कॉफ़ी पिलाएँ",
     youWin: "आप जीत गए!",
     wins: "जीत",
     losses: "हार",
@@ -106,7 +107,7 @@ export const hi: BaseTranslations = {
     soundEffects: "साउंड इफेक्ट",
     backgroundMusic: "बैकग्राउंड म्यूज़िक",
     haptics: "वाइब्रेशन",
-    tapToConfirm: "खेलने के लिए फिर से टैप करें",
+    undoPlays: "हर चाल के बाद वापस लेने का बटन",
     soundTheme: "साउंड थीम",
     unlimited: "असीमित",
     save: "सेव करें",
@@ -294,6 +295,7 @@ export const hi: BaseTranslations = {
     dismiss: "हटाएँ",
   },
   table: {
+    undo: "वापस लें",
     playsLeft: "{n} चालें बाकी",
     playsLeftOne: "1 चाल बाकी",
     noPlaysLeft: "कोई चाल बाकी नहीं",

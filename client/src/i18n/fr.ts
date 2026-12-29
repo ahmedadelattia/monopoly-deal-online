@@ -78,6 +78,7 @@ export const fr: BaseTranslations = {
     selectCards: "Choisir des cartes",
   },
   finished: {
+    coffee: "Offrez-moi un café pour garder le serveur en marche",
     youWin: "Tu gagnes !",
     wins: "Victoires",
     losses: "Défaites",
@@ -104,7 +105,7 @@ export const fr: BaseTranslations = {
     soundEffects: "Effets sonores",
     backgroundMusic: "Musique de fond",
     haptics: "Vibrations",
-    tapToConfirm: "Toucher à nouveau pour jouer",
+    undoPlays: "Bouton Annuler après chaque coup",
     soundTheme: "Ambiance sonore",
     unlimited: "Illimité",
     save: "Enregistrer",
@@ -294,6 +295,7 @@ export const fr: BaseTranslations = {
     dismiss: "Masquer",
   },
   table: {
+    undo: "Annuler",
     playsLeft: "{n} actions restantes",
     playsLeftOne: "1 action restante",
     noPlaysLeft: "Plus d'action",

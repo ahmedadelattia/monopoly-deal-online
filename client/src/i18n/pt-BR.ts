@@ -78,6 +78,7 @@ export const ptBR: BaseTranslations = {
     selectCards: "Escolher cartas",
   },
   finished: {
+    coffee: "Me pague um café para manter o servidor no ar",
     youWin: "Você ganhou!",
     wins: "Vitórias",
     losses: "Derrotas",
@@ -104,7 +105,7 @@ export const ptBR: BaseTranslations = {
     soundEffects: "Efeitos sonoros",
     backgroundMusic: "Música de fundo",
     haptics: "Vibração",
-    tapToConfirm: "Toque de novo para jogar",
+    undoPlays: "Botão de desfazer após cada jogada",
     soundTheme: "Tema sonoro",
     unlimited: "Ilimitado",
     save: "Salvar",
@@ -292,6 +293,7 @@ export const ptBR: BaseTranslations = {
     dismiss: "Dispensar",
   },
   table: {
+    undo: "Desfazer",
     playsLeft: "Restam {n} jogadas",
     playsLeftOne: "Resta 1 jogada",
     noPlaysLeft: "Sem jogadas",
