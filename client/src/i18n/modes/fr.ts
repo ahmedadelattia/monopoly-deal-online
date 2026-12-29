@@ -6,11 +6,6 @@ export const fr: ModeText = {
     heist: "Casse", marketCrash: "Krach", passGoGoGo: "Départ, Départ, Départ !", repossession: "Saisie", shack: "Cabane",
     superSlyDeal: "Super Vol à la Tire", taxCollector: "Percepteur", toughLuck: "Pas de Chance", unfairTrade: "Échange Injuste", yoink: "Hop Là !",
   },
-  socialistCards: {
-    doubleRentDual: "Double Contribution", doubleRentWild: "Double Contribution Générale", forcedDebt: "Emprunt Forcé", goAgain: "Heures Sup",
-    heist: "Assaut des Banques", marketCrash: "Crise du Capital", passGoGoGo: "Récolte Record", repossession: "Réforme Agraire", shack: "Cabane Commune",
-    superSlyDeal: "Grande Réquisition", taxCollector: "Redistribution", toughLuck: "Perquisition", unfairTrade: "Échange de Trésors", yoink: "Contribution d’Urgence",
-  },
   faces: {
     doubleRentDual: "Tous paient double", doubleRentWild: "Tous paient double", forcedDebt: "Prenez un jeton de dette", goAgain: "Un tour de plus",
     heist: "1 carte par banque", marketCrash: "1 propriété par joueur", passGoGoGo: "Piochez jusqu’à 7", repossession: "Il garde 1 propriété", shack: "+5M de loyer",

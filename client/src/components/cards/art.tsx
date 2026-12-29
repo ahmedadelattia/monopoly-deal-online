@@ -5,16 +5,13 @@ import { ALL_COLORS, CARD_INK, type Pictured } from "./paint";
 
 const line = { stroke: CARD_INK, strokeWidth: 2.5, strokeLinejoin: "round" } as const;
 
-/** The two building cards show their building. The Co-Opoly theme renames
- *  them, so it gets a statue and a public hall. */
-export function BuildingArt({ type, socialist }: { type: CardType; socialist: boolean }) {
+/** The two building cards show their building. */
+export function BuildingArt({ type }: { type: CardType }) {
   const hotel = type === CardType.Hotel;
   return (
     <svg viewBox="0 0 48 34" aria-hidden="true">
-      {!hotel && !socialist && <path d="M4 17 24 3l20 14M9 14v18h30V14M20 32V22h8v10" fill="#1b8141" {...line} />}
-      {hotel && !socialist && <path d="M5 32V3h24v29zM29 32V13h14v19zM11 9h4m4 0h4M11 16h4m4 0h4M34 19h4m-4 6h4M14 32v-8h6v8" fill="#db2b2b" {...line} />}
-      {!hotel && socialist && <path d="M10 32h28v-6H10zM16 26V16h16v10zM24 3a5 5 0 1 0 .01 0zM17 16c0-4 3-5 7-5s7 1 7 5" fill="#db2b2b" {...line} />}
-      {hotel && socialist && <path d="M3 32V13h42v19zM1 13 24 2l23 11zM10 32V17m9 15V17m10 15V17m9 15V17" fill="#db2b2b" {...line} />}
+      {!hotel && <path d="M4 17 24 3l20 14M9 14v18h30V14M20 32V22h8v10" fill="#1b8141" {...line} />}
+      {hotel && <path d="M5 32V3h24v29zM29 32V13h14v19zM11 9h4m4 0h4M11 16h4m4 0h4M34 19h4m-4 6h4M14 32v-8h6v8" fill="#db2b2b" {...line} />}
     </svg>
   );
 }

@@ -6,11 +6,6 @@ export const te: ModeText = {
     heist: "బ్యాంకు దోపిడీ", marketCrash: "మార్కెట్ పతనం", passGoGoGo: "పాస్ గో, గో, గో!", repossession: "జప్తు", shack: "గుడిసె",
     superSlyDeal: "మహా తెలివైన డీల్", taxCollector: "పన్ను వసూలు", toughLuck: "దురదృష్టం", unfairTrade: "అన్యాయ మార్పిడి", yoink: "లాక్కో!",
   },
-  socialistCards: {
-    doubleRentDual: "రెట్టింపు చందా", doubleRentWild: "సాధారణ రెట్టింపు చందా", forcedDebt: "తప్పనిసరి రుణం", goAgain: "అదనపు షిఫ్ట్",
-    heist: "బ్యాంకులపై దాడి", marketCrash: "పెట్టుబడి సంక్షోభం", passGoGoGo: "రికార్డు పంట", repossession: "భూ సంస్కరణ", shack: "ఉమ్మడి గుడిసె",
-    superSlyDeal: "సామూహిక స్వాధీనం", taxCollector: "పునఃపంపిణీ", toughLuck: "ఇంటి సోదా", unfairTrade: "ఖజానా మార్పిడి", yoink: "అత్యవసర చందా",
-  },
   faces: {
     doubleRentDual: "అందరూ రెట్టింపు ఇస్తారు", doubleRentWild: "అందరూ రెట్టింపు ఇస్తారు", forcedDebt: "ఒక అప్పు టోకెన్ తీసుకో", goAgain: "ఇంకో వంతు",
     heist: "ప్రతి బ్యాంకు నుండి 1", marketCrash: "ప్రతి ఒక్కరి నుండి 1 ఆస్తి", passGoGoGo: "7 వరకు తీయండి", repossession: "1 ఆస్తి మిగులుతుంది", shack: "+5M అద్దె",

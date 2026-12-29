@@ -6,11 +6,6 @@ export const vi: ModeText = {
     heist: "Cướp nhà băng", marketCrash: "Sập thị trường", passGoGoGo: "Đi, đi, đi!", repossession: "Tịch biên", shack: "Lán",
     superSlyDeal: "Siêu ranh mãnh", taxCollector: "Người thu thuế", toughLuck: "Xui rồi", unfairTrade: "Đổi chác bất công", yoink: "Đưa đây!",
   },
-  socialistCards: {
-    doubleRentDual: "Đóng góp gấp đôi", doubleRentWild: "Tổng đóng góp gấp đôi", forcedDebt: "Công trái bắt buộc", goAgain: "Ca làm thêm",
-    heist: "Đột kích ngân hàng", marketCrash: "Khủng hoảng tư bản", passGoGoGo: "Mùa bội thu", repossession: "Cải cách ruộng đất", shack: "Lán tập thể",
-    superSlyDeal: "Tổng trưng thu", taxCollector: "Phân phối lại", toughLuck: "Khám nhà", unfairTrade: "Đổi ngân khố", yoink: "Đóng góp khẩn cấp",
-  },
   faces: {
     doubleRentDual: "Mọi người trả gấp đôi", doubleRentWild: "Mọi người trả gấp đôi", forcedDebt: "Lấy một thẻ nợ", goAgain: "Thêm một lượt",
     heist: "1 lá từ mỗi ngân hàng", marketCrash: "1 tài sản từ mỗi người", passGoGoGo: "Rút cho đủ 7", repossession: "Họ giữ 1 tài sản", shack: "+5M tiền thuê",

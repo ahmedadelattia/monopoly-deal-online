@@ -172,7 +172,7 @@ function Face({ card, width, strip, snug, text }: { card: Card; width: number; s
       {rainbow && <Rainbow height={u * 1.9} />}
       <span className={`card-ring${ringed ? " open" : ""}`} data-plate={(pictured && plate) || undefined} style={{ marginTop: top }}>
         {ringed && <ColorRing colors={colors} />}
-        {building && <BuildingArt type={card.type} socialist={text.soc} />}
+        {building && <BuildingArt type={card.type} />}
         {thing && <ThingArt type={thing} />}
         {!plate && <FitText {...chord} min={7}>{upper(short)}</FitText>}
       </span>

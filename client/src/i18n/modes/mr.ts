@@ -6,11 +6,6 @@ export const mr: ModeText = {
     heist: "बँक दरोडा", marketCrash: "बाजार कोसळला", passGoGoGo: "पास गो, गो, गो!", repossession: "जप्ती", shack: "झोपडी",
     superSlyDeal: "महाधूर्त डील", taxCollector: "करवसुली", toughLuck: "फुटकं नशीब", unfairTrade: "अन्यायी अदलाबदल", yoink: "हिसकावा!",
   },
-  socialistCards: {
-    doubleRentDual: "दुप्पट वर्गणी", doubleRentWild: "सर्वसाधारण दुप्पट वर्गणी", forcedDebt: "सक्तीचे कर्ज", goAgain: "जादा पाळी",
-    heist: "बँकेवर धाड", marketCrash: "भांडवलाचे संकट", passGoGoGo: "विक्रमी पीक", repossession: "जमीन सुधारणा", shack: "सामायिक झोपडी",
-    superSlyDeal: "सामूहिक ताबा", taxCollector: "फेरवाटप", toughLuck: "घरझडती", unfairTrade: "खजिना बदल", yoink: "तातडीची वर्गणी",
-  },
   faces: {
     doubleRentDual: "सगळे दुप्पट देतात", doubleRentWild: "सगळे दुप्पट देतात", forcedDebt: "एक कर्ज टोकन घ्या", goAgain: "आणखी एक पाळी",
     heist: "प्रत्येक बँकेतून 1 पत्ता", marketCrash: "प्रत्येकाकडून 1 प्रॉपर्टी", passGoGoGo: "7 पर्यंत उचला", repossession: "1 प्रॉपर्टी उरते", shack: "+5M भाडे",

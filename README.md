@@ -4,7 +4,7 @@
 
 A multiplayer online card game inspired by Monopoly Deal, for friends on their
 own phones, tablets or laptops. It has a harsher **No Mercy** mode, bots,
-spectating, 15 languages, and an alternate socialist theme called Co-Opoly.
+spectating, 15 languages.
 
 ## Quick Start
 

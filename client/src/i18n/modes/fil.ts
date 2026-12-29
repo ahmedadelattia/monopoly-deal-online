@@ -6,11 +6,6 @@ export const fil: ModeText = {
     heist: "Nakawan", marketCrash: "Bagsak-Merkado", passGoGoGo: "Pass Go, Go, Go!", repossession: "Remata", shack: "Kubo",
     superSlyDeal: "Super Tusong Deal", taxCollector: "Maniningil ng Buwis", toughLuck: "Malas Mo", unfairTrade: "Dayang Palitan", yoink: "Akin Na!",
   },
-  socialistCards: {
-    doubleRentDual: "Dobleng Ambag", doubleRentWild: "Dobleng Ambag ng Lahat", forcedDebt: "Sapilitang Pautang", goAgain: "Dagdag na Shift",
-    heist: "Lusob sa Bangko", marketCrash: "Krisis ng Kapital", passGoGoGo: "Saganang Ani", repossession: "Reporma sa Lupa", shack: "Kubo ng Bayan",
-    superSlyDeal: "Malawakang Pagkuha", taxCollector: "Muling Pamamahagi", toughLuck: "Halughog", unfairTrade: "Palitan ng Kaban", yoink: "Biglaang Ambag",
-  },
   faces: {
     doubleRentDual: "Doble ang bayad ng lahat", doubleRentWild: "Doble ang bayad ng lahat", forcedDebt: "Kumuha ng debt chip", goAgain: "Isa pang turno",
     heist: "1 card sa bawat bangko", marketCrash: "1 ari-arian sa bawat isa", passGoGoGo: "Bumunot hanggang 7", repossession: "1 ari-arian ang matitira", shack: "+5M na upa",

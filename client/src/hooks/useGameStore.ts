@@ -25,7 +25,6 @@ interface GameStore {
     gamesPlayed: number;
   };
   theme: ThemeName;
-  useSocialistTheme: boolean;
   preferredSettings: GameSettings;
   /** Whether the creator's last game was listed publicly. */
   preferredIsPublic: boolean;
@@ -43,7 +42,6 @@ interface GameStore {
   recordWin: () => void;
   recordLoss: () => void;
   setTheme: (theme: ThemeName) => void;
-  setUseSocialistTheme: (enabled: boolean) => void;
   setPreferredSettings: (settings: GameSettings) => void;
   setPreferredIsPublic: (isPublic: boolean) => void;
   setTapToConfirm: (enabled: boolean) => void;
@@ -68,7 +66,6 @@ export const useGameStore = create<GameStore>()(
         gamesPlayed: 0,
       },
       theme: "emerald" as ThemeName,
-      useSocialistTheme: false,
       preferredSettings: DEFAULT_GAME_SETTINGS,
       preferredIsPublic: false,
       tapToConfirm: false,
@@ -83,12 +80,6 @@ export const useGameStore = create<GameStore>()(
       setError: (error) => set({ error }),
       setToast: (toast) => set({ toast }),
       setTheme: (theme) => set({ theme }),
-      setUseSocialistTheme: (enabled) =>
-        set({
-          useSocialistTheme: enabled,
-          // Auto-switch to the soviet theme when turning on
-          ...(enabled ? { theme: "soviet" as ThemeName } : {}),
-        }),
       setPreferredSettings: (settings) => set({ preferredSettings: settings }),
       setTapToConfirm: (enabled) => set({ tapToConfirm: enabled }),
       setPreferredIsPublic: (isPublic) => set({ preferredIsPublic: isPublic }),
@@ -132,7 +123,6 @@ export const useGameStore = create<GameStore>()(
       },
       partialize: (state) => ({
         theme: state.theme,
-        useSocialistTheme: state.useSocialistTheme,
         playerId: state.playerId,
         playerName: state.playerName,
         reconnectToken: state.reconnectToken,

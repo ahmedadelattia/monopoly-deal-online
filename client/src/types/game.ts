@@ -475,52 +475,9 @@ export const PROPERTY_COLOR_LABEL: Record<PropertyColor, string> = {
 export function getPropertyColorLabel(
   t: Translations,
   color: PropertyColor,
-  useSocialistTheme: boolean,
 ): string {
   const key = color === PropertyColor.Unassigned ? "rainbow" : color;
-  if (useSocialistTheme && (key === "railroad" || key === "utility")) {
-    return t.socialist.colors[key];
-  }
   return t.colors[key as keyof Translations["colors"]];
-}
-
-export const SOCIALIST_PROPERTY_NAMES: Record<string, string> = {
-  "Baltic Avenue": "Stolovaya",
-  "Mediterranean Avenue": "The Foundry",
-  "Connecticut Avenue": "Kolkhoz",
-  "Oriental Avenue": "Grain Silo",
-  "Vermont Avenue": "Textile",
-  "St. Charles Place": "The Commissariat",
-  "Virginia Avenue": "Agitprop Office",
-  "States Avenue": "Radio Moscow",
-  "New York Avenue": "Pravda HQ",
-  "St. James Place": "TASS Bureau",
-  "Tennessee Avenue": "Izvestia Office",
-  "Indiana Avenue": "Red October Factory",
-  "Illinois Avenue": "Munitions",
-  "Kentucky Avenue": "Steel Mill",
-  "Atlantic Avenue": "Party Academy",
-  "Marvin Gardens": "Research Lab",
-  "Ventnor Avenue": "Space Program",
-  "North Carolina Avenue": "Gas Pipeline",
-  "Pacific Avenue": "Oil Field",
-  "Pennsylvania Avenue": "Refinery",
-  Boardwalk: "Politburo",
-  "Park Place": "The Kremlin",
-  "B&O Railroad": "Ural Rail",
-  "Pennsylvania Railroad": "Moscow Rail",
-  "Reading Railroad": "Trans-Siberian Rail",
-  "Short Line": "Volga Rail",
-  "Electric Company": "Atomic Power",
-  "Water Works": "Hydro Dam",
-};
-
-export function getPropertyName(
-  name: string,
-  useSocialistTheme: boolean,
-): string {
-  if (!useSocialistTheme) return name;
-  return SOCIALIST_PROPERTY_NAMES[name] || name;
 }
 
 /** Property colours, used everywhere a colour group is drawn. */
@@ -576,11 +533,10 @@ const CARD_TYPE_KEY: Partial<Record<CardType, keyof CardTypeLabels>> = {
 export function getCardTypeLabel(
   t: Translations,
   type: CardType,
-  useSocialistTheme: boolean,
 ): string {
   const key = CARD_TYPE_KEY[type];
-  if (!key) return t.modes[useSocialistTheme ? "socialistCards" : "cards"][type as NoMercyCard];
-  return useSocialistTheme ? t.socialist.cardTypes[key] : t.cardTypes[key];
+  if (!key) return t.modes.cards[type as NoMercyCard];
+  return t.cardTypes[key];
 }
 
 export const RENT_VALUES: Record<PropertyColor, number[]> = {

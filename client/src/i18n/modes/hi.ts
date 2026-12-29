@@ -6,11 +6,6 @@ export const hi: ModeText = {
     heist: "बैंक डकैती", marketCrash: "बाज़ार ठप", passGoGoGo: "पास गो, गो, गो!", repossession: "कुर्की", shack: "झोपड़ी",
     superSlyDeal: "महाचालाक डील", taxCollector: "टैक्स वसूली", toughLuck: "फूटी किस्मत", unfairTrade: "नाइंसाफ़ सौदा", yoink: "झपट लो!",
   },
-  socialistCards: {
-    doubleRentDual: "दोगुना अंशदान", doubleRentWild: "सार्वजनिक दोगुना अंशदान", forcedDebt: "जबरन ऋण", goAgain: "अतिरिक्त पाली",
-    heist: "बैंक पर धावा", marketCrash: "पूँजी संकट", passGoGoGo: "रिकॉर्ड फ़सल", repossession: "भूमि सुधार", shack: "साझा झोपड़ी",
-    superSlyDeal: "सामूहिक अधिग्रहण", taxCollector: "पुनर्वितरण", toughLuck: "घर की तलाशी", unfairTrade: "ख़ज़ाना बदली", yoink: "आपात अंशदान",
-  },
   faces: {
     doubleRentDual: "सब दोगुना देंगे", doubleRentWild: "सब दोगुना देंगे", forcedDebt: "एक कर्ज़ टोकन लें", goAgain: "एक और बारी",
     heist: "हर बैंक से 1 पत्ता", marketCrash: "हर किसी से 1 प्रॉपर्टी", passGoGoGo: "7 तक उठाएँ", repossession: "1 प्रॉपर्टी बचेगी", shack: "+5M किराया",

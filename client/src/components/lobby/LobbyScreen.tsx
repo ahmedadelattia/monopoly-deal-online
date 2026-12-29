@@ -27,7 +27,7 @@ export function LobbyScreen({ onCreateRoom, onJoinRoom, musicControls, onlineCou
   onBrowsePublicGames?: (name: string) => void;
 }) {
   const t = useI18n((s) => s.t);
-  const { playerName, useSocialistTheme: soc } = useGameStore();
+  const { playerName } = useGameStore();
   const [roomCode, setRoomCode] = useState("");
   const [name, setName] = useState(playerName ?? "");
   const { modal, open, close } = useModalParam();
@@ -43,8 +43,8 @@ export function LobbyScreen({ onCreateRoom, onJoinRoom, musicControls, onlineCou
       <PageBar music={musicControls} />
       <main className="lobby-main">
         <section className="lobby-title">
-          <h1>{soc ? t.socialist.title : t.lobby.title}</h1>
-          <p>{soc ? t.socialist.subtitle : t.lobby.subtitle}</p>
+          <h1>{t.lobby.title}</h1>
+          <p>{t.lobby.subtitle}</p>
                   </section>
         <section className="panel lobby-panel">
           <label>

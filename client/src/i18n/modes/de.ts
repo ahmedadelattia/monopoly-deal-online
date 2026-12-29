@@ -6,11 +6,6 @@ export const de: ModeText = {
     heist: "Bankraub", marketCrash: "Börsencrash", passGoGoGo: "Zieh, zieh, zieh!", repossession: "Pfändung", shack: "Hütte",
     superSlyDeal: "Superschlauer Deal", taxCollector: "Steuereintreiber", toughLuck: "Pech gehabt", unfairTrade: "Unfairer Tausch", yoink: "Her damit!",
   },
-  socialistCards: {
-    doubleRentDual: "Doppelte Abgabe", doubleRentWild: "Allgemeine Doppelabgabe", forcedDebt: "Zwangsanleihe", goAgain: "Sonderschicht",
-    heist: "Sturm auf die Banken", marketCrash: "Krise des Kapitals", passGoGoGo: "Rekordernte", repossession: "Bodenreform", shack: "Gemeindehütte",
-    superSlyDeal: "Große Enteignung", taxCollector: "Umverteilung", toughLuck: "Hausdurchsuchung", unfairTrade: "Kassentausch", yoink: "Notabgabe",
-  },
   faces: {
     doubleRentDual: "Alle zahlen doppelt", doubleRentWild: "Alle zahlen doppelt", forcedDebt: "Nimm einen Schuldenchip", goAgain: "Noch eine Runde",
     heist: "1 Karte je Bank", marketCrash: "1 Grundstück von jedem", passGoGoGo: "Zieh bis 7", repossession: "1 Grundstück bleibt", shack: "+5M Miete",

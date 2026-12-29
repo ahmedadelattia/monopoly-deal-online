@@ -6,11 +6,6 @@ export const ar: ModeText = {
     heist: "سطو", marketCrash: "انهيار السوق", passGoGoGo: "مرّ، مرّ، مرّ!", repossession: "حجز الأملاك", shack: "كوخ",
     superSlyDeal: "صفقة ماكرة جدًا", taxCollector: "جابي الضرائب", toughLuck: "حظ سيئ", unfairTrade: "مبادلة ظالمة", yoink: "هات!",
   },
-  socialistCards: {
-    doubleRentDual: "مساهمة مضاعفة", doubleRentWild: "مساهمة مضاعفة عامة", forcedDebt: "قرض إلزامي", goAgain: "وردية إضافية",
-    heist: "اقتحام البنوك", marketCrash: "أزمة رأس المال", passGoGoGo: "حصاد قياسي", repossession: "إصلاح زراعي", shack: "كوخ مشترك",
-    superSlyDeal: "مصادرة جماعية", taxCollector: "إعادة التوزيع", toughLuck: "تفتيش", unfairTrade: "تبادل الخزائن", yoink: "مساهمة طارئة",
-  },
   faces: {
     doubleRentDual: "الجميع يدفع الضعف", doubleRentWild: "الجميع يدفع الضعف", forcedDebt: "خذ فيشة دين", goAgain: "دور إضافي",
     heist: "بطاقة من كل بنك", marketCrash: "عقار من كل لاعب", passGoGoGo: "اسحب حتى 7", repossession: "يبقى له عقار واحد", shack: "+5M للإيجار",

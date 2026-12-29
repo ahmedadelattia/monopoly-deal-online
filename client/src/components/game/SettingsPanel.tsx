@@ -21,7 +21,7 @@ export function SettingsPanel({ isOpen, onClose, sfxEnabled, onToggleSfx, musicC
   musicControls?: MusicProps;
 }) {
   const { t, locale, setLocale } = useI18n();
-  const { theme, setTheme, useSocialistTheme, setUseSocialistTheme, tapToConfirm, setTapToConfirm } = useGameStore();
+  const { theme, setTheme, tapToConfirm, setTapToConfirm } = useGameStore();
   const { soundTheme, setSoundTheme, hapticsEnabled, toggleHaptics } = useSoundSettings();
   const { open } = useModalParam();
   if (!isOpen) return null;
@@ -41,7 +41,6 @@ export function SettingsPanel({ isOpen, onClose, sfxEnabled, onToggleSfx, musicC
           ))}
         </div>
       </fieldset>
-      <ToggleRow label={t.socialist.title} hint={t.socialist.subtitle} checked={useSocialistTheme} onChange={setUseSocialistTheme} />
       <label className="setting-block">
         <span className="field-label">{t.settings.language}</span>
         <select className="field" value={locale} onChange={(e) => setLocale(e.target.value as Locale)}>

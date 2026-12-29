@@ -3,7 +3,6 @@ import { ArrowLeft, Check, Copy, Globe, Plus, X } from "lucide-react";
 import { maxPlayersFor, type ClientGameState, type GameSettings } from "../../types/game";
 import { useI18n } from "../../i18n";
 import { capitalize } from "../../i18n/format";
-import { useGameStore } from "../../hooks/useGameStore";
 import { copyToClipboard, getJoinUrl } from "../../utils/room-link";
 import { FitText } from "../cards/FitText";
 import { House } from "../town/House";
@@ -45,7 +44,6 @@ export function WaitingRoom({ gameState, playerId, onStartGame, onUpdateSettings
   musicControls?: MusicProps;
 }) {
   const t = useI18n((s) => s.t);
-  const soc = useGameStore((s) => s.useSocialistTheme);
   const [bigQr, setBigQr] = useState(false);
   const { players } = gameState;
   const me = players.find((p) => p.id === playerId);
@@ -70,10 +68,10 @@ export function WaitingRoom({ gameState, playerId, onStartGame, onUpdateSettings
             {gameState.isPublic && <p className="sheet-p" style={{ margin: "10px 0 0" }}><Globe size={16} aria-hidden="true" style={{ display: "inline", verticalAlign: "-3px" }} /> {t.waiting.publicRoom}</p>}
           </div>
         </section>
-        <ul className="neighbors" aria-label={`${soc ? capitalize(t.socialist.players) : t.waiting.players} ${players.length}/${most}`}>
+        <ul className="neighbors" aria-label={`${t.waiting.players} ${players.length}/${most}`}>
           {players.map((p) => {
             const role = p.isBot ? t.waiting.cpu : p.id === hostId ? plain(p.id === playerId ? t.waiting.youHost : t.waiting.host) : p.id === playerId ? plain(t.waiting.you) : "";
-            const removeLabel = soc ? t.socialist.removePlayer : t.waiting.removePlayer;
+            const removeLabel = t.waiting.removePlayer;
             return (
               <li key={p.id}>
                 <House look={lookOf(players, p.id)}>
@@ -95,7 +93,7 @@ export function WaitingRoom({ gameState, playerId, onStartGame, onUpdateSettings
           <div>
             {isHost
               ? <button type="button" className="btn btn-lg btn-block btn-primary" disabled={!canStart} onClick={onStartGame}>{canStart ? t.waiting.startGame : t.waiting.needMorePlayers}</button>
-              : <p style={{ margin: 0, fontWeight: 600, fontSize: 18 }}>{soc ? t.socialist.waitingForMore : t.waiting.waitingForMore}</p>}
+              : <p style={{ margin: 0, fontWeight: 600, fontSize: 18 }}>{t.waiting.waitingForMore}</p>}
             {onUpdateName && (
               <label className="panel" style={{ display: "block" }}>
                 <span className="field-label">{t.lobby.yourName}</span>

@@ -7,7 +7,6 @@ import {
   type ClientGameState,
   type ClientPlayer,
 } from "../../types/game";
-import { getQuirkySaying } from "../../utils/quirkySayings";
 import { useCardText } from "../../utils/card-text";
 import { fmt } from "../../i18n/format";
 import { Sheet } from "../common/Sheet";
@@ -30,12 +29,11 @@ export function ResponseSheet({ state, me, seconds, onPay, onAccept, onSayNo, on
   onGiveAway?: (gift: GiveAway) => void;
 }) {
   const text = useCardText();
-  const { t, soc } = text;
+  const { t } = text;
   const x = t.table;
   const action = state.turn?.pendingAction;
   const source = state.players.find((p) => p.id === action?.sourcePlayerId);
   const [picked, setPicked] = useState<string[]>([]);
-  const [saying] = useState(() => (action && source ? getQuirkySaying(action.type, source.name, soc) : null));
   const answer = action ? mustAnswer(action, me.id) : null;
   if (!action || !answer) return null;
 
@@ -49,7 +47,7 @@ export function ResponseSheet({ state, me, seconds, onPay, onAccept, onSayNo, on
     <button type="button" className="btn btn-lg btn-block btn-danger" onClick={onSayNo}>{text.type(CardType.JustSayNo)}</button>
   );
   const acceptButton = (
-    <button type="button" className="btn btn-lg btn-block btn-primary" onClick={onAccept}>{soc ? t.socialist.comply : x.letItGo}</button>
+    <button type="button" className="btn btn-lg btn-block btn-primary" onClick={onAccept}>{x.letItGo}</button>
   );
   const clock = seconds !== null && <Clock seconds={seconds} />;
 
@@ -79,7 +77,6 @@ export function ResponseSheet({ state, me, seconds, onPay, onAccept, onSayNo, on
         {offered.length > 0 && <h3 className="sheet-h">{x.youGive}</h3>}
         {row(wanted)}
         {offered.length > 0 && <><h3 className="sheet-h">{x.youGet}</h3>{row(offered)}</>}
-        {saying && <p className="sheet-p" style={{ marginTop: 12 }}><q>{saying}</q></p>}
       </Sheet>
     );
   }
@@ -100,7 +97,7 @@ export function ResponseSheet({ state, me, seconds, onPay, onAccept, onSayNo, on
   const falls = !!me.debtChips && worth < due;
   const debt = falls && fmt(chipsLeft(me) > 0 ? m.shortChip : m.shortForgiven, { n: worth, name: source?.name ?? t.prompts.someone });
   const sum = rentSum(action.parts, due, text);
-  const pay = soc ? t.socialist.contribute : t.prompts.pay;
+  const pay = t.prompts.pay;
 
   return (
     <Sheet wide aside={clock} title={answerTitle(state, me.id, text)} footer={
@@ -114,7 +111,7 @@ export function ResponseSheet({ state, me, seconds, onPay, onAccept, onSayNo, on
         </div>
         <div className="foot-row">
           <button type="button" className="btn btn-lg btn-block btn-primary" disabled={!ready} onClick={() => onPay(picked)}>
-            {worth === 0 ? (soc ? t.socialist.nothingToContribute : t.prompts.payNothing) : total > 0 ? <>{pay} <span dir="ltr">{total}M</span></> : (soc ? t.socialist.selectResources : t.prompts.selectCards)}
+            {worth === 0 ? t.prompts.payNothing : total > 0 ? <>{pay} <span dir="ltr">{total}M</span></> : t.prompts.selectCards}
           </button>
           {noButton}
         </div>
@@ -127,7 +124,6 @@ export function ResponseSheet({ state, me, seconds, onPay, onAccept, onSayNo, on
       {shacksAlong(me, picked).some((s) => s && me.properties.some((p) => p.shack === s && p.cards.some((c) => picked.includes(c.id)))) && <p className="sheet-p">{m.shackAlong}</p>}
       {noNote}
       {worth > 0 && !short && <p className="sheet-p">{x.helpPay}</p>}
-      {saying && <p className="sheet-p"><q>{saying}</q></p>}
       {pile(text.vars.bank, bank)}
       {pile(text.vars.properties, lands)}
     </Sheet>

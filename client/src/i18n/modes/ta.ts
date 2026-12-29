@@ -6,11 +6,6 @@ export const ta: ModeText = {
     heist: "வங்கிக் கொள்ளை", marketCrash: "சந்தைச் சரிவு", passGoGoGo: "பாஸ் கோ, கோ, கோ!", repossession: "ஜப்தி", shack: "குடிசை",
     superSlyDeal: "மகா தந்திர டீல்", taxCollector: "வரி வசூல்", toughLuck: "கெட்ட நேரம்", unfairTrade: "நியாயமற்ற மாற்று", yoink: "பிடுங்கு!",
   },
-  socialistCards: {
-    doubleRentDual: "இரட்டைப் பங்களிப்பு", doubleRentWild: "பொது இரட்டைப் பங்களிப்பு", forcedDebt: "கட்டாயக் கடனுதவி", goAgain: "கூடுதல் ஷிப்ட்",
-    heist: "வங்கி முற்றுகை", marketCrash: "மூலதன நெருக்கடி", passGoGoGo: "சாதனை அறுவடை", repossession: "நிலச் சீர்திருத்தம்", shack: "பொதுக் குடிசை",
-    superSlyDeal: "பெரும் கையகப்படுத்தல்", taxCollector: "மறுபகிர்வு", toughLuck: "வீட்டுச் சோதனை", unfairTrade: "கருவூல மாற்று", yoink: "அவசரப் பங்களிப்பு",
-  },
   faces: {
     doubleRentDual: "எல்லோரும் இருமடங்கு", doubleRentWild: "எல்லோரும் இருமடங்கு", forcedDebt: "ஒரு கடன் டோக்கன் எடு", goAgain: "இன்னொரு முறை ஆட்டம்",
     heist: "ஒவ்வொரு வங்கியிலும் 1", marketCrash: "ஒவ்வொருவரிடமும் 1 சொத்து", passGoGoGo: "7 வரை எடு", repossession: "1 சொத்து மிஞ்சும்", shack: "+5M வாடகை",

@@ -1,8 +1,5 @@
 import type { BaseTranslations } from "./index";
 
-// Bengali. The Co-Opoly (socialist) strings lean on vocabulary Bengali
-// already has a long political tradition of using — কমরেড, রাষ্ট্রীয় সম্পদ,
-// কোষাগার — so that mode reads as idiom rather than as translation.
 export const bn: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
@@ -128,7 +125,6 @@ export const bn: BaseTranslations = {
     winning: "গেম জেতার উপায়",
     propertySets: "সম্পত্তির সেট",
     keyActionCards: "প্রধান অ্যাকশন কার্ড",
-    keyDirectiveCards: "প্রধান নির্দেশ কার্ড",
     paymentRules: "টাকা দেওয়ার নিয়ম",
     propertyWildcards: "সম্পত্তির ওয়াইল্ডকার্ড",
   },
@@ -181,57 +177,6 @@ export const bn: BaseTranslations = {
   },
   spectate: {
     badge: "দর্শক",
-  },
-  socialist: {
-    title: "Co-Opoly Deal",
-    subtitle: "সমাজতান্ত্রিক কার্ড গেম",
-    rulesTitle: "Co-Opoly Deal · নিয়ম",
-    player: "কমরেড",
-    players: "কমরেডরা",
-    property: "রাষ্ট্রীয় সম্পদ",
-    properties: "রাষ্ট্রীয় সম্পদ",
-    bank: "কোষাগার",
-    rent: "শুল্ক",
-    rents: "শুল্ক",
-    action: "নির্দেশ",
-    steal: "বাজেয়াপ্ত করুন",
-    comply: "মেনে চলুন",
-    contribute: "অবদান দিন",
-    selectResources: "সম্পদ বাছুন",
-    nothingToContribute: "অবদান দেওয়ার কিছু নেই",
-    stateAssetSets: "রাষ্ট্রীয় সম্পদের সেট",
-    generalAssetWildcards: "সাধারণ সম্পদের ওয়াইল্ডকার্ড",
-    removePlayer: "কমরেড সরান",
-    waitingForMore: "কমরেডদের অপেক্ষায়…",
-    colors: {
-      railroad: "রেল",
-      utility: "শক্তি",
-    },
-    cardTypes: {
-      money: "হিসাবখাতা",
-      property: "রাষ্ট্রীয় সম্পদ",
-      wildProperty: "সাধারণ সম্পদ",
-      rent: "শুল্ক",
-      wildRent: "সাধারণ শুল্ক",
-      passGo: "উৎপাদন কোটা",
-      slyDeal: "অধিগ্রহণ",
-      forceDeal: "সম্পদ বিনিময়",
-      dealBreaker: "জাতীয়করণ",
-      debtCollector: "পার্টি চাঁদা",
-      birthday: "ইউনিয়ন চাঁদা",
-      justSayNo: "পাল্টা গোয়েন্দাগিরি",
-      doubleRent: "রাষ্ট্রীয় উদ্বৃত্ত",
-      house: "মার্ক্স স্মারক",
-      hotel: "লেনিন সমাধি",
-    },
-    cardFaces: {
-      stealOneProperty: "1টি সম্পদ বাজেয়াপ্ত",
-      stealFullSet: "পুরো সেট বাজেয়াপ্ত",
-      everyonePays: "সব কমরেড 2M দেয়",
-      blockAction: "নির্দেশ আটকান",
-    },
-    overview:
-      "{game} 2–6 জন {players}-এর কার্ড গেম। লক্ষ্য হলো নিজের সামনে টেবিলে <b>{n}টি সম্পূর্ণ {property} সেট{diffColors}</b> জমানো প্রথম {player} হওয়া। {players} পালা করে কার্ড তোলে, কার্ড খেলে এবং {action} কার্ড দিয়ে {rents} আদায় করে, {properties} বাজেয়াপ্ত করে এবং প্রতিপক্ষকে আটকায়।",
   },
   colors: {
     brown: "বাদামি",

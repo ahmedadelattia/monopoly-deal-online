@@ -297,7 +297,6 @@ export interface BaseTranslations {
     winning: string;
     propertySets: string;
     keyActionCards: string;
-    keyDirectiveCards: string;
     paymentRules: string;
     propertyWildcards: string;
   };
@@ -317,7 +316,7 @@ export interface BaseTranslations {
     players: string;
     /** Trails a count: "3 players online". */
     online: string;
-    /** Bare verb "steal", used where the Co-Opoly swap needs "expropriate". */
+    /** Bare verb "steal". */
     steal: string;
   };
   gameSettings: {
@@ -352,35 +351,6 @@ export interface BaseTranslations {
   };
   spectate: {
     badge: string;
-  };
-  socialist: {
-    title: string;
-    subtitle: string;
-    rulesTitle: string;
-    player: string;
-    players: string;
-    property: string;
-    properties: string;
-    bank: string;
-    rent: string;
-    rents: string;
-    action: string;
-    steal: string;
-    comply: string;
-    contribute: string;
-    selectResources: string;
-    nothingToContribute: string;
-    stateAssetSets: string;
-    generalAssetWildcards: string;
-    removePlayer: string;
-    waitingForMore: string;
-    /** Co-Opoly renames two of the property colors. */
-    colors: { railroad: string; utility: string };
-    /** Co-Opoly renames every card. Same keys as top-level `cardTypes`. */
-    cardTypes: CardTypeLabels;
-    overview: string;
-    /** Co-Opoly variants of the card-face descriptions. */
-    cardFaces: { stealOneProperty: string; stealFullSet: string; everyonePays: string; blockAction: string };
   };
   /** Property colors, as printed on the card band and in the rent table. */
   colors: {
@@ -485,7 +455,7 @@ export interface BaseTranslations {
   };
 }
 
-/** Shared shape for the standard and Co-Opoly card-name tables. */
+/** Shared shape for the card-name table. */
 export interface CardTypeLabels {
   money: string;
   property: string;

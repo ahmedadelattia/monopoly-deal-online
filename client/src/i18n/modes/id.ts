@@ -6,11 +6,6 @@ export const id: ModeText = {
     heist: "Perampokan", marketCrash: "Pasar Ambruk", passGoGoGo: "Start, Start, Start!", repossession: "Sita Aset", shack: "Gubuk",
     superSlyDeal: "Tawaran Superlicik", taxCollector: "Petugas Pajak", toughLuck: "Nasib Buruk", unfairTrade: "Tukar Tak Adil", yoink: "Sini!",
   },
-  socialistCards: {
-    doubleRentDual: "Iuran Ganda", doubleRentWild: "Iuran Ganda Umum", forcedDebt: "Pinjaman Wajib", goAgain: "Sif Tambahan",
-    heist: "Serbu Bank", marketCrash: "Krisis Modal", passGoGoGo: "Panen Raya", repossession: "Reforma Agraria", shack: "Gubuk Bersama",
-    superSlyDeal: "Pengambilan Massal", taxCollector: "Pembagian Ulang", toughLuck: "Penggeledahan", unfairTrade: "Tukar Kas", yoink: "Iuran Darurat",
-  },
   faces: {
     doubleRentDual: "Semua bayar dua kali lipat", doubleRentWild: "Semua bayar dua kali lipat", forcedDebt: "Ambil satu koin utang", goAgain: "Satu giliran lagi",
     heist: "1 kartu dari tiap bank", marketCrash: "1 properti dari tiap orang", passGoGoGo: "Ambil sampai 7", repossession: "Sisa 1 properti", shack: "+5M sewa",

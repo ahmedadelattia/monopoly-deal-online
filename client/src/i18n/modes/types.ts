@@ -8,8 +8,6 @@ export type NoMercyCard =
 
 export interface ModeText {
   cards: Record<NoMercyCard, string>;
-  /** Co-Opoly renames these too. */
-  socialistCards: Record<NoMercyCard, string>;
   /** One line on the card itself. */
   faces: Record<NoMercyCard, string>;
   /** What playing the card does. */

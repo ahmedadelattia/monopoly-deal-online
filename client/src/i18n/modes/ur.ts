@@ -6,11 +6,6 @@ export const ur: ModeText = {
     heist: "بینک ڈکیتی", marketCrash: "بازار ٹھپ", passGoGoGo: "پاس گو، گو، گو!", repossession: "قرقی", shack: "جھونپڑی",
     superSlyDeal: "انتہائی چالاک ڈیل", taxCollector: "ٹیکس وصولی", toughLuck: "بری قسمت", unfairTrade: "ناانصاف سودا", yoink: "جھپٹ لو!",
   },
-  socialistCards: {
-    doubleRentDual: "دوگنا چندہ", doubleRentWild: "عام دوگنا چندہ", forcedDebt: "لازمی قرضہ", goAgain: "اضافی شفٹ",
-    heist: "بینکوں پر دھاوا", marketCrash: "سرمائے کا بحران", passGoGoGo: "ریکارڈ فصل", repossession: "زرعی اصلاحات", shack: "مشترکہ جھونپڑی",
-    superSlyDeal: "اجتماعی ضبطی", taxCollector: "دوبارہ تقسیم", toughLuck: "گھر کی تلاشی", unfairTrade: "خزانے کا تبادلہ", yoink: "ہنگامی چندہ",
-  },
   faces: {
     doubleRentDual: "سب دوگنا دیں گے", doubleRentWild: "سب دوگنا دیں گے", forcedDebt: "ایک قرض ٹوکن لیں", goAgain: "ایک اور باری",
     heist: "ہر بینک سے 1 پتا", marketCrash: "ہر ایک سے 1 جائیداد", passGoGoGo: "7 تک اٹھائیں", repossession: "1 جائیداد بچے گی", shack: "+5M کرایہ",
