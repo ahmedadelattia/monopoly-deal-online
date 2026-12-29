@@ -15,6 +15,7 @@ export const fil: BaseTranslations = {
     back: "Balik",
     orJoin: "o sumali",
     roomCodePlaceholder: "Game code · 6 na digit",
+    buyMeACoffee: "Ilibre mo ako ng kape",
     credits: "Mga Kredito",
     scanQrTitle: "I-scan ang QR Code",
     scanQrHint: "Itutok ang camera sa QR code ng isang laro",

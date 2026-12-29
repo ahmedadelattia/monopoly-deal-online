@@ -12,6 +12,7 @@ export const es: BaseTranslations = {
     back: "Volver",
     orJoin: "o únete",
     roomCodePlaceholder: "Código de partida · 6 dígitos",
+    buyMeACoffee: "Invítame un café",
     credits: "Créditos",
     scanQrTitle: "Escanear código QR",
     scanQrHint: "Apunta tu cámara a un código QR de partida",

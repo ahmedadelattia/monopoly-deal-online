@@ -15,6 +15,7 @@ export const mr: BaseTranslations = {
     back: "मागे",
     orJoin: "किंवा सामील व्हा",
     roomCodePlaceholder: "गेम कोड · 6 अंक",
+    buyMeACoffee: "मला कॉफी घ्या",
     credits: "श्रेय",
     scanQrTitle: "QR कोड स्कॅन करा",
     scanQrHint: "तुमचा कॅमेरा गेमच्या QR कोडवर धरा",

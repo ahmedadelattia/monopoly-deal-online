@@ -1,4 +1,5 @@
-import { Check, SkipForward } from "lucide-react";
+import { COFFEE_URL } from "../common/links";
+import { Check, Coffee, SkipForward } from "lucide-react";
 import { useI18n, LOCALES, type Locale } from "../../i18n";
 import { useGameStore, isMonopolyDealDomain } from "../../hooks/useGameStore";
 import { THEME_IDS, themes } from "../../theme/colors";
@@ -68,6 +69,7 @@ export function SettingsPanel({ isOpen, onClose, sfxEnabled, onToggleSfx, musicC
         </>
       )}
       <div className="setting-links">
+        <a className="btn btn-secondary" href={COFFEE_URL} target="_blank" rel="noopener noreferrer"><Coffee size={18} aria-hidden="true" />{t.lobby.buyMeACoffee}</a>
         <button type="button" className="btn btn-secondary" onClick={() => open("credits")}>{t.settings.credits}</button>
       </div>
     </Sheet>
