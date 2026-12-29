@@ -27,7 +27,7 @@ export function Hand({ cards, rack, width, selected, picked, quiet, nopeId, onPi
     if (lastFocus.current < 0 || document.activeElement !== document.body) return;
     const all = ref.current?.querySelectorAll<HTMLElement>("button");
     all?.[Math.min(lastFocus.current, all.length - 1)]?.focus();
-  }, [count]);
+  }, [count, picked]);
 
   const { cols, rows, w, peek, last } = rack;
   const onKey = (e: KeyboardEvent, i: number) => {

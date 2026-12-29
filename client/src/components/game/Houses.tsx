@@ -12,7 +12,7 @@ import { FitText } from "../cards/FitText";
 import { Roof } from "../town/House";
 import { lookOf } from "../town/looks";
 import { Holdings } from "./Holdings";
-import { HOUSE_SIDES, HOUSE_TRIM, NEAR, ROOF, SIGN, housesAcross } from "./house-size";
+import { HOUSE_SIDES, NEAR, houseTrim, housesAcross, roofOf } from "./house-size";
 import type { Picking } from "./Pile";
 import { isOneAway } from "./rules";
 
@@ -22,6 +22,7 @@ interface HouseProps {
   width: number;
   height: number;
   front: boolean;
+  low: boolean;
   fresh: Set<string>;
   pick?: Picking;
   onBy?: (by: number) => void;
@@ -29,23 +30,25 @@ interface HouseProps {
 }
 
 /** One player's house with everything they own in it. */
-function PlayerHouse({ state, player, width, height, front, fresh, pick, onBy, onOpen }: HouseProps) {
+function PlayerHouse({ state, player, width, height, front, low, fresh, pick, onBy, onOpen }: HouseProps) {
   const text = useCardText();
   const x = text.t.table;
   const look = lookOf(state.players, player.id);
+  const { roof, sign } = roofOf(low);
+  const trim = houseTrim(low);
   const inner = width - HOUSE_SIDES;
-  const plan = useHoldings(player.properties, player.bank, { width: inner, height: height - HOUSE_TRIM, max: 196, min: 72 });
+  const plan = useHoldings(player.properties, player.bank, { width: inner, height: height - trim, max: Math.max(196, Math.min(260, Math.round(height * 0.21))), min: 72 });
   // Said on the house too when that costs no card its place.
-  const near = isOneAway(player, state.settings) && plan.height + NEAR <= height - HOUSE_TRIM;
+  const near = isOneAway(player, state.settings) && plan.height + NEAR <= height - trim;
   const arrow = onBy ? 40 : 10;
   const hand = fmt(x.inHand, { n: player.hand?.length ?? player.handCount });
   return (
     <section className="home" id={front ? `house-${player.id}` : undefined} role={front ? "tabpanel" : undefined} aria-label={fmt(x.cardsOf, { name: player.name })} style={{ width, height }}>
-      <Roof look={look} height={ROOF} />
-      <header className="home-sign" style={{ background: look.color, height: SIGN }}>
+      <Roof look={look} height={roof} />
+      <header className="home-sign" style={{ background: look.color, height: sign }}>
         {onBy && <button type="button" className="icon-btn" onClick={() => onBy(-1)} aria-label={text.t.ui.previousOpponent}><ChevronLeft size={24} className="flip-rtl" /></button>}
-        <h2><FitText font="--font-sign" width={(width - arrow * 2) * 0.62} height={SIGN - 6} max={25} min={14} maxLines={1}>{fmt(x.cardsOf, { name: player.name })}</FitText></h2>
-        <FitText font="--font-ui" width={(width - arrow * 2) * 0.34} height={SIGN - 6} max={15} min={11} maxLines={2}>{hand}</FitText>
+        <h2><FitText font="--font-sign" width={(width - arrow * 2) * 0.62} height={sign - 5} max={25} min={14} maxLines={1}>{fmt(x.cardsOf, { name: player.name })}</FitText></h2>
+        <FitText font="--font-ui" width={(width - arrow * 2) * 0.34} height={sign - 5} max={15} min={11} maxLines={2}>{hand}</FitText>
         {onBy && <button type="button" className="icon-btn" onClick={() => onBy(1)} aria-label={text.t.ui.nextOpponent}><ChevronRight size={24} className="flip-rtl" /></button>}
       </header>
       {near && <strong className="home-near" style={{ height: NEAR }}>{x.oneSetAway}</strong>}
@@ -62,10 +65,12 @@ function PlayerHouse({ state, player, width, height, front, fresh, pick, onBy, o
 
 /** The street of opponents, one house in front at a time. Swipe, use the
  *  arrows, or tap a name above. Each end leads round to the other. */
-export function Houses({ state, players, view, fresh, pickFor, onOpen }: {
+export function Houses({ state, players, view, low, fresh, pickFor, onOpen }: {
   state: ClientGameState;
   players: ClientPlayer[];
   view: HouseView;
+  /** A short screen. */
+  low: boolean;
   fresh: Set<string>;
   pickFor?: (player: ClientPlayer) => Picking | undefined;
   onOpen: HouseProps["onOpen"];
@@ -124,7 +129,7 @@ export function Houses({ state, players, view, fresh, pickFor, onOpen }: {
           return (
             <div key={moves ? i : player.id} className="houses-slot" inert={!front} style={{ left: rtl === 1 ? peek + i * step : box.width - peek - (i + 1) * step, width: step }}>
               <PlayerHouse
-                state={state} player={player} width={step - 8} height={box.height} front={front} fresh={fresh}
+                state={state} player={player} width={step - 8} height={box.height} front={front} low={low} fresh={fresh}
                 pick={pickFor?.(player)} onBy={moves ? by : undefined} onOpen={onOpen}
               />
             </div>

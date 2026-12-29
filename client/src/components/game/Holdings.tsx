@@ -7,9 +7,9 @@ import type { Note, Plan } from "./holdings";
 import { SetStack, type Picking, type StackProps } from "./Pile";
 import { ScrollArea } from "./ScrollArea";
 
-function NoteCard({ note, fresh }: { note: Note; fresh: Set<string> }) {
+export function NoteCard({ note, fresh }: { note: Note; fresh?: Set<string> }) {
   const { card, count, width } = note;
-  const isNew = fresh.has(card.id) ? " fresh" : "";
+  const isNew = fresh?.has(card.id) ? " fresh" : "";
   if (card.type !== CardType.Money) {
     return <span className="note-named"><GameCard card={card} width={98} form="compact" className={isNew.trim()} />{count > 1 && <b dir="ltr">x{count}</b>}</span>;
   }

@@ -4,7 +4,7 @@ import { useFontVersion } from "../../utils/fit-text";
 import { CARD_RATIO, stripHeight } from "../cards/size";
 
 export const GAP = 6;
-const MIN = 66;
+const MIN = 62;
 
 export interface Rack { cols: number; rows: number; w: number; peek: number; last: number; height: number }
 

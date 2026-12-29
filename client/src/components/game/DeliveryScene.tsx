@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import type { Card, ClientGameState } from "../../types/game";
+import { CardType, type Card, type ClientGameState } from "../../types/game";
 import type { Delivery } from "../../utils/deliveries";
 import { useCardText, type CardText } from "../../utils/card-text";
 import { fmt } from "../../i18n/format";
 import { GameCard } from "../cards/GameCard";
 import { ColorTag } from "../cards/ColorTag";
+import { NoteCard } from "./Holdings";
 import { Van } from "../town/Van";
 import { lookOf } from "../town/looks";
 import { ACTION_CARD } from "./rules";
@@ -49,15 +50,29 @@ function Load({ cards, room, big }: { cards: Card[]; room: number; big: number }
   );
 }
 
+/** What one of several people sends: money as notes, the rest as tickets. */
+function SmallLoad({ cards, room }: { cards: Card[]; room: number }) {
+  const money = cards.filter((c) => c.type === CardType.Money);
+  const other = cards.filter((c) => c.type !== CardType.Money);
+  return (
+    <>
+      {money.length > 0 && <span className="load-notes" style={{ maxWidth: room }}>{money.map((c) => <NoteCard key={c.id} note={{ card: c, count: 1, width: 38 }} />)}</span>}
+      {other.length > 0 && <Load cards={other} room={room} big={999} />}
+    </>
+  );
+}
+
 /** The road, while something is being delivered. It covers no controls, takes
  *  no taps and leaves by itself. With reduced motion the same picture is
  *  simply shown and removed. */
-export function DeliveryScene({ delivery: d, state, playerId, big = 62, style }: {
+export function DeliveryScene({ delivery: d, state, playerId, big = 62, low, style }: {
   delivery: Delivery;
   state: ClientGameState;
   playerId: string;
   /** Width of a card on the road, in px. */
   big?: number;
+  /** A short screen: a swap goes as tickets, so both lanes stay low. */
+  low?: boolean;
   style?: CSSProperties;
 }) {
   const text = useCardText();
@@ -88,11 +103,11 @@ export function DeliveryScene({ delivery: d, state, playerId, big = 62, style }:
         <>
           <div className="road-lane">
             <Van name={nameOf(one.playerId)} color={colorOf(one.playerId)} width={van} />
-            <Load cards={one.cards} room={big} big={big} />
+            <Load cards={one.cards} room={low ? 116 : big} big={low ? 999 : big} />
           </div>
           <div className="road-lane back">
             <Van name={nameOf(d.toId)} color={colorOf(d.toId)} width={van} />
-            <Load cards={d.back ?? []} room={big} big={big} />
+            <Load cards={d.back ?? []} room={low ? 116 : big} big={low ? 999 : big} />
           </div>
         </>
       ) : many ? (
@@ -100,7 +115,7 @@ export function DeliveryScene({ delivery: d, state, playerId, big = 62, style }:
           {d.parcels.map((p) => (
             <span key={p.playerId} className="parcel">
               <span className="parcel-from" style={{ background: colorOf(p.playerId) }}>{nameOf(p.playerId)} <b dir="ltr">{p.amount}M</b></span>
-              <Load cards={p.cards} room={Math.max(104, Math.floor(inside / Math.min(d.parcels.length, Math.max(2, Math.floor(inside / 112)))) - 8)} big={999} />
+              <SmallLoad cards={p.cards} room={Math.max(104, Math.floor(inside / Math.min(d.parcels.length, Math.max(2, Math.floor(inside / 112)))) - 8)} />
             </span>
           ))}
         </div>

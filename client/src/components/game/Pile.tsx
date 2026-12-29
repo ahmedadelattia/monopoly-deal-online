@@ -107,7 +107,7 @@ export function SetStack({ set, width, column = width, style = "big", named, fre
   const all = (
     <>
       {body}
-      <FitText font="--font-ui" width={style === "big" ? column - 6 : width - 6} height={named ? 34 : style === "big" ? 18 : 16} max={style === "big" ? 14.5 : 12} min={9.5} maxLines={named ? 2 : 1} className="stack-label">{words}</FitText>
+      <FitText font="--font-ui" width={style === "big" ? column - 6 : width - 6} height={named ? 34 : style === "big" ? 18 : 16} max={style === "big" ? (width > 160 ? 17 : 14.5) : 12} min={9.5} maxLines={named ? 2 : 1} className="stack-label">{words}</FitText>
     </>
   );
   const spoken = `${sum.spoken}${off ? `, ${words}` : ""}: ${cards.map(text.name).join(", ")}`;

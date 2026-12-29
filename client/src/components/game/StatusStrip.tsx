@@ -70,7 +70,7 @@ export function StatusStrip({ view, width, seconds, multiplier, badge, onEndTurn
   const small = width < 400;
   const button = main && !twoRows ? Math.min(width * 0.36, textWidth(main.label, small ? 16 : 17) + 32) : 0;
   const pipRoom = pips ? 15 * (view as { total: number }).total + 4 : 0;
-  const room = Math.max(90, width - 64 - (seconds !== null ? 48 : 0) - (button ? button + 8 : 0) - (multiplier > 1 ? 44 : 0));
+  const room = Math.max(56, width - 64 - (seconds !== null ? 48 : 0) - (button ? button + 8 : 0) - (multiplier > 1 ? 44 : 0));
   return (
     <div className="status" data-view={view.kind}>
       <button type="button" className="icon-btn" onClick={onMenu} aria-label={x.menu} title={x.menu}><Menu size={24} /></button>

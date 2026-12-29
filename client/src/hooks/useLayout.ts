@@ -6,4 +6,4 @@
  */
 export type LayoutMode = "stack" | "side";
 
-export const pickLayout = (w: number, h: number): LayoutMode => (w >= 600 && w > h * 1.12 ? "side" : "stack");
+export const pickLayout = (w: number, h: number): LayoutMode => (w >= 540 && w > h * 1.12 ? "side" : "stack");

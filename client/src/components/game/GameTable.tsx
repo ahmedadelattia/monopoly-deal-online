@@ -52,7 +52,7 @@ import { ShareModal } from "./ShareModal";
 import { StatusStrip, type TurnView } from "./StatusStrip";
 import { aimPayload, doublersFor, needsOf, presetAim, rentNow, targetsFor, type Aim, type Play } from "./aim";
 import { topsHeight } from "./holdings";
-import { HOUSE_TRIM, housesAcross } from "./house-size";
+import { houseTrim, housesAcross } from "./house-size";
 import { useRack } from "./rack";
 import { setCards, whyNot } from "./rules";
 
@@ -146,7 +146,8 @@ function LiveTable({
 
   const mode = me ? pickLayout(root.width, root.height) : "stack";
   const side = mode === "side";
-  const nearWidth = side ? Math.round(Math.max(330, root.width * 0.44)) : root.width;
+  const nearWidth = side ? Math.round(Math.max(Math.min(330, root.width * 0.52), root.width * 0.44)) : root.width;
+  const low = root.height < (side ? 420 : 660);
   const across = housesAcross(side ? root.width - nearWidth : root.width, others.length);
   const inFront = across >= others.length ? others : Array.from({ length: across }, (_, i) => others[HouseView.seat(place + i, others.length)]);
 
@@ -348,7 +349,7 @@ function LiveTable({
   const need = (p: ClientPlayer, width: number) => topsHeight(p.properties, p.bank, width, text.name, t.common.bank + " 10M");
   const rest = root.height - ROAD - TABS - 16;
   const handShare = root.height * (side ? 0.36 : 0.235);
-  const houseNeed = Math.max(0, ...others.map((p) => need(p, root.width - 60))) + HOUSE_TRIM;
+  const houseNeed = Math.max(0, ...others.map((p) => need(p, root.width - 60))) + houseTrim(low);
   const lotNeed = me ? need(me, root.width - 20) + LOT_HEAD + LOT_PAD : 0;
   const crowded = !side && (houseNeed > (rest - handShare) * 0.57 || lotNeed > (rest - handShare) * 0.56);
   const rack = useRack(hand, handWidth, handShare, side ? (root.height > 900 ? 176 : 140) : root.width > 600 ? 124 : 100, crowded);
@@ -426,7 +427,7 @@ function LiveTable({
     >
       <div className="t-street">
         <HouseRow state={state} players={others} shown={inFront.map((p) => p.id)} joined={across === 1 || across === others.length} delivery={delivery} onGo={(seat) => houses.jump(seat, others.length)} />
-        <Houses state={state} players={others} view={houses} fresh={fresh} pickFor={aiming ? pickFor : undefined} onOpen={openCards} />
+        <Houses state={state} players={others} view={houses} low={low} fresh={fresh} pickFor={aiming ? pickFor : undefined} onOpen={openCards} />
       </div>
 
       <div className="t-road on-lot" style={{ height: ROAD }}><div className="road-in">
@@ -435,7 +436,7 @@ function LiveTable({
           onEndTurn={endTurn} onDiscard={discard} onBack={onCancelDiscard} onMenu={() => setShowMenu(true)}
         />
         {!iMustAnswer && <RequestBoard state={state} playerId={playerId} />}
-        {delivery && <DeliveryScene key={delivery.id} delivery={delivery} state={state} playerId={playerId} big={side && root.height > 600 ? 84 : 66} />}
+        {delivery && <DeliveryScene key={delivery.id} delivery={delivery} state={state} playerId={playerId} low={side && low} big={side && root.height > 600 ? 84 : 66} />}
       </div></div>
 
       {me && (
@@ -456,7 +457,7 @@ function LiveTable({
       )}
 
       {me && (
-        <section className="t-hand on-lot" aria-label={`${x.yourHand}, ${hand.length}`} style={{ height: handHeight }}>
+        <section className="t-hand on-lot" data-low={(side && low) || undefined} aria-label={`${x.yourHand}, ${hand.length}`} style={{ height: handHeight }}>
           <Hand
             cards={hand} rack={rack} width={handWidth} selected={new Set(discarding ? chosen : [])} picked={picked?.id ?? null} quiet={!canAct}
             nopeId={nope} onPick={tapCard} onDragCard={dragCard}
