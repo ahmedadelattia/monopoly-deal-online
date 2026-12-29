@@ -14,7 +14,7 @@ import { GameCard } from "../cards/GameCard";
 import { ColorTag } from "../cards/ColorTag";
 import { payment } from "./aim";
 import { Clock } from "./StatusStrip";
-import { ACTION_CARD, cardsAtStake, isCharge } from "./rules";
+import { ACTION_CARD, answerTitle, cardsAtStake, isCharge } from "./rules";
 
 /** Shown to whoever has to answer: pay, let it happen, or say no. */
 export function ResponseSheet({ state, me, seconds, onPay, onAccept, onSayNo }: {
@@ -36,7 +36,6 @@ export function ResponseSheet({ state, me, seconds, onPay, onAccept, onSayNo }: 
   if (!action || !answer) return null;
 
   const canSayNo = !!me.hand?.some((c) => c.type === CardType.JustSayNo);
-  const name = source?.name ?? t.prompts.someone;
   const noButton = canSayNo && (
     <button type="button" className="btn btn-lg btn-block btn-danger" onClick={onSayNo}>{text.type(CardType.JustSayNo)}</button>
   );
@@ -47,10 +46,9 @@ export function ResponseSheet({ state, me, seconds, onPay, onAccept, onSayNo }: 
 
   if (answer !== "action") {
     // A Just Say No aimed at this player's own card.
-    const by = state.players.find((p) => p.id === answer.targetPlayerId)?.name ?? t.prompts.someone;
     const stopped = action.sourcePlayerId === me.id ? ACTION_CARD[action.type] : CardType.JustSayNo;
     return (
-      <Sheet aside={clock} title={fmt(x.blockedYou, { name: by, card: text.type(stopped) })} footer={<div className="foot-row">{acceptButton}{noButton}</div>}>
+      <Sheet aside={clock} title={answerTitle(state, me.id, text)} footer={<div className="foot-row">{acceptButton}{noButton}</div>}>
         {canSayNo && <p className="sheet-p">{fmt(x.sayNoBack, { card: text.type(stopped) })}</p>}
       </Sheet>
     );
@@ -58,10 +56,9 @@ export function ResponseSheet({ state, me, seconds, onPay, onAccept, onSayNo }: 
 
   if (!isCharge(action)) {
     const { wanted, offered } = cardsAtStake(state);
-    const title = { slyDeal: x.takesCard, forceDeal: x.swapsCard, dealBreaker: x.takesSet }[action.type as "slyDeal"];
     const row = (cards: Card[]) => <div className="card-row">{cards.map((c) => <GameCard key={c.id} card={c} width={92} />)}</div>;
     return (
-      <Sheet aside={clock} title={fmt(title, { name })} footer={<div className="foot-row">{acceptButton}{noButton}</div>}>
+      <Sheet aside={clock} title={answerTitle(state, me.id, text)} footer={<div className="foot-row">{acceptButton}{noButton}</div>}>
         <p className="sheet-p">{x.helpSteal}</p>
         {offered.length > 0 && <h3 className="sheet-h">{x.youGive}</h3>}
         {row(wanted)}
@@ -86,7 +83,7 @@ export function ResponseSheet({ state, me, seconds, onPay, onAccept, onSayNo }: 
   const pay = soc ? t.socialist.contribute : t.prompts.pay;
 
   return (
-    <Sheet wide aside={clock} title={fmt(x.payTo, { name, n: due })} footer={
+    <Sheet wide aside={clock} title={answerTitle(state, me.id, text)} footer={
       <>
         <div className="pay-line" role="status">
           <strong className="sign" dir="ltr" style={{ fontSize: 24 }}>{total}M / {due}M</strong>

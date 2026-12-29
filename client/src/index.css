@@ -258,15 +258,19 @@ button.card { transition: transform 160ms var(--ease), box-shadow 160ms; }
 .holdings-columns { display: flex; justify-content: space-evenly; align-items: flex-start; }
 .holdings[data-style="compact"] .holdings-columns { justify-content: center; gap: 5px; }
 .holdings-column { flex: none; display: flex; flex-direction: column; align-items: center; }
+.home-wall .holdings { justify-content: safe center; gap: 14px; }
 .stack-set { display: flex; flex-direction: column; align-items: center; padding: 0; border: 0; background: none; color: inherit; border-radius: 6px; }
 .stack-cards { position: relative; display: block; }
 .stack-tops { display: grid; gap: 1px; }
 .pile-slot { position: absolute; inset-inline: 0; border: 2px dashed currentColor; border-radius: 6px; background: color-mix(in srgb, #fff 22%, transparent); }
-.stack-label { height: 20px; font-variant-numeric: tabular-nums; }
-.compact > .stack-label, .folded > .stack-label { height: 17px; margin-bottom: 2px; }
-.stack-set[data-full] > .stack-label { padding-inline: 3px; border-radius: 4px; background: var(--road); color: #fff; }
+.stack-label { display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+.compact > .stack-label, .folded > .stack-label { margin-bottom: 2px; }
+.stack-set[data-full] > .stack-label { padding-inline: 6px; border-radius: 4px; background: var(--road); color: #fff; }
 .on-lot .stack-set[data-full] > .stack-label { background: #fff; color: var(--ink); }
-.named > .stack-label { height: 36px; border-radius: 5px; }
+.named > .stack-label { border-radius: 5px; }
+.card.snug .card-coin { --d: 18px; left: -4px; top: -4px; }
+.card.snug .card-coin.bottom { left: auto; top: auto; right: -3px; bottom: -3px; }
+.card.snug .card-band { padding-inline: 0; }
 .holdings-none { margin: auto; font-weight: 600; }
 .stack-folded { display: grid; justify-items: center; padding: 5px 4px; border: 2px solid #fff; outline: 1px solid #222; border-radius: 5px; background: #fff linear-gradient(var(--c) 0 0) top / 100% 5px no-repeat; color: #141414; }
 .bank { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; border: 0; background: none; color: inherit; border-radius: 6px; }
@@ -275,8 +279,8 @@ button.card { transition: transform 160ms var(--ease), box-shadow 160ms; }
 .bank.row { flex-direction: row; flex-wrap: wrap; gap: 4px; }
 .bank-title { font-size: 15px; font-weight: 700; line-height: 1.2; padding-inline: 2px 6px; white-space: nowrap; }
 .bank-notes { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
-.note { flex: none; display: inline-grid; grid-auto-flow: column; place-items: center; place-content: center; height: 38px; border: 1.5px solid #222; border-radius: 5px; box-shadow: 0 0 0 3px #fff inset; font-family: var(--font-card); font-size: 14px; font-weight: 700; color: #141414; direction: ltr; white-space: pre; }
-.note-named { display: inline-flex; align-items: center; gap: 3px; height: 38px; font-size: 13px; }
+.note { flex: none; display: inline-grid; grid-auto-flow: column; place-items: center; place-content: center; border: 1.5px solid #222; border-radius: 5px; box-shadow: 0 0 0 3px #fff inset; font-family: var(--font-card); font-size: 14px; font-weight: 700; color: #141414; direction: ltr; white-space: pre; }
+.note-named { display: inline-flex; align-items: center; gap: 3px; min-height: 38px; font-size: 13px; }
 .note.fresh, .note-named .fresh { animation: settle 700ms var(--ease) backwards; }
 .stack-set[data-touch-drop-active="true"], .bank[data-touch-drop-active="true"], .drop-slot[data-touch-drop-active="true"] { outline: 4px solid var(--go); outline-offset: 2px; }
 .drop-slot { position: absolute; inset-block: 0; inset-inline-end: 0; width: 96px; display: grid; place-items: center; border: 2px dashed #fff; border-radius: 8px; background: var(--lot-2); color: var(--lot-ink); font-weight: 700; font-size: 15px; text-align: center; }
@@ -301,13 +305,13 @@ button.card { transition: transform 160ms var(--ease), box-shadow 160ms; }
 .t-lot { position: relative; background: var(--lot); color: var(--lot-ink); padding: 0 10px 12px; }
 .lot-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0; padding: 4px 2px 0; font-family: var(--font-sign); font-size: 18px; line-height: 1; }
 .lot-cards { position: relative; height: calc(100% - 24px); }
-.t-hand { position: relative; z-index: 10; background: var(--lot-2); color: var(--lot-ink); padding: 8px 10px; }
+.t-hand { position: relative; z-index: 10; background: var(--lot-2); color: var(--lot-ink); padding: 7px 10px; }
 .table-root[data-arrange="side"] { display: grid; grid-template: "street road" max-content "street lot" minmax(0, 1fr) "street hand" max-content / minmax(0, 1fr) var(--near); }
 [data-arrange="side"] > .t-street { grid-area: street; } [data-arrange="side"] > .t-road { grid-area: road; }
 [data-arrange="side"] > .t-lot { grid-area: lot; } [data-arrange="side"] > .t-hand { grid-area: hand; }
 
 /* Everyone else, by name. The chosen one leads down into its house. */
-.house-row { position: relative; flex: none; display: flex; align-items: flex-end; gap: 6px; height: 78px; margin-inline: 8px; }
+.house-row { position: relative; flex: none; display: flex; align-items: flex-end; gap: 6px; height: 76px; margin-inline: 8px; }
 .house-tab { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px; height: 68px; padding: 0 3px 4px; border: 0; border-radius: 7px 7px 0 0; background: var(--wall); color: var(--ink); --focus: var(--ink); }
 .house-flag { display: grid; place-items: center; align-self: stretch; flex: none; height: 6px; margin: 0 -3px 1px; border-radius: 7px 7px 0 0; background: var(--roof); color: #fff; overflow: hidden; }
 .house-tab[data-near] .house-flag { background: var(--stop); }
@@ -344,7 +348,7 @@ button.card { transition: transform 160ms var(--ease), box-shadow 160ms; }
 .home-sign .icon-btn { min-width: 44px; padding: 0; margin-inline: -2px; }
 .home-sign h2 { margin: 0; flex: 1; display: grid; justify-items: center; }
 .home-near { flex: none; display: grid; place-items: center; margin-inline: 5px; background: var(--stop); color: #fff; font-size: 14px; line-height: 1; }
-.home-wall { flex: 1; min-height: 0; margin-inline: 5px; padding: 8px 8px 8px; }
+.home-wall { flex: 1; min-height: 0; margin-inline: 5px; padding: 5px; }
 
 /* My hand: whole cards in front, the tops of the others behind them. */
 .rack { position: relative; }
@@ -397,7 +401,10 @@ button.card { transition: transform 160ms var(--ease), box-shadow 160ms; }
 .status { display: flex; align-items: center; gap: 8px; padding: 7px 12px 11px 4px; min-height: 66px; position: relative; background: var(--road); color: #fff; }
 .status-text { flex: 1; min-width: 0; line-height: 1.2; }
 .status-text > span:not(.status-hint) { display: flex; align-items: center; gap: 6px; }
-.status-hint { position: absolute; top: 100%; inset-inline: 0; min-height: 26px; display: grid; place-items: center; background: #fff; border-top: 1px solid var(--rule); }
+.status-hint { position: absolute; inset: 60px 0 6px; display: grid; place-items: center; }
+.status[data-view="over"] { height: var(--road-h);  align-items: flex-start; }
+.status[data-view="discard"] { min-height: 114px; }
+.t-road[data-low] .status-actions:has(.btn-secondary) .btn { padding-inline: 6px; font-size: 15px; }
 [dir="rtl"] .status { padding: 7px 4px 11px 12px; }
 .status::after { content: ""; position: absolute; inset: auto 0 3px; border-top: 3px dashed rgb(255 255 255 / 0.45); }
 .status[data-view="over"]::after { border-color: var(--rule); }
@@ -409,6 +416,7 @@ button.card { transition: transform 160ms var(--ease), box-shadow 160ms; }
 .t-road .status:has(.btn-secondary) { flex-wrap: wrap; }
 .status .btn-secondary, .status .btn-secondary + .btn { flex: 1; }
 .status-actions:has(.btn-secondary) { flex: 1 0 100%; }
+.status-actions:has(.btn-secondary) .btn { padding-block: 2px; line-height: 1.12; }
 .plays { display: inline-flex; gap: 4px; vertical-align: middle; }
 .plays i { width: 11px; height: 15px; border: 2px solid currentColor; border-radius: 2px; }
 .plays i.left { background: currentColor; }
@@ -443,7 +451,7 @@ button.card { transition: transform 160ms var(--ease), box-shadow 160ms; }
 .road-stop { display: grid; justify-items: center; padding: 2px 0 3px; animation: stop-sign 320ms var(--ease); }
 .load { display: flex; gap: 5px; }
 .load-notes { display: flex; flex-wrap: wrap; gap: 4px; }
-.load-notes .note { height: 34px; }
+.load-notes .note { height: 34px !important; }
 .load.tickets { display: grid; gap: 4px; }
 .parcel { display: grid; gap: 4px; justify-items: start; }
 .parcel-from { padding: 2px 8px; border-radius: 4px; font-size: 14px; font-weight: 700; outline: 1.5px solid #fff; }
@@ -616,6 +624,7 @@ button.plot:hover { background: var(--go-2); }
 
 .end { padding-bottom: 92px; }
 .end-hero { padding: 14px 12px 0; text-align: center; }
+.end :is(.end-hero, .town-road, .grass) { position: relative; z-index: 1; }
 .end-hero h1 { font-size: clamp(56px, 17vw, 112px); line-height: 0.9; overflow-wrap: anywhere; }
 .end-hero p { margin: 10px auto 18px; max-width: 46ch; font-size: 18px; font-weight: 600; }
 .end-hero .house { max-width: 760px; margin-inline: auto; }

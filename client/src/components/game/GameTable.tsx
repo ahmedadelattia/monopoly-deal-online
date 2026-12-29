@@ -51,10 +51,10 @@ import { SettingsPanel } from "./SettingsPanel";
 import { ShareModal } from "./ShareModal";
 import { StatusStrip, type TurnView } from "./StatusStrip";
 import { aimPayload, doublersFor, needsOf, presetAim, rentNow, targetsFor, type Aim, type Play } from "./aim";
-import { topsHeight } from "./holdings";
-import { houseTrim, housesAcross } from "./house-size";
-import { useRack } from "./rack";
-import { setCards, whyNot } from "./rules";
+import { MIN_CARD, foldedHeight, topsHeight, wholeHeight } from "./holdings";
+import { houseRoom, houseTrim, housesAcross } from "./house-size";
+import { rackLayout, type Rack } from "./rack";
+import { answerTitle, setCards, whyNot } from "./rules";
 
 interface GameTableProps {
   gameState: ClientGameState;
@@ -104,11 +104,14 @@ export function GameTable(props: GameTableProps) {
 
 const FRESH: GameEvent["kind"][] = ["payment", "slyDeal", "forceDeal", "dealBreaker", "banked", "played"];
 /** Height of the row of names. */
-const TABS = 78;
-/** The road keeps this place in the layout and widens over its neighbours. */
+const TABS = 76;
+/** The road, and what it adds while I hold too many cards. Only deliveries and
+ *  requests, which pass by themselves, open over the houses. */
 const ROAD = 66;
+const ROAD_MORE = 48;
 const LOT_HEAD = 24;
-const LOT_PAD = 14;
+const LOT_PAD = 12;
+const HAND_PAD = 14;
 
 function LiveTable({
   gameState: state, playerId, isSpectating = false, onPlayToBank, onPlayToProperty, onPlayAction,
@@ -311,21 +314,17 @@ function LiveTable({
 
   // Whose move is it?
   const nameOf = (id: string) => state.players.find((p) => p.id === id)?.name ?? t.prompts.someone;
-  const waitingOn = pending
-    ? [...new Set([
-        ...openChains(pending).map((c) => (c.targetPlayerId === pending.sourcePlayerId ? c.initiatorTargetId : pending.sourcePlayerId)),
-        ...state.players.filter((p) => mustAnswer(pending, p.id)).map((p) => p.id),
-      ])]
-    : assignments.map((a) => a.playerId);
+  const waitingOn = pending ? state.players.filter((p) => mustAnswer(pending, p.id)).map((p) => p.id) : assignments.map((a) => a.playerId);
+  const iMustAnswer = !!pending && !!me && mustAnswer(pending, me.id) !== null;
   let view: TurnView;
-  if (busy && waitingOn.length > 0) view = { kind: "waiting", names: waitingOn.map(nameOf) };
+  if (iMustAnswer) view = { kind: "answer", title: answerTitle(state, me.id, text) };
+  else if (busy && waitingOn.length > 0) view = { kind: "waiting", names: waitingOn.map(nameOf) };
   else if (!isMyTurn) view = { kind: "theirs", name: nameOf(turn?.playerId ?? "") };
   else if (discarding) view = { kind: "discard", excess, chosen: chosen.length };
   else if (excess > 0) view = { kind: "over", left, total: settings.movesPerTurn, count: hand.length, max: settings.maxHandSize };
   else view = { kind: "mine", left, total: settings.movesPerTurn };
 
   const mySets = me?.properties.filter((s) => s.cards.length > 0) ?? [];
-  const iMustAnswer = !!pending && !!me && mustAnswer(pending, me.id) !== null;
   const delivery = useDeliveries(state, iMustAnswer);
   const resigned = me?.connected === false;
   const answerKey = pending ? `${pending.type}${pending.sourcePlayerId}${openChains(pending).map((c) => c.depth).join()}` : "";
@@ -340,30 +339,48 @@ function LiveTable({
     houses.follow(actor, others.length, turnMark);
   }, [houses, occupied, actor, others.length, turnMark]);
 
-  // Sizes. The hand comes first, my lot takes what it needs up to a share of
-  // the rest, and the house in front gets everything that is left.
+  // Sizes. Whole cards come first, in every house and on my lot, and a house
+  // that can show them gets the height it needs for that. All of this depends
+  // on the game and not on the house in front, so nothing jumps while swiping.
   const handWidth = nearWidth - 20;
-  // When someone has so much that even card tops would not fit above or below
-  // a full hand, the hand steps back to its tops. That depends on the game and
-  // not on the house in front, so nothing jumps while swiping.
-  const need = (p: ClientPlayer, width: number) => topsHeight(p.properties, p.bank, width, text.name, t.common.bank + " 10M");
-  const rest = root.height - ROAD - TABS - 16;
-  const handShare = root.height * (side ? 0.36 : 0.235);
-  const houseNeed = Math.max(0, ...others.map((p) => need(p, root.width - 60))) + houseTrim(low);
-  const lotNeed = me ? need(me, root.width - 20) + LOT_HEAD + LOT_PAD : 0;
-  const crowded = !side && (houseNeed > (rest - handShare) * 0.57 || lotNeed > (rest - handShare) * 0.56);
-  const rack = useRack(hand, handWidth, handShare, side ? (root.height > 900 ? 176 : 140) : root.width > 600 ? 124 : 100, crowded);
-  const handHeight = me ? rack.height + 16 : 0;
-  const free = root.height - ROAD - handHeight - (side ? 0 : TABS);
-  const lotRoom = side ? free : Math.max(free * 0.3, Math.min(free * 0.43, free - houseNeed));
-  // Card tops may take more, as long as the house keeps what it needs.
-  const lotMost = Math.max(free * 0.56, Math.min(free * 0.66, free - houseNeed));
   const lotWidth = nearWidth - 20;
+  const lotTrim = LOT_HEAD + LOT_PAD;
+  const road = ROAD + (view.kind === "over" ? (low ? (side ? 26 : 34) : ROAD_MORE) : view.kind === "discard" ? ROAD_MORE : 0);
+  const street = root.width - (side ? nearWidth : 0);
+  const fits = (measure: typeof wholeHeight, p: ClientPlayer, width: number, trim: number) =>
+    measure(p.properties, p.bank, width, text.name, `${t.common.bank} 10M`) + trim;
+  const inHouse = (measure: typeof wholeHeight) => others.map((p) => fits(measure, p, houseRoom(street, others.length), houseTrim(low)));
+  const onLot = (measure: typeof wholeHeight) => (me ? fits(measure, me, lotWidth, lotTrim) : 0);
+  const above = root.height - road - (side ? 0 : TABS);
+  const maxCard = side ? (root.height > 900 ? 176 : 140) : root.width > 600 ? 124 : 100;
+  const rackAt = (share: number, tops = false) => rackLayout(hand, handWidth, root.height * share, maxCard, text.name, tops);
+  const freeWith = (r: Rack) => above - (me ? r.height + HAND_PAD : 0);
+
+  const wholes = inHouse(wholeHeight);
+  const tops = inHouse(topsHeight);
+  const lotWhole = onLot(wholeHeight);
+  const lotTops = onLot(topsHeight);
+  let rack = rackAt(!side ? 0.235 : low && road > ROAD ? 0.29 : 0.36);
+  if (!side && me) {
+    const roomy = [0.235, 0.215, 0.195].map((share) => rackAt(share)).find((r) => Math.max(...wholes) + lotWhole <= freeWith(r));
+    if (roomy) rack = roomy;
+    // When someone has so much that even card tops would not fit above or
+    // below a full hand, the hand steps back to its tops.
+    else if (Math.max(...tops) > freeWith(rack) * 0.57 || lotTops > freeWith(rack) * 0.56) rack = rackAt(0.146, true);
+  }
+  const handHeight = me ? rack.height + HAND_PAD : 0;
+  const free = freeWith(rack);
+  const lotLeast = Math.min(lotWhole, lotTops);
+  const keep = Math.min(free * 0.72, Math.max(...tops, ...wholes.filter((h) => h <= free - lotLeast)));
+  const lotRoom = side ? free : Math.max(free * 0.3, Math.min(free - keep, Math.max(free * 0.43, lotWhole)));
+  // Card tops may take what the houses leave, and past that whatever stops my
+  // own things from being cut while there is a house to scroll in.
+  const lotMost = side ? free : Math.max(lotRoom, Math.min(lotTops, free - keep), Math.min(onLot(foldedHeight), free * (low ? 0.55 : 0.63)));
   const lot = useHoldings(mySets, me?.bank ?? [], {
-    width: lotWidth, height: lotRoom - LOT_HEAD - LOT_PAD, tall: (side ? free : lotMost) - LOT_HEAD - LOT_PAD,
-    max: side ? Math.min(200, Math.round(free * 0.36)) : root.width > 600 ? 120 : 92, min: 66, bankAside: true,
+    width: lotWidth, height: lotRoom - lotTrim, tall: lotMost - lotTrim,
+    max: side ? Math.min(220, Math.round(free * 0.36)) : root.width > 600 ? 120 : 92, min: MIN_CARD, bankAside: true,
   });
-  const lotHeight = side ? free : Math.min(Math.max(lot.height, 60) + LOT_HEAD + LOT_PAD, lotMost);
+  const lotHeight = side ? free : Math.min(Math.max(lot.height, 60) + lotTrim, lotMost);
 
   // Picking a target happens on the real cards.
   const targets = picked && me ? targetsFor(picked, state, me) : null;
@@ -430,9 +447,9 @@ function LiveTable({
         <Houses state={state} players={others} view={houses} low={low} fresh={fresh} pickFor={aiming ? pickFor : undefined} onOpen={openCards} />
       </div>
 
-      <div className="t-road on-lot" style={{ height: ROAD }}><div className="road-in">
+      <div className="t-road on-lot" style={{ height: road, "--road-h": `${road}px` } as React.CSSProperties} data-low={(side && low) || undefined}><div className="road-in">
         <StatusStrip
-          width={nearWidth} view={view} seconds={seconds} multiplier={turn?.rentMultiplier ?? 1} badge={isSpectating ? t.spectate.badge : undefined}
+          more={road - ROAD} width={nearWidth} view={view} seconds={seconds} multiplier={turn?.rentMultiplier ?? 1} badge={isSpectating ? t.spectate.badge : undefined}
           onEndTurn={endTurn} onDiscard={discard} onBack={onCancelDiscard} onMenu={() => setShowMenu(true)}
         />
         {!iMustAnswer && <RequestBoard state={state} playerId={playerId} />}

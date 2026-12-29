@@ -20,20 +20,25 @@ export const Clock = ({ seconds }: { seconds: number }) => (
 
 export type TurnView =
   | { kind: "waiting"; names: string[] }
+  /** It is this person who owes an answer. */
+  | { kind: "answer"; title: string }
   | { kind: "theirs"; name: string }
   | { kind: "mine"; left: number; total: number }
   | { kind: "over"; left: number; total: number; count: number; max: number }
   | { kind: "discard"; excess: number; chosen: number };
 
-/** The one place that says whose move it is and what they may do. It always
- *  has the same height; only choosing what to discard adds a row of buttons. */
-export function StatusStrip({ view, width, seconds, multiplier, badge, onEndTurn, onDiscard, onBack, onMenu }: {
+/** The one place that says whose move it is and what they may do. While this
+ *  person holds too many cards it has a second row, for the rule and then for
+ *  the buttons. */
+export function StatusStrip({ view, width, seconds, multiplier, badge, more, onEndTurn, onDiscard, onBack, onMenu }: {
   view: TurnView;
   width: number;
   seconds: number | null;
   multiplier: number;
   /** For example that this person is only watching. */
   badge?: string;
+  /** Height the second row has. */
+  more: number;
   onEndTurn: () => void;
   onDiscard: () => void;
   /** Absent when discarding can no longer be put off. */
@@ -51,6 +56,7 @@ export function StatusStrip({ view, width, seconds, multiplier, badge, onEndTurn
   let main: { label: string; act: () => void; off?: boolean } | null = null;
 
   if (view.kind === "waiting") title = fmt(x.waitingFor, { names: view.names.join(comma()) });
+  else if (view.kind === "answer") title = view.title;
   else if (view.kind === "theirs") title = fmt(x.isPlaying, { name: view.name });
   else if (view.kind === "discard") {
     title = fmt(x.chooseDiscard, { n: view.excess });
@@ -77,7 +83,7 @@ export function StatusStrip({ view, width, seconds, multiplier, badge, onEndTurn
       <div className="status-text" role="status">
         <strong><FitText font="--font-sign" align="start" width={room} height={detail ? 27 : 46} max={25} min={12} maxLines={detail ? 1 : 2}>{title}</FitText></strong>
         {detail && <span>{pips}<FitText font="--font-ui" align="start" weight={600} width={room - pipRoom} height={pips ? 19 : 30} max={15} min={10.5} maxLines={pips ? 1 : 2}>{detail}</FitText></span>}
-        {hint && <span className="status-hint"><FitText font="--font-ui" weight={600} width={width - 20} height={26} max={15} min={10.5} maxLines={2}>{hint}</FitText></span>}
+        {hint && <span className="status-hint"><FitText font="--font-ui" weight={600} width={width - 20} height={more - 5} max={16} min={10.5} maxLines={2}>{hint}</FitText></span>}
       </div>
       {multiplier > 1 && <span className="tag tag-warn">x{multiplier}</span>}
       {seconds !== null && <Clock seconds={seconds} />}

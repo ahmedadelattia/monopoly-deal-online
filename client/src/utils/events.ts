@@ -1,5 +1,5 @@
 // Reads the server's list of public events.
-import type { Card, ClientGameState, GameEvent } from "../types/game";
+import { mustAnswer, type Card, type ClientGameState, type GameEvent } from "../types/game";
 
 const CHARGES: GameEvent["kind"][] = ["rentCharged", "debtCharged", "birthday"];
 
@@ -39,9 +39,8 @@ export function payerRows(
     const paid = since.find((e) => e.kind === "payment" && e.actorId === playerId && e.targetId === sourceId);
     if (paid) return { playerId, status: "paid", amount: paid.amount, cards: paid.cards };
     const no = since.some((e) => e.kind === "justSayNo" && e.actorId === playerId);
-    if (live && !live.respondedPlayerIds.includes(playerId)) {
-      return { playerId, status: no ? "saidNo" : "choosing" };
-    }
+    // Their Just Say No was answered with another one, so it is up to them again.
+    if (live && mustAnswer(live, playerId)) return { playerId, status: "choosing" };
     return { playerId, status: no ? "saidNo" : "done" };
   });
 }

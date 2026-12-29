@@ -12,7 +12,8 @@ import { FitText } from "../cards/FitText";
 import { Roof } from "../town/House";
 import { lookOf } from "../town/looks";
 import { Holdings } from "./Holdings";
-import { HOUSE_SIDES, NEAR, houseTrim, housesAcross, roofOf } from "./house-size";
+import { HOUSE_SIDES, NEAR, houseTrim, housesAcross, peekOf, roofOf } from "./house-size";
+import { MIN_CARD } from "./holdings";
 import type { Picking } from "./Pile";
 import { isOneAway } from "./rules";
 
@@ -37,7 +38,7 @@ function PlayerHouse({ state, player, width, height, front, low, fresh, pick, on
   const { roof, sign } = roofOf(low);
   const trim = houseTrim(low);
   const inner = width - HOUSE_SIDES;
-  const plan = useHoldings(player.properties, player.bank, { width: inner, height: height - trim, max: Math.max(196, Math.min(260, Math.round(height * 0.21))), min: 72 });
+  const plan = useHoldings(player.properties, player.bank, { width: inner, height: height - trim, max: Math.max(196, Math.min(280, Math.round(height * 0.36))), min: MIN_CARD });
   // Said on the house too when that costs no card its place.
   const near = isOneAway(player, state.settings) && plan.height + NEAR <= height - trim;
   const arrow = onBy ? 40 : 10;
@@ -82,10 +83,11 @@ export function Houses({ state, players, view, low, fresh, pickFor, onOpen }: {
   const n = players.length;
   const across = housesAcross(box.width, n);
   const moves = n > across;
-  const peek = moves ? 13 : 5;
+  const peek = peekOf(moves);
   const step = (box.width - peek * 2) / across;
   const rtl = document.documentElement.dir === "rtl" ? -1 : 1;
-  const at = -place * step * rtl;
+  // When every house is in sight the street stays where it is.
+  const at = moves ? -place * step * rtl : 0;
   const x = useMotionValue(at);
   const last = useRef({ step, place });
   const dragged = useRef(false);

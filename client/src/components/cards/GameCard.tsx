@@ -11,7 +11,7 @@ import { fitText, useFontVersion } from "../../utils/fit-text";
 import { isRainbow, isRent, useCardText, type CardText } from "../../utils/card-text";
 import { BackArt, BuildingArt, ColorRing } from "./art";
 import { FitText } from "./FitText";
-import { MINI, compactHeight, measures } from "./size";
+import { MINI, NAME_MIN, compactHeight, measures, snugRoom } from "./size";
 import { ACTION_GROUND, ALL_COLORS, MONEY_GROUND } from "./paint";
 
 export interface GameCardProps {
@@ -29,19 +29,21 @@ export interface GameCardProps {
   className?: string;
   /** Added to the spoken name, for example the set the card sits in. */
   hint?: string;
+  /** On the table a small card hangs its value over the corner. */
+  snug?: boolean;
 }
 
-export function GameCard({ card, width = 96, form = "full", selected, disabled, onClick, onPointerDown, onKeyDown, style, className, hint }: GameCardProps) {
+export function GameCard({ card, width = 96, form = "full", selected, disabled, onClick, onPointerDown, onKeyDown, style, className, hint, snug }: GameCardProps) {
   const text = useCardText();
   const label = [text.name(card), card.type === CardType.Money ? "" : `${card.value}M`, text.face(card), hint].filter(Boolean).join(", ");
   const compact = form === "compact";
   const props = {
-    className: `card${compact ? ` card-compact${width < MINI ? " mini" : ""}` : ""}${className ? ` ${className}` : ""}`,
+    className: `card${compact ? ` card-compact${width < MINI ? " mini" : ""}` : ""}${snug ? " snug" : ""}${className ? ` ${className}` : ""}`,
     "data-on": selected || undefined,
     "data-card": card.id,
     style: { "--w": `${width}px`, ...(compact ? { height: compactHeight(text.name(card), width) } : {}), ...style } as CSSProperties,
   };
-  const face = compact ? <CompactFace card={card} width={width} text={text} /> : <Face card={card} width={width} strip={form === "strip"} text={text} />;
+  const face = compact ? <CompactFace card={card} width={width} text={text} /> : <Face card={card} width={width} strip={form === "strip"} snug={snug} text={text} />;
   if (!onClick) return <div {...props} role="img" aria-label={label} onPointerDown={onPointerDown}>{face}</div>;
   return (
     <button type="button" {...props} aria-label={label} aria-pressed={!!selected} disabled={disabled} onClick={onClick} onPointerDown={onPointerDown} onKeyDown={onKeyDown}>
@@ -73,10 +75,10 @@ const Rows = ({ color, room, u, plain, caption }: { color: PropertyColor; room: 
 
 const upper = (s: string) => s.toLocaleUpperCase();
 
-function Face({ card, width, strip, text }: { card: Card; width: number; strip: boolean; text: CardText }) {
+function Face({ card, width, strip, snug, text }: { card: Card; width: number; strip: boolean; snug?: boolean; text: CardText }) {
   useFontVersion();
   const name = text.name(card);
-  const m = measures(width, name);
+  const m = measures(width, name, snug);
   const { u } = m;
   const inner = u * 8.7;
   const frame = (children: ReactNode, background = "#fff", bottom = false) => (
@@ -97,7 +99,7 @@ function Face({ card, width, strip, text }: { card: Card; width: number; strip: 
     );
   }
 
-  const label = (value: string, height: number) => <FitText width={inner - u * 0.5} height={height} max={u * 1.34}>{value}</FitText>;
+  const label = (value: string, height: number) => <FitText width={snug ? snugRoom(width) : inner - u * 0.5} height={height} max={u * 1.34} min={snug ? NAME_MIN : 9.5} airy={snug}>{value}</FitText>;
 
   if (card.type === CardType.Property) {
     const color = card.colors?.[0] ?? PropertyColor.Brown;

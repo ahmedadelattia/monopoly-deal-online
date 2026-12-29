@@ -83,6 +83,8 @@ export interface FitOptions {
   /** CSS custom property holding the font family. */
   font?: string;
   weight?: number;
+  /** Break a name rather than let it run from edge to edge. */
+  airy?: boolean;
 }
 
 export function fitText(text: string, o: FitOptions): Fit {
@@ -104,7 +106,7 @@ export function fitText(text: string, o: FitOptions): Fit {
     const lines = breaks.map(([a, b]) => join(a, b));
     const widest = Math.max(1, ...breaks.map(([a, b]) => span(a, b)));
     const tall = height / (k * leading);
-    const wide = (width * UNIT) / widest;
+    const wide = ((o.airy && k === 1 && words.length > 1 ? width - 8 : width) * UNIT) / widest;
     let size = Math.min(max, tall, wide);
     let squeeze = 1;
     if (size < min) {
@@ -113,7 +115,7 @@ export function fitText(text: string, o: FitOptions): Fit {
     }
     // Narrowed letters read as somewhat smaller ones; fewer lines win ties.
     const shown = size * (0.35 + 0.65 * squeeze);
-    if (!best || shown > bestShown * 1.04) {
+    if (!best || shown > bestShown * 1.04 || (squeeze === 1 && best.squeeze < 1)) {
       best = { lines, size, squeeze, leading };
       bestShown = shown;
     }

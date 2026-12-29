@@ -8,8 +8,8 @@ import { useCardText, type CardText } from "../../utils/card-text";
 import { fitText } from "../../utils/fit-text";
 import { FitText } from "../cards/FitText";
 import { GameCard } from "../cards/GameCard";
-import { stackLayout } from "../cards/size";
-import { missingIn } from "./holdings";
+import { isSnug, stackLayout } from "../cards/size";
+import { labelHeight, missingIn } from "./holdings";
 import { setCards } from "./rules";
 
 /** Picking something out of a stack: a card, or the whole set. */
@@ -86,7 +86,7 @@ export function SetStack({ set, width, column = width, style = "big", named, fre
       <span className="stack-cards" style={{ width, height: s.height }}>
         {Array.from({ length: missing }, (_, i) => <i key={i} className="pile-slot" style={{ top: s.last + (missing - i) * s.peek, height: s.full }} />)}
         {cards.map((c, i) => (
-          <GameCard key={c.id} card={c} width={width} form={i === cards.length - 1 ? "full" : "strip"} style={{ position: "absolute", top: s.tops[i], left: 0 }} {...extra(c, i === cards.length - 1)} />
+          <GameCard key={c.id} card={c} width={width} snug={isSnug(width)} form={i === cards.length - 1 ? "full" : "strip"} style={{ position: "absolute", top: s.tops[i], left: 0 }} {...extra(c, i === cards.length - 1)} />
         ))}
       </span>
     );
@@ -99,7 +99,13 @@ export function SetStack({ set, width, column = width, style = "big", named, fre
       </span>
     );
   }
-  const words = off ? (pick?.why?.(set) ?? sum.short) : style !== "big" ? sum.short : named ? `${text.color(set.color)}: ${sum.long}` : fitText(sum.long, { width: column - 6, height: 18, max: 14.5, min: 8, maxLines: 1, font: "--font-ui" }).size < 10.5 ? sum.short : sum.long;
+  // The label has a fixed place, and a finished set wears it as a badge with
+  // room on both sides. The word "rent" only stays where it can be read.
+  const tall = named ? 36 : style === "big" ? labelHeight(width) : 17;
+  const wide = (style === "big" ? column : width) - 14;
+  const biggest = style === "big" ? (width > 160 ? 17 : 14.5) : 12;
+  const long = fitText(sum.long, { width: wide, height: tall, max: biggest, min: 6, maxLines: 1, font: "--font-ui" }).size >= Math.min(12.5, biggest);
+  const words = off ? (pick?.why?.(set) ?? sum.short) : named ? `${text.color(set.color)}: ${sum.long}` : style === "big" && long ? sum.long : sum.short;
   const props = {
     className: `stack-set ${style}${named ? " named" : ""}`, "data-full": sum.full || undefined, "data-off": off || undefined, "data-can": setOk || undefined, "data-on": chosen || undefined,
     "data-touch-drop": dropId, style: { width: column },
@@ -107,7 +113,9 @@ export function SetStack({ set, width, column = width, style = "big", named, fre
   const all = (
     <>
       {body}
-      <FitText font="--font-ui" width={style === "big" ? column - 12 : width - 10} height={named ? 34 : style === "big" ? 18 : 16} max={style === "big" ? (width > 160 ? 17 : 14.5) : 12} min={9.5} maxLines={named ? 2 : 1} className="stack-label">{words}</FitText>
+      <span className="stack-label" style={{ height: tall }}>
+        <FitText font="--font-ui" width={wide} height={tall - 2} max={biggest} min={9.5} maxLines={named ? 2 : 1}>{words}</FitText>
+      </span>
     </>
   );
   const spoken = `${sum.spoken}${off ? `, ${words}` : ""}: ${cards.map(text.name).join(", ")}`;

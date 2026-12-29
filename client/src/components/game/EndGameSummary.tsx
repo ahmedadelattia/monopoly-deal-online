@@ -12,16 +12,16 @@ import { SetStack } from "./Pile";
 
 const PAPER = Object.values(PROPERTY_COLOR_HEX).slice(0, 8);
 
-/** Paper falling once over the winner. Positions come from a fixed
+/** Paper falling once along both sides, behind the words. Positions come from a fixed
  *  sequence so a re-render never reshuffles them. */
 function Confetti() {
   return (
-    <div className="confetti" aria-hidden="true" style={{ position: "fixed", inset: 0, overflow: "hidden", pointerEvents: "none", zIndex: 5 }}>
+    <div className="confetti" aria-hidden="true" style={{ position: "fixed", inset: 0, overflow: "hidden", pointerEvents: "none", zIndex: 0 }}>
       {Array.from({ length: 44 }, (_, i) => {
         const r = (n: number) => { const v = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
         return (
           <i key={i} style={{
-            position: "absolute", left: `${r(1) * 100}%`, top: 0, width: 7 + r(2) * 8, height: 10 + r(3) * 8,
+            position: "absolute", left: `${i % 2 ? r(1) * 13 : 86 + r(1) * 13}%`, top: 0, width: 7 + r(2) * 8, height: 10 + r(3) * 8,
             background: PAPER[i % PAPER.length], transform: "translateY(-12vh)",
             animation: `confetti-drift ${3 + r(4) * 3}s linear ${r(5) * 2.5}s 2 both`, ["--r0" as string]: `${r(6) * 360}deg`,
           }} />

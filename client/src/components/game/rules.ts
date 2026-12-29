@@ -6,6 +6,7 @@ import {
   SET_SIZE,
   completeSetCount,
   isSetComplete,
+  mustAnswer,
   type Card,
   type ClientGameState,
   type ClientPlayer,
@@ -132,4 +133,21 @@ export function cardsAtStake(state: ClientGameState): { wanted: Card[]; offered:
     wanted: all(target).filter((c) => c.id === pick.targetCardId),
     offered: all(source).filter((c) => c.id === pick.sourceCardId),
   };
+}
+
+/** What this player has to answer right now, in one line. */
+export function answerTitle(state: ClientGameState, playerId: string, text: CardText): string {
+  const x = text.t.table;
+  const action = state.turn?.pendingAction;
+  const answer = action && mustAnswer(action, playerId);
+  if (!action || !answer) return "";
+  const nameOf = (id: string) => state.players.find((p) => p.id === id)?.name ?? text.t.prompts.someone;
+  if (answer !== "action") {
+    // A Just Say No aimed at this player's own card.
+    const stopped = action.sourcePlayerId === playerId ? ACTION_CARD[action.type] : CardType.JustSayNo;
+    return fmt(x.blockedYou, { name: nameOf(answer.targetPlayerId), card: text.type(stopped) });
+  }
+  const name = nameOf(action.sourcePlayerId);
+  if (isCharge(action)) return fmt(x.payTo, { name, n: action.amount ?? 0 });
+  return fmt(action.type === "slyDeal" ? x.takesCard : action.type === "forceDeal" ? x.swapsCard : x.takesSet, { name });
 }

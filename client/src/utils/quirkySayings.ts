@@ -262,7 +262,7 @@ export function getQuirkySaying(
         `Your mandatory contribution has been requested.`,
         `${sourceName} wants their cut.`,
         `Settle accounts.`,
-        `${sourceName} calls. Bring \$5M.`,
+        `${sourceName} calls. Bring $5M.`,
       ],
     },
     birthday: {

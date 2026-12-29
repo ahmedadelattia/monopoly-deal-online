@@ -1,6 +1,4 @@
 import type { Card } from "../../types/game";
-import { useCardText } from "../../utils/card-text";
-import { useFontVersion } from "../../utils/fit-text";
 import { CARD_RATIO, stripHeight } from "../cards/size";
 
 export const GAP = 6;
@@ -11,7 +9,7 @@ export interface Rack { cols: number; rows: number; w: number; peek: number; las
 /** Lays the hand out in rows without any sideways overlap. The front row shows
  *  whole cards and the rows behind it the tops with the full name. When there
  *  is no room for that, every row shows only its tops. */
-function rackLayout(cards: Card[], width: number, budget: number, max: number, nameOf: (c: Card) => string, onlyTops = false): Rack {
+export function rackLayout(cards: Card[], width: number, budget: number, max: number, nameOf: (c: Card) => string, onlyTops = false): Rack {
   const count = cards.length;
   if (count === 0) return { cols: 1, rows: 0, w: max, peek: 0, last: 0, height: 0 };
   const all: { whole: Rack; tops: Rack }[] = [];
@@ -26,10 +24,4 @@ function rackLayout(cards: Card[], width: number, budget: number, max: number, n
   }
   const widest = (list: Rack[]) => list.filter((r) => r.height <= budget).sort((a, b) => b.w - a.w || a.height - b.height)[0];
   return (onlyTops ? undefined : widest(all.map((r) => r.whole))) ?? widest(all.map((r) => r.tops)) ?? all.map((r) => r.tops).sort((a, b) => a.height - b.height)[0];
-}
-
-export function useRack(cards: Card[], width: number, budget: number, max: number, onlyTops: boolean) {
-  useFontVersion();
-  const text = useCardText();
-  return rackLayout(cards, width, onlyTops ? budget * 0.62 : budget, max, text.name, onlyTops);
 }

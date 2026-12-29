@@ -153,7 +153,7 @@ export function ShareModal({
     .filter(isSetComplete)
     .map((s) => s.color);
   const durationMin = gameState.startedAt
-    ? Math.max(1, Math.round((Date.now() - gameState.startedAt) / 60_000))
+    ? Math.max(1, Math.round(((gameState.serverNow ?? gameState.startedAt) - gameState.startedAt) / 60_000))
     : 0;
 
   // Pick the same quip the standings row will display for this player —
