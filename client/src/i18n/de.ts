@@ -409,6 +409,8 @@ export const de: Translations = {
       "Spiel <b>bis zu {n} Karten</b> aus deiner Hand. Karten können in deine {bank}, in deinen {property}-Bereich oder als {action}-Karte gespielt werden.",
     discardPhase:
       "Du darfst <b>höchstens {max} Karten</b> auf der Hand haben. Lege überzählige Karten ab.",
+    turnEnds: "Dein Zug dauert, bis du <b>{end}</b> drückst, auch nach deiner letzten Karte.",
+    freeWilds: "Bis dahin kannst du deine Joker umlegen.",
     unlimitedCards: "beliebig viele",
     ofDifferentColors: " in verschiedenen Farben",
     winning:

@@ -123,7 +123,7 @@ export class BotPlayer {
         this.engine.endTurn(state, botPlayerId);
         if (onStateChange) onStateChange();
       } catch {
-        /* auto-ended */
+        /* the turn has already moved on */
       }
     }
   }
@@ -178,7 +178,7 @@ export class BotPlayer {
       try {
         this.engine.endTurn(state, botPlayerId);
       } catch {
-        /* auto-ended */
+        /* the turn has already moved on */
       }
     }
   }

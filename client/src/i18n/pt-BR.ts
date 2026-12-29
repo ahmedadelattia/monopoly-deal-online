@@ -405,6 +405,8 @@ export const ptBR: Translations = {
     playPhase:
       "Jogue <b>até {n} cartas</b> da sua mão. As cartas podem ir para o seu {bank}, para a sua área de {property} ou ser jogadas como cartas de {action}.",
     discardPhase: "Você pode ter <b>no máximo {max} cartas</b> na mão. Descarte o excesso.",
+    turnEnds: "A sua vez continua até você tocar em <b>{end}</b>, mesmo depois da última jogada.",
+    freeWilds: "Até lá, você pode mover seus curingas.",
     unlimitedCards: "um número ilimitado de",
     ofDifferentColors: " de cores diferentes",
     winning:

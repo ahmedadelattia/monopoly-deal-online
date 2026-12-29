@@ -463,7 +463,7 @@ describe("GameEngine", () => {
       expect(state.turn!.playerId).toBe(players[2]!.id);
     });
 
-    it("auto-end turn triggers after 3 plays with valid hand size", () => {
+    it("the turn stays with its player after the last play until they end it", () => {
       const player = currentPlayer(state);
       // Ensure hand size is small enough (≤ maxHandSize after plays)
       player.hand = [];
@@ -473,12 +473,13 @@ describe("GameEngine", () => {
 
       engine.playCardToBank(state, player.id, c1.id);
       engine.playCardToBank(state, player.id, c2.id);
-      // After 3rd play, hand=0 ≤ 7, so auto-end should trigger
       engine.playCardToBank(state, player.id, c3.id);
+      expect(state.turn!.playerId).toBe(player.id);
+      engine.endTurn(state, player.id);
       expect(state.turn!.playerId).toBe(players[1]!.id);
     });
 
-    it("auto-end turn does NOT trigger during ActionPending", () => {
+    it("the turn does not end during ActionPending", () => {
       const player = currentPlayer(state);
       player.hand = [];
       const target = state.players.find((p) => p.id !== player.id)!;
@@ -495,12 +496,12 @@ describe("GameEngine", () => {
         targetPlayerId: target.id,
       });
 
-      // 3 plays made but ActionPending, so turn should NOT auto-end
+      // 3 plays made and still waiting for an answer
       expect(state.turn!.playerId).toBe(player.id);
       expect(state.turn!.phase).toBe(TurnPhase.ActionPending);
     });
 
-    it("auto-end turn does NOT trigger if hand exceeds maxHandSize", () => {
+    it("the turn does not end if hand exceeds maxHandSize", () => {
       const player = currentPlayer(state);
       // Give player a huge hand
       for (let i = 0; i < 15; i++) givePlayerCard(player, makeMoney(1));
@@ -3704,9 +3705,8 @@ describe("GameEngine", () => {
     /**
      * Sets up a bot whose turn has a pending action nobody responded to,
      * with the bot idle long enough to trip the 30s watchdog. movesPerTurn
-     * is 1, so resolving the action auto-ends the turn — which makes
-     * startTurn assign a brand new object to state.turn. Any reference the
-     * watchdog captured beforehand is stale from that point on.
+     * is 1, so after resolving the action there is nothing left but to end
+     * the turn, which the watchdog has to do for the bot.
      */
     function stuckBotWhoseResolutionEndsTheTurn() {
       const { state, engine } = startTestGame(2);

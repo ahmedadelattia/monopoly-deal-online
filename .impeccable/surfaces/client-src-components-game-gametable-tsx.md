@@ -28,3 +28,5 @@ Known flaw in the sketch to fix: dashed places covered the second line of a name
 Layout, chosen after the first build: "It doesn't scale well. Show only one and swipe to show each one." The shown house never changes under a touch, a choice or a payment.
 
 Later, for big screens: "show more houses" side by side. Phones in either position keep one. Everyone in sight: widths follow what each house needs, and the playing or targeted house is marked, not moved. Still collapses per house, only when its big cards do not fit.
+
+A turn ends only when its player presses End Turn (or time runs out). Without plays left the road says so, the hand goes grey, and End Turn is outlined. After a charge to several people the road shows one receipt: each payer, their cards, the total. It borrows its row from the hand, so no property or bank card moves. "What happened" stands on my lot, one tap from the table.

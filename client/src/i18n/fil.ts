@@ -407,6 +407,8 @@ export const fil: Translations = {
     playPhase:
       "Maglaro ng <b>hanggang {n} kard</b> mula sa kamay mo. Pwedeng mapunta ang kard sa {bank} mo, sa lugar ng {property} mo, o ilaro bilang {action} card.",
     discardPhase: "<b>Hindi hihigit sa {max} kard</b> ang pwede mong hawak. Itapon ang sobra.",
+    turnEnds: "Tuloy ang turn mo hanggang pindutin mo ang <b>{end}</b>, kahit tapos na ang huling laro mo.",
+    freeWilds: "Hanggang doon, maililipat mo pa ang mga wildcard mo.",
     unlimitedCards: "walang limitasyong bilang ng",
     ofDifferentColors: " na magkakaibang kulay",
     winning:

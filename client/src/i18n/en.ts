@@ -400,6 +400,8 @@ export const en: Translations = {
       "Play <b>up to {n} cards</b> from your hand. Cards can go to your {bank}, your {property} area, or be played as {action} cards.",
     discardPhase:
       "You may have <b>no more than {max} cards</b> in hand. Discard excess cards to the discard pile.",
+    turnEnds: "Your turn goes on until you press <b>{end}</b>, even after your last play.",
+    freeWilds: "Until then you can still move your wildcards.",
     unlimitedCards: "an unlimited number of",
     ofDifferentColors: " of different colors",
     winning:

@@ -401,6 +401,8 @@ export const vi: Translations = {
     playPhase:
       "Đánh <b>tối đa {n} lá</b> từ tay. Bài có thể vào {bank} của bạn, vào khu {property} của bạn, hoặc đánh như lá {action}.",
     discardPhase: "Bạn chỉ được giữ <b>tối đa {max} lá</b> trên tay. Bỏ bớt phần dư.",
+    turnEnds: "Lượt của bạn kéo dài đến khi bạn nhấn <b>{end}</b>, kể cả sau lần đánh cuối.",
+    freeWilds: "Cho đến lúc đó bạn vẫn có thể chuyển thẻ đa năng.",
     unlimitedCards: "không giới hạn",
     ofDifferentColors: " khác màu nhau",
     winning:

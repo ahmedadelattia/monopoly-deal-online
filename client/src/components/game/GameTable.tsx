@@ -178,9 +178,11 @@ function LiveTable({
   const [showDev, setShowDev] = useState(false);
   const [showLog, setShowLog] = useState(false);
 
+  // Free, unless the table plays with flips that cost a play.
+  const canMoveWilds = canAct && !!onRearrangeProperty && (left > 0 || !settings.wildcardFlipCountsAsMove);
   const discarding = canAct && handLimit.isDiscarding;
-  // While plays remain, discarding can be called off to play more cards.
-  const onCancelDiscard = discarding && !handLimit.mustDiscard
+  // Discarding can be called off, to play more cards or move wildcards.
+  const onCancelDiscard = discarding
     ? () => { handLimit.cancelDiscard(); setTrash(null); }
     : undefined;
   const chosen = (trash?.key === turnKey ? trash.ids : []).filter((id) => hand.some((c) => c.id === id));
@@ -207,7 +209,7 @@ function LiveTable({
   const blocked = (card: Card): string | null => {
     if (!isMyTurn) return x.notYourTurn;
     if (busy) return x.othersAnswering;
-    if (left === 0) return x.noPlaysLeft;
+    if (left === 0) return fmt(x.noPlaysWhy, { end: t.game.endTurn });
     return card.type === CardType.JustSayNo ? null : whyNot(card, state, playerId, t);
   };
 
@@ -332,7 +334,7 @@ function LiveTable({
   if (iMustAnswer) view = { kind: "answer", title: answerTitle(state, me.id, text) };
   else if (busy && waitingOn.length > 0) view = { kind: "waiting", names: waitingOn.map(nameOf) };
   else if (!isMyTurn) view = { kind: "theirs", name: nameOf(turn?.playerId ?? "") };
-  else if (discarding) view = { kind: "discard", excess, chosen: chosen.length };
+  else if (discarding) view = { kind: "discard", excess, chosen: chosen.length, left };
   else if (excess > 0) view = { kind: "over", left, total: settings.movesPerTurn, count: hand.length, max: settings.maxHandSize };
   else view = { kind: "mine", left, total: settings.movesPerTurn };
 
@@ -504,7 +506,7 @@ function LiveTable({
             <Holdings
               plan={lot} bank={me.bank} width={lotWidth} fresh={fresh} pick={pickMine} drops
               onOpenSet={pickMine ? undefined : (s) => openCards(text.color(s.color), setCards(s), me)} onOpenBank={() => openCards(t.common.bank, me.bank, me)}
-              onDragWild={canAct && onRearrangeProperty ? wildDrag.startDrag : undefined}
+              onDragWild={canMoveWilds ? wildDrag.startDrag : undefined}
             />
             {dragging && isProperty(dragging) && <div className="drop-slot" data-touch-drop="new-set">{t.game.newSet}</div>}
           </div>
@@ -514,7 +516,7 @@ function LiveTable({
       {me && (
         <section className="t-hand on-lot" data-low={(side && low) || undefined} aria-label={`${x.yourHand}, ${hand.length}`} style={{ height: wide ? lotHeight : handHeight }}>
           <Hand
-            cards={hand} rack={rack} width={handWidth} selected={new Set(discarding ? chosen : [])} picked={picked?.id ?? null} quiet={!canAct}
+            cards={hand} rack={rack} width={handWidth} selected={new Set(discarding ? chosen : [])} picked={picked?.id ?? null} quiet={!canAct} spent={canAct && left === 0 && !discarding}
             nopeId={nope} onPick={tapCard} onDragCard={dragCard}
           />
           {picked && inPlay && targets && !sheetCard && (
@@ -522,7 +524,7 @@ function LiveTable({
               card={picked} state={state} me={me} play={inPlay} targets={targets} reason={blocked(picked)} width={root.height < 700 ? 72 : root.width > 600 ? 116 : 84} minHeight={side || wide ? undefined : lotHeight}
               canBank={isMyTurn && !busy && left > 0 && !isProperty(picked) && picked.value > 0} help={help} confirm={confirm}
               onChange={(change) => setPlay((p) => p && { ...p, ...change, doublers: (change.doublers ?? p.doublers).slice(0, doublersFor(state, me).length) })}
-              onPlay={() => (aiming ? payload && send(inPlay, payload) : playCard(picked))} onBank={() => bank(picked)} onClose={() => setPlay(null)}
+              onPlay={() => (aiming ? payload && send(inPlay, payload) : playCard(picked))} onBank={() => bank(picked)} onEndTurn={canAct && left === 0 ? endTurn : undefined} onClose={() => setPlay(null)}
             />
           )}
         </section>
@@ -562,7 +564,7 @@ function LiveTable({
             {inspected.map((c) => (
               <div key={c.id} style={{ display: "grid", gap: 8, justifyItems: "center" }}>
                 <GameCard card={c} width={112} />
-                {looking.owner === playerId && c.type === CardType.PropertyWildcard && canAct && onRearrangeProperty && (
+                {looking.owner === playerId && c.type === CardType.PropertyWildcard && canMoveWilds && (
                   <button type="button" className="btn btn-secondary" onClick={() => { setLooking(null); setSheet({ key: turnKey, card: c, kind: "recolor" }); }}>{x.changeColor}</button>
                 )}
               </div>

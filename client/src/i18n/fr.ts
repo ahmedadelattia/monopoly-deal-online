@@ -405,6 +405,8 @@ export const fr: Translations = {
     playPhase:
       "Joue <b>jusqu'à {n} cartes</b> de ta main. Une carte peut aller dans ta {bank}, dans ta zone de {property}, ou être jouée comme carte {action}.",
     discardPhase: "Tu ne peux garder <b>que {max} cartes</b> en main. Défausse le surplus.",
+    turnEnds: "Ton tour continue jusqu'à ce que tu appuies sur <b>{end}</b>, même après ta dernière action.",
+    freeWilds: "D'ici là, tu peux déplacer tes jokers.",
     unlimitedCards: "un nombre illimité de",
     ofDifferentColors: " de couleurs différentes",
     winning:

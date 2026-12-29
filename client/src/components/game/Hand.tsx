@@ -4,7 +4,7 @@ import { useCardText } from "../../utils/card-text";
 import { GameCard } from "../cards/GameCard";
 import { GAP, type Rack } from "./rack";
 
-export function Hand({ cards, rack, width, selected, picked, quiet, nopeId, onPick, onDragCard }: {
+export function Hand({ cards, rack, width, selected, picked, quiet, spent, nopeId, onPick, onDragCard }: {
   cards: Card[];
   rack: Rack;
   width: number;
@@ -14,6 +14,8 @@ export function Hand({ cards, rack, width, selected, picked, quiet, nopeId, onPi
   picked: string | null;
   /** Nothing can be played now. */
   quiet: boolean;
+  /** My turn, but there is no play left for any of these. */
+  spent?: boolean;
   nopeId: string | null;
   onPick: (card: Card) => void;
   onDragCard?: (e: PointerEvent, card: Card) => void;
@@ -44,7 +46,7 @@ export function Hand({ cards, rack, width, selected, picked, quiet, nopeId, onPi
   const start = (width - across * w - (across - 1) * GAP) / 2;
   const tops = last === peek;
   return (
-    <div ref={ref} className="rack" style={{ height: rack.height }} data-quiet={quiet || undefined}>
+    <div ref={ref} className="rack" style={{ height: rack.height }} data-quiet={quiet || undefined} data-spent={spent || undefined}>
       {cards.map((card, i) => {
         // A short row stands at the back, so no cut card is left uncovered.
         const row = Math.floor((i + spare) / cols);

@@ -401,6 +401,8 @@ export const ar: Translations = {
     playPhase:
       "العب <b>حتى {n} بطاقات</b> من يدك. يمكن أن تذهب البطاقات إلى {bank}، أو إلى منطقة {property} لديك، أو تُلعب كبطاقات {action}.",
     discardPhase: "يمكن أن يكون في يدك <b>{max} بطاقة كحد أقصى</b>. تخلّص من الزائد.",
+    turnEnds: "يستمر دورك حتى تضغط <b>{end}</b>، حتى بعد آخر لعبة لك.",
+    freeWilds: "يمكنك دائمًا قبل ذلك نقل بطاقاتك الشاملة.",
     unlimitedCards: "عدد غير محدود من",
     ofDifferentColors: " بألوان مختلفة",
     winning: "أول {player} يجمع <b>{n} مجموعات {property} كاملة</b> على الطاولة يفوز فوراً.",

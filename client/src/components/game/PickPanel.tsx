@@ -33,7 +33,7 @@ function explain(card: Card, state: ClientGameState, me: ClientPlayer, play: Pla
 
 /** The picked card, grown, with what it does and every choice as a button.
  *  While a target is being picked it shrinks to one instruction. */
-export function PickPanel({ card, state, me, play, targets, reason, canBank, width, minHeight, confirm, help, onChange, onPlay, onBank, onClose }: {
+export function PickPanel({ card, state, me, play, targets, reason, canBank, width, minHeight, confirm, help, onChange, onPlay, onBank, onEndTurn, onClose }: {
   card: Card;
   state: ClientGameState;
   me: ClientPlayer;
@@ -51,6 +51,8 @@ export function PickPanel({ card, state, me, play, targets, reason, canBank, wid
   onChange: (change: Partial<Play>) => void;
   onPlay: () => void;
   onBank: () => void;
+  /** Given when nothing else is left to do this turn. */
+  onEndTurn?: () => void;
   onClose: () => void;
 }) {
   const text = useCardText();
@@ -105,6 +107,7 @@ export function PickPanel({ card, state, me, play, targets, reason, canBank, wid
                 {canBank && <button type="button" className={`btn ${bankOnly || reason ? "btn-primary" : "btn-secondary"}`} onClick={onBank}>{fmt(x.bankFor, { n: card.value })}</button>}
               </>
             )}
+          {onEndTurn && <button type="button" className="btn btn-primary" onClick={onEndTurn}>{t.game.endTurn}</button>}
           <button type="button" className="btn btn-quiet" onClick={onClose}>{reason && !canBank ? t.ui.close : t.common.cancel}</button>
         </div>
     </div>

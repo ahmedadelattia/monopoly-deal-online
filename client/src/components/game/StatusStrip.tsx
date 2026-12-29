@@ -25,7 +25,7 @@ export type TurnView =
   | { kind: "theirs"; name: string }
   | { kind: "mine"; left: number; total: number }
   | { kind: "over"; left: number; total: number; count: number; max: number }
-  | { kind: "discard"; excess: number; chosen: number };
+  | { kind: "discard"; excess: number; chosen: number; left: number };
 
 /** The one place that says whose move it is and what they may do. While this
  *  person holds too many cards it has a second row, for the rule and then for
@@ -60,22 +60,23 @@ export function StatusStrip({ view, width, seconds, multiplier, badge, more, inl
   let detail = badge ?? "";
   let hint = "";
   let pips: ReactNode = null;
-  let main: { label: string; act: () => void; off?: boolean } | null = null;
+  let main: { label: string; act: () => void; off?: boolean; next?: boolean } | null = null;
 
   if (view.kind === "waiting") title = fmt(x.waitingFor, { names: view.names.join(comma()) });
   else if (view.kind === "answer") title = view.title;
   else if (view.kind === "theirs") title = fmt(x.isPlaying, { name: view.name });
   else if (view.kind === "discard") {
     title = fmt(x.chooseDiscard, { n: view.excess });
-    detail = `${onBack ? "" : `${fmt(x.forcedDiscard, { n: view.excess })} `}${fmt(x.chosen, { n: view.chosen, total: view.excess })}`;
+    detail = `${view.left || !inline ? "" : `${fmt(x.forcedDiscard, { n: view.excess })} `}${fmt(x.chosen, { n: view.chosen, total: view.excess })}`;
     main = { label: fmt(x.discardN, { n: view.excess }), act: onDiscard, off: view.chosen !== view.excess };
   } else {
     const over = view.kind === "over";
-    title = over ? fmt(x.overLimit, { n: view.count, max: view.max }) : t.game.yourTurn;
-    detail = playsText(view.left);
+    const spent = view.left === 0;
+    title = over ? fmt(x.overLimit, { n: view.count, max: view.max }) : spent ? x.noPlaysLeft : t.game.yourTurn;
+    detail = spent && !over ? t.game.yourTurn : playsText(view.left);
     pips = <Plays left={view.left} total={view.total} />;
-    if (over) hint = fmt(x.overLimitHint, { n: view.left });
-    main = { label: t.game.endTurn, act: onEndTurn };
+    if (over) hint = spent ? fmt(x.overDone, { n: view.count - view.max, end: t.game.endTurn }) : fmt(x.overLimitHint, { n: view.left });
+    main = { label: t.game.endTurn, act: onEndTurn, next: spent };
   }
 
   // The words get whatever the buttons leave.
@@ -97,8 +98,8 @@ export function StatusStrip({ view, width, seconds, multiplier, badge, more, inl
       {seconds !== null && <Clock seconds={seconds} />}
       {main && (
         <div className="status-actions">
-          {onBack && view.kind === "discard" && <button type="button" className="btn btn-secondary" onClick={onBack}>{x.keepPlaying}</button>}
-          <button type="button" className="btn btn-primary" style={button ? { width: button, paddingInline: 6, fontSize: small ? 16 : 17 } : undefined} disabled={main.off} onClick={main.act}>{main.label}</button>
+          {onBack && view.kind === "discard" && <button type="button" className="btn btn-secondary" onClick={onBack}>{view.left ? x.keepPlaying : t.common.back}</button>}
+          <button type="button" className="btn btn-primary" data-next={main.next || undefined} style={button ? { width: button, paddingInline: 6, fontSize: small ? 16 : 17 } : undefined} disabled={main.off} onClick={main.act}>{main.label}</button>
         </div>
       )}
     </div>

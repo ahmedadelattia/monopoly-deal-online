@@ -30,6 +30,8 @@ export const MAX_PLAYERS = 6;
 
 /** How many events a client state carries. */
 const EVENT_LIMIT = 40;
+/** A dropped connection is usually back within this time. */
+const ABSENT_END_MS = 15_000;
 
 /** A bot that has kept the table waiting this long gets answered for. */
 const BOT_WATCHDOG_MS = 30_000;
@@ -602,6 +604,21 @@ export class GameEngine {
       return state.turn !== null;
     }
 
+    // Whoever's turn it is went away with nothing left to do but end it. Their
+    // seat is still held, but the others need not wait for that.
+    const owner = state.players.find((p) => p.id === turn.playerId);
+    if (
+      owner &&
+      !owner.connected &&
+      turn.phase === TurnPhase.Play &&
+      turn.cardsPlayed >= state.settings.movesPerTurn &&
+      this.handExcess(state, owner) === 0 &&
+      Date.now() - state.lastActivityAt > ABSENT_END_MS
+    ) {
+      this.advanceTurn(state);
+      return true;
+    }
+
     // Somebody is back and the clock was ours to stop — start it again with
     // the time that was left, rather than expiring them on their first tick.
     if (
@@ -836,7 +853,6 @@ export class GameEngine {
     player.bank.push(card);
     this.record(state, { kind: "banked", actorId: playerId, cards: [card] });
     this.incrementPlays(state);
-    this.tryAutoEndTurn(state);
     state.lastActivityAt = Date.now();
   }
 
@@ -901,7 +917,6 @@ export class GameEngine {
     });
     this.incrementPlays(state);
     this.checkWin(state, player);
-    this.tryAutoEndTurn(state);
     state.lastActivityAt = Date.now();
   }
 
@@ -1121,7 +1136,6 @@ export class GameEngine {
         throw new Error("Unknown action");
     }
 
-    this.tryAutoEndTurn(state);
     state.lastActivityAt = Date.now();
   }
 
@@ -1719,9 +1733,7 @@ export class GameEngine {
       turn.expiresAt = Date.now() + turn.pausedTimeLeft;
       turn.pausedTimeLeft = null;
     }
-    // If that was the last thing holding up a turn with no plays left, move
-    // on rather than making the player press End Turn.
-    this.tryAutoEndTurn(state);
+    // With no plays left the turn still waits for its player to end it.
   }
 
   private queueWildcardAssignment(
@@ -1805,6 +1817,16 @@ export class GameEngine {
       );
     }
 
+    // Where a flip costs a play, there has to be one left to pay with.
+    if (
+      state.settings.wildcardFlipCountsAsMove &&
+      currentColor !== PropertyColor.Unassigned &&
+      this.getTurn(state).phase === TurnPhase.Play &&
+      this.getTurn(state).cardsPlayed >= state.settings.movesPerTurn
+    ) {
+      throw new Error("Already played maximum cards this turn");
+    }
+
     // Now safe to remove and re-add
     this.removePropertyFromPlayer(player, cardId);
     this.addPropertyToPlayer(player, card, toColor, false, createNewSet);
@@ -1824,7 +1846,6 @@ export class GameEngine {
       currentColor !== PropertyColor.Unassigned
     ) {
       this.incrementPlays(state);
-      this.tryAutoEndTurn(state);
     }
 
     state.lastActivityAt = Date.now();
@@ -1953,20 +1974,6 @@ export class GameEngine {
 
   private incrementPlays(state: GameState): void {
     state.turn!.cardsPlayed++;
-  }
-
-  private tryAutoEndTurn(state: GameState): void {
-    const turn = state.turn;
-    if (!turn || state.phase !== GamePhase.Playing) return;
-    if (
-      turn.cardsPlayed >= state.settings.movesPerTurn &&
-      turn.phase === TurnPhase.Play &&
-      !turn.pendingAction &&
-      // Over the limit the turn stays open so its player picks the discards.
-      this.handExcess(state, this.getPlayer(state, turn.playerId)) === 0
-    ) {
-      this.advanceTurn(state);
-    }
   }
 
   private removeFromHand(player: Player, cardId: string): Card {

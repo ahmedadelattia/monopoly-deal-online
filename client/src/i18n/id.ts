@@ -404,6 +404,8 @@ export const id: Translations = {
     playPhase:
       "Mainkan <b>maksimal {n} kartu</b> dari tanganmu. Kartu bisa masuk ke {bank}-mu, ke area {property}-mu, atau dimainkan sebagai kartu {action}.",
     discardPhase: "Tanganmu hanya boleh berisi <b>maksimal {max} kartu</b>. Buang kelebihannya.",
+    turnEnds: "Giliranmu berlangsung sampai kamu menekan <b>{end}</b>, juga setelah langkah terakhirmu.",
+    freeWilds: "Sampai saat itu kamu masih bisa memindahkan kartu wildcard.",
     unlimitedCards: "tanpa batas",
     ofDifferentColors: " dengan warna berbeda",
     winning: "{player} pertama dengan <b>{n} set {property} lengkap</b> di meja langsung menang.",

@@ -550,6 +550,8 @@ export interface Translations {
     playPhase: string;
     discardPhase: string;
     /** Substituted into `discardPhase` as {max} when the limit is off. */
+    turnEnds: string;
+    freeWilds: string;
     unlimitedCards: string;
     /** Appended to the win condition as {diffColors} when duplicate sets are off. */
     ofDifferentColors: string;

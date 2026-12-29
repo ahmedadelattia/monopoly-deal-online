@@ -20,6 +20,7 @@ export function GameRulesModal({ isOpen, onClose, settings }: { isOpen: boolean;
   const players = text.vars.players;
   const vars: Vars = {
     ...text.vars,
+    end: t.game.endTurn,
     game: soc ? t.socialist.title : t.lobby.title,
     Players: players.charAt(0).toUpperCase() + players.slice(1),
     money: text.type(CardType.Money),
@@ -48,7 +49,7 @@ export function GameRulesModal({ isOpen, onClose, settings }: { isOpen: boolean;
         <h3>{r.turnStructure}</h3>
         <dl>
           <dt>{r.drawPhase}</dt><dd>{rich(b.drawPhase, settings.drawCardsPerTurn)}</dd>
-          <dt>{r.playPhase}</dt><dd>{rich(b.playPhase, settings.movesPerTurn)}</dd>
+          <dt>{r.playPhase}</dt><dd>{rich(b.playPhase, settings.movesPerTurn)} {rich(b.turnEnds)} {!settings.wildcardFlipCountsAsMove && rich(b.freeWilds)}</dd>
           <dt>{r.discardPhase}</dt><dd>{rich(b.discardPhase)}</dd>
         </dl>
         <h3>{r.winning}</h3>

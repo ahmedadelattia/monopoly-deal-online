@@ -403,6 +403,8 @@ export const es: Translations = {
       "Juega <b>hasta {n} cartas</b> de tu mano. Las cartas pueden ir a tu {bank}, a tu zona de {property} o jugarse como cartas de {action}.",
     discardPhase:
       "Puedes tener <b>como máximo {max} cartas</b> en la mano. Descarta las que sobren.",
+    turnEnds: "Tu turno sigue hasta que pulses <b>{end}</b>, incluso tras tu última jugada.",
+    freeWilds: "Hasta entonces puedes mover tus comodines.",
     unlimitedCards: "un número ilimitado de",
     ofDifferentColors: " de distintos colores",
     winning:

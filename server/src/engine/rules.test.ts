@@ -76,6 +76,7 @@ describe("discarding", () => {
       engine.playCardToBank(state, a.id, a.hand[0]!.id);
     }
     expect(a.hand).toHaveLength(7);
+    engine.endTurn(state, a.id);
     expect(state.turn!.playerId).toBe(b.id);
   });
 

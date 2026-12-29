@@ -51,4 +51,41 @@ describe("bots answering each other", () => {
     await until(() => game.turn?.playerId === game.players[0]!.id);
     expect(b.properties).toHaveLength(1);
   });
+
+  it("end their own turns after their last play", async () => {
+    const { game, human, h, a } = humanAndTwoBots();
+    game.settings.movesPerTurn = 1;
+    human.say("END_TURN");
+    await until(() => game.turn?.playerId === h.id);
+    expect(a.bank).toHaveLength(1);
+  });
+
+  it("end it when that play had to be answered first", async () => {
+    const { game, human, h, a, b } = humanAndTwoBots();
+    game.settings.movesPerTurn = 1;
+    h.bank = [money(2)];
+    b.bank = [money(2)];
+    a.hand = [card(CardType.Birthday, 2)];
+    human.say("END_TURN");
+    await until(() => !!game.turn?.pendingAction);
+    human.say("PAY_WITH_CARDS", { cardIds: [h.bank[0]!.id] });
+    await until(() => game.turn?.playerId === h.id);
+    expect(bankTotal(a)).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe("a human's last play", () => {
+  it("leaves the turn with them, for everyone to see, until END_TURN", async () => {
+    const { game, human, h, a } = humanAndTwoBots();
+    game.settings.movesPerTurn = 1;
+    human.say("PLAY_CARD_TO_BANK", { cardId: h.hand[0]!.id });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(human.errors()).toEqual([]);
+    expect(human.state().turn!.playerId).toBe(h.id);
+    human.say("PLAY_CARD_TO_BANK", { cardId: h.hand[0]!.id });
+    expect(human.errors()).toEqual(["Already played maximum cards this turn"]);
+    human.say("END_TURN");
+    expect([a.id, game.players[2]!.id, h.id]).toContain(game.turn!.playerId);
+    await until(() => game.turn?.playerId === h.id && game.turn.cardsPlayed === 0);
+  });
 });
