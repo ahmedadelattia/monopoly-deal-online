@@ -7,7 +7,7 @@ import type { BaseTranslations } from "./index";
 export const ur: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
-    subtitle: "آن لائن کارڈ گیم",
+    subtitle: "No Mercy موڈ اور بوٹس۔ مفت، سائن اپ کی ضرورت نہیں۔",
     createRoom: "گیم بنائیں",
     enterName: "اپنا نام درج کریں",
     join: "شامل ہوں",

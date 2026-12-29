@@ -6,7 +6,7 @@ import type { BaseTranslations } from "./index";
 export const ta: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
-    subtitle: "ஆன்லைன் சீட்டு விளையாட்டு",
+    subtitle: "No Mercy முறையும் பாட்களும். இலவசம், பதிவு தேவையில்லை.",
     createRoom: "ஆட்டத்தை உருவாக்கு",
     enterName: "உங்கள் பெயரை உள்ளிடு",
     join: "சேர்",

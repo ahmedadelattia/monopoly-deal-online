@@ -3,7 +3,7 @@ import type { BaseTranslations } from "./index";
 export const es: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
-    subtitle: "El juego de cartas en línea",
+    subtitle: "Modo No Mercy y bots. Gratis y sin registro.",
     createRoom: "Crear Partida",
     enterName: "Ingresa tu nombre",
     join: "Unirse",

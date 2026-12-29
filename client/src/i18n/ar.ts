@@ -6,7 +6,7 @@ import type { BaseTranslations } from "./index";
 export const ar: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
-    subtitle: "لعبة الورق على الإنترنت",
+    subtitle: "طور No Mercy ولاعبون آليون. مجانًا وبدون تسجيل.",
     createRoom: "إنشاء لعبة",
     enterName: "أدخل اسمك",
     join: "انضم",

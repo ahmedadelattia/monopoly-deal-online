@@ -55,8 +55,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        globIgnores: ['share.png'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/stats/, /^\/how-to-play/],
+        navigateFallbackDenylist: [/^\/api\//, /^\/stats/, /^\/how-to-play/, /^\/no-mercy-rules/, /^\/rules-questions/],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

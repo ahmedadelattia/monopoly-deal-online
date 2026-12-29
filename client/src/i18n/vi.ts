@@ -6,7 +6,7 @@ import type { BaseTranslations } from "./index";
 export const vi: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
-    subtitle: "Trò chơi bài trực tuyến",
+    subtitle: "Có chế độ No Mercy và bot. Miễn phí, không cần đăng ký.",
     createRoom: "Tạo ván",
     enterName: "Nhập tên của bạn",
     join: "Tham gia",

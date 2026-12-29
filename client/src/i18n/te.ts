@@ -6,7 +6,7 @@ import type { BaseTranslations } from "./index";
 export const te: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
-    subtitle: "ఆన్‌లైన్ కార్డు ఆట",
+    subtitle: "No Mercy మోడ్, బాట్‌లు. ఉచితం, సైన్-అప్ అక్కర్లేదు.",
     createRoom: "గేమ్ సృష్టించు",
     enterName: "మీ పేరు ఇవ్వండి",
     join: "చేరు",
