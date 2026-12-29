@@ -13,15 +13,21 @@ function newsFrom(events: GameEvent[], playerId: string, playing: boolean): numb
   return last ? (events.find((e) => e.id > last.id && e.kind === "turnStarted")?.id ?? 0) : 0;
 }
 
-/** The newest first, with everything since this player's last turn on top. */
+/** The newest turn first, with everything since this player's last turn on top. */
 export function EventLog({ state, playerId }: { state: ClientGameState; playerId: string }) {
   const text = useCardText();
   const x = text.t.table;
   const events = state.events ?? [];
   const from = newsFrom(events, playerId, state.turn?.playerId === playerId);
-  const list = (part: GameEvent[]) => (
+  // One block per turn, its name on top and its moves in the order they were made.
+  const turns: GameEvent[][] = [];
+  for (const e of events) {
+    if (e.kind === "turnStarted" || !turns.length) turns.push([]);
+    turns.at(-1)!.push(e);
+  }
+  const list = (part: GameEvent[][]) => (
     <ol className="log">
-      {[...part].reverse().map((e) => (
+      {[...part].reverse().flat().map((e) => (
         <li key={e.id} className={e.kind === "turnStarted" ? "turn" : undefined}>
           {eventText(e, state.players, text)}
           {SHOW_CARDS.includes(e.kind) && !!e.cards?.length && (
@@ -31,15 +37,19 @@ export function EventLog({ state, playerId }: { state: ClientGameState; playerId
       ))}
     </ol>
   );
-  const news = events.filter((e) => e.id >= from);
-  const before = events.filter((e) => e.id < from);
-  if (!from || !before.length) return list(events);
+  // My own turn, while it lasts, is no news to me.
+  const current = turns.at(-1);
+  const own = state.turn?.playerId === playerId && current?.[0]?.kind === "turnStarted" && current[0].actorId === playerId ? current : null;
+  const others = own ? turns.slice(0, -1) : turns;
+  const news = others.filter((turn) => turn[0].id >= from);
+  const before = others.filter((turn) => turn[0].id < from);
+  if (!from || !before.length || !news.length) return list(turns);
   return (
     <>
       <h3 className="sheet-h">{x.sinceLast}</h3>
       {list(news)}
       <h3 className="sheet-h">{x.earlier}</h3>
-      {list(before)}
+      {list(own ? [...before, own] : before)}
     </>
   );
 }

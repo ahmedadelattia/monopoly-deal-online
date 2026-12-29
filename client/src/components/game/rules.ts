@@ -49,25 +49,26 @@ export function whyNot(card: Card, state: ClientGameState, playerId: string, t: 
     if (me && buildableSets(me, card.type, state.settings).length > 0) return null;
     return card.type === CardType.House ? t.table.whyNoHouse : t.table.whyNoHotel;
   }
+  // It only goes along with a rent card, which offers it as a box to tick.
+  if (card.type === CardType.DoubleTheRent) return t.table.whyDouble;
   const reasons: Partial<Record<CardType, string>> = {
     [CardType.DealBreaker]: t.table.whyNoFullSet,
     [CardType.SlyDeal]: t.table.whyNothingToTake,
     [CardType.ForceDeal]: t.table.whyNothingToSwap,
     [CardType.RentDual]: t.table.whyNoRent,
     [CardType.RentWild]: t.table.whyNoRent,
-    [CardType.DoubleTheRent]: t.table.whyDouble,
   };
   const reason = reasons[card.type];
   if (!reason) return null;
   return validateActionCard(card, state, playerId, false).valid ? null : reason;
 }
 
-/** Colours a rainbow wildcard may take. */
+/** Colours a rainbow wildcard may take: any of them, started ones first. */
 export function rainbowColors(card: Card, player: ClientPlayer, settings: GameSettings): PropertyColor[] {
   const all = (card.colors ?? []).filter((c) => c !== PropertyColor.Unassigned);
   const started = all.filter((c) => looseSets(player).some((s) => s.color === c));
-  if (!settings.wildcardFlipCountsAsMove) return [...started, PropertyColor.Unassigned];
-  return started.length > 0 ? started : all;
+  const colors = [...started, ...all.filter((c) => !started.includes(c))];
+  return settings.wildcardFlipCountsAsMove ? colors : [...colors, PropertyColor.Unassigned];
 }
 
 export const ACTION_CARD: Record<PendingAction["type"], CardType> = {
@@ -91,7 +92,7 @@ export function eventText(e: GameEvent, players: ClientPlayer[], text: CardText)
   const who = (id?: string) => players.find((p) => p.id === id)?.name ?? text.t.prompts.someone;
   const v = { name: who(e.actorId), target: who(e.targetId), n: e.amount ?? e.cards?.length ?? 0 };
   switch (e.kind) {
-    case "payment": return fmt(t.evPaid, v);
+    case "payment": return fmt(e.cards?.length ? t.evPaid : t.hasNothing, v);
     case "rentCharged": return fmt(t.evRent, v);
     case "debtCharged": return fmt(t.evDebt, v);
     case "birthday": return fmt(t.evBirthday, v);
