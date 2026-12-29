@@ -45,3 +45,10 @@ Playtest notes and screenshots of the previous interface. No testimonials or pla
 
 ## Accessibility & Inclusion
 Contrast to WCAG AA, 44px touch targets, keyboard play, reduced motion, right-to-left layout. Colour is never the only cue.
+
+## Owner's Answers (2026-12-28, live interview; these override anything marked inferred)
+
+- Cards: very close to the physical card game. Someone who owns the real deck recognises every card instantly: same layout, colours and structure, with original artwork (no publisher logo, mascot or illustrations).
+- Phones come first, held upright. Tablets and laptops adapt from the phone design.
+- When a player pays, steals or charges, everyone sees a short scene of a second or two in which the cards visibly travel between players; then play continues without a tap.
+- The owner rejects a result that feels like an app instead of a card game on a table, is too busy, is too plain, or is hard for someone who has never played.
