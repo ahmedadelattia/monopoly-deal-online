@@ -13,14 +13,15 @@ function Chip({ card, width }: { card: Card; width: number }) {
   const text = useCardText();
   const [one, two] = card.colors ?? [];
   const property = card.type === CardType.Property || card.type === CardType.PropertyWildcard;
+  const split = property && !!two;
   const known = one && (card.colors?.length ?? 0) <= 2;
   const ground = !property ? (ACTION_GROUND[card.type] ?? MONEY_GROUND[card.value] ?? "#fff")
     : known ? (two ? `linear-gradient(90deg, ${PROPERTY_COLOR_HEX[one]} 50%, ${PROPERTY_COLOR_HEX[two]} 50%)` : PROPERTY_COLOR_HEX[one]) : "#fff";
   const ink = property && known ? PROPERTY_COLOR_FG[one] : "var(--ink)";
-  const named = width >= 74 && card.type !== CardType.Money && !(known && two);
+  const named = width >= 74 && card.type !== CardType.Money && !split;
   return (
     <i className="receipt-card" style={{ background: ground, color: ink, width, fontSize: Math.min(13, width * 0.55) }}>
-      {width >= 15 && (named ? <FitText font="--font-card" width={width - 6} height={17} max={13} min={9} maxLines={1}>{text.name(card)}</FitText> : !(known && two) && <b dir="ltr">{card.value}M</b>)}
+      {width >= 15 && (named ? <FitText font="--font-card" width={width - 6} height={17} max={13} min={9} maxLines={1}>{text.name(card)}</FitText> : <b dir="ltr" data-split={split || undefined}>{card.value}M</b>)}
     </i>
   );
 }
