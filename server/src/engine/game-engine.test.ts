@@ -2373,17 +2373,20 @@ describe("GameEngine", () => {
       );
     });
 
-    it("uninvolved target cannot accept during JSN chain", () => {
+    it("another target's JSN chain does not let a target off paying", () => {
       const { state, engine, playerB, playerC } = setupMultiTargetRent();
 
       // B plays JSN (C has NOT responded yet)
       givePlayerCard(playerB, makeAction(CardType.JustSayNo, 4));
       engine.respondJustSayNo(state, playerB.id);
 
-      // C tries to accept the JSN chain — should be rejected
+      // C has money on the table, so accepting without paying is refused...
       expect(() => engine.respondAcceptAction(state, playerC.id)).toThrow(
-        "You are not involved in this Just Say No chain",
+        "You must pay with the cards you have on the table",
       );
+      // ...but C can pay without waiting for B's exchange to finish.
+      engine.respondPayWithCards(state, playerC.id, ["bank_c"]);
+      expect(playerC.bank).toHaveLength(0);
     });
 
     it("source can accept JSN and game continues for remaining targets", () => {
@@ -3649,6 +3652,8 @@ describe("GameEngine", () => {
       const bot = currentPlayer(state);
       bot.isBot = true;
       const target = state.players.find((p) => p.id !== bot.id)!;
+      // The watchdog only answers for bots.
+      target.isBot = true;
 
       const dc = givePlayerCard(bot, makeAction(CardType.DebtCollector, 3));
       engine.playActionCard(state, bot.id, {
@@ -3706,6 +3711,8 @@ describe("GameEngine", () => {
       const bot = currentPlayer(state);
       bot.isBot = true;
       const target = state.players.find((p) => p.id !== bot.id)!;
+      // The watchdog only answers for bots.
+      target.isBot = true;
 
       const dc = givePlayerCard(bot, makeAction(CardType.DebtCollector, 3));
       engine.playActionCard(state, bot.id, {
