@@ -195,9 +195,10 @@ input[type="range"] { accent-color: var(--ink); height: 44px; }
   --d: max(18px, calc(var(--u) * 2.6));
   position: absolute; z-index: 1; left: calc(var(--u) * 0.06); top: calc(var(--u) * 0.06); display: grid; place-items: center;
   width: var(--d); height: var(--d); border-radius: 50%; background: #fff; border: max(1.2px, calc(var(--u) * 0.16)) solid #222;
-  font-weight: 700; font-size: max(9.5px, calc(var(--u) * 1.22)); line-height: 1; letter-spacing: -0.04em; direction: ltr;
+  /* The letters always fit inside the circle, corner to corner. */
+  --fit: 1.68; font-weight: 700; font-size: min(calc((var(--d) - 3.4px) / var(--fit)), max(9.5px, calc(var(--u) * 1.22))); line-height: 1; letter-spacing: -0.05em; text-indent: -0.03em; direction: ltr;
 }
-.card-coin.wide { letter-spacing: -0.07em; font-size: max(8.5px, calc(var(--u) * 1)); }
+.card-coin.wide { --fit: 2.12; --d: max(20px, calc(var(--u) * 2.6)); letter-spacing: -0.07em; }
 .card-coin.bottom { left: auto; top: auto; right: calc(var(--u) * 0.06); bottom: calc(var(--u) * 0.06); transform: rotate(180deg); }
 .card-band { flex: none; display: flex; justify-content: center; align-items: center; width: 100%; padding: 0 calc(var(--u) * 0.2); border-bottom: max(1px, calc(var(--u) * 0.13)) solid #222; }
 .card-band.open { border-bottom: 0; }
@@ -249,8 +250,9 @@ button.card { transition: transform 160ms var(--ease), box-shadow 160ms; }
 [dir="rtl"] .card-compact[data-on="true"]::after { width: 19px; height: 19px; top: -7px; inset-inline-end: -5px; }
 .card-compact .card-coin { left: auto; right: 3px; }
 .card-compact[data-on="true"]::after { width: 19px; height: 19px; top: -7px; inset-inline-end: -5px; }
-.card-compact .card-coin { left: 3px; top: 50%; translate: 0 -50%; width: 23px; height: 23px; font-size: 10.5px; border-width: 1.4px; }
-.card-compact.mini .card-coin { left: -3px; top: -3px; translate: none; width: 18px; height: 18px; font-size: 9px; border-width: 1.2px; }
+.card-compact .card-coin { left: 3px; top: 50%; translate: 0 -50%; --d: 23px; border-width: 1.4px; }
+.card-compact.mini .card-coin { left: -3px; top: -3px; translate: none; --d: 18px; border-width: 1.2px; }
+.card-compact.mini .card-coin.wide { --d: 20px; }
 [dir="rtl"] .card-compact.mini .card-coin { left: auto; right: -3px; }
 
 /* ============================================================ Sets and banks */
@@ -268,7 +270,9 @@ button.card { transition: transform 160ms var(--ease), box-shadow 160ms; }
 .stack-set[data-full] > .stack-label { padding-inline: 6px; border-radius: 4px; background: var(--road); color: #fff; }
 .on-lot .stack-set[data-full] > .stack-label { background: #fff; color: var(--ink); }
 .named > .stack-label { border-radius: 5px; }
-.card.snug .card-coin { --d: 18px; left: -4px; top: -4px; }
+.card.snug .card-coin.wide { --d: 20px; }
+.card.snug .card-coin:not(.wide) { --d: 18px; }
+.card.snug .card-coin { left: -4px; top: -4px; }
 .card.snug .card-coin.bottom { left: auto; top: auto; right: -3px; bottom: -3px; }
 .card.snug .card-band { padding-inline: 0; }
 .holdings-none { margin: auto; font-weight: 600; }
