@@ -94,7 +94,11 @@ export class GameEngine {
     };
   }
 
-  addPlayer(state: GameState, playerName: string): Player {
+  addPlayer(
+    state: GameState,
+    playerName: string,
+    options: { isBot?: boolean } = {},
+  ): Player {
     // Finished rooms still take newcomers: the table sits on the end screen
     // until someone hits rematch, and whoever joins in the meantime should
     // be dealt into that next game.
@@ -112,10 +116,31 @@ export class GameEngine {
       bank: [],
       properties: [],
       connected: true,
+      ...(options.isBot
+        ? { isBot: true }
+        : { reconnectToken: crypto.randomUUID() }),
     };
     state.players.push(player);
+    this.ensureHost(state);
     state.lastActivityAt = Date.now();
     return player;
+  }
+
+  /**
+   * Make sure a human is running the room, keeping the current host if there
+   * is one. `leaving` hands the room on even though their seat remains.
+   */
+  ensureHost(state: GameState, leaving?: string): void {
+    const humans = state.players.filter((p) => !p.isBot);
+    if (
+      state.hostId !== leaving &&
+      humans.some((p) => p.id === state.hostId)
+    ) {
+      return;
+    }
+    const others = humans.filter((p) => p.id !== leaving);
+    const next = others.find((p) => p.connected) ?? others[0] ?? humans[0];
+    state.hostId = next?.id ?? null;
   }
 
   /**
@@ -136,12 +161,14 @@ export class GameEngine {
     // their tabs stops being listed.
     if (state.phase === GamePhase.Finished) {
       state.players[index]!.connected = false;
+      if (state.hostId === playerId) this.ensureHost(state, playerId);
       state.lastActivityAt = Date.now();
       return;
     }
 
     if (state.phase === GamePhase.Waiting) {
       state.players.splice(index, 1);
+      this.ensureHost(state);
       state.lastActivityAt = Date.now();
       return;
     }
@@ -159,6 +186,7 @@ export class GameEngine {
     // the roster rather than lingering as an empty seat, which also keeps them
     // off the final standings.
     state.players.splice(index, 1);
+    this.ensureHost(state);
     this.discardHoldings(state, player);
     this.forgetPlayerReferences(state, playerId);
 
@@ -446,6 +474,7 @@ export class GameEngine {
     // through the normal join path. Keeping them would show phantom seats
     // and count toward the player cap.
     state.players = state.players.filter((p) => p.connected);
+    this.ensureHost(state);
 
     for (const player of state.players) {
       player.hand = [];
