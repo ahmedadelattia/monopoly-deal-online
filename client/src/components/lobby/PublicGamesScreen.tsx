@@ -1,141 +1,58 @@
-// PublicGamesScreen — the dedicated browser for rooms hosts marked public.
-// Reached from the lobby's "find a public game" button, which is gated on a
-// name — so by the time we're here, joining only needs one click.
-
-import { motion } from "framer-motion";
-import { ArrowLeft } from "lucide-react";
-import type { PublicRoomSummary } from "../../types/game";
-import { PublicRoomList } from "./PublicRoomList";
-import { MusicControls } from "../common/MusicControls";
-import { GameRulesModal } from "../common/GameRulesModal";
-import { RulesButton } from "../common/RulesButton";
-import { useModalParam } from "../../hooks/useModalParam";
-import { useGameStore } from "../../hooks/useGameStore";
+import { ArrowLeft, Bot, Eye, Timer, Users } from "lucide-react";
+import { GamePhase, type PublicRoomSummary } from "../../types/game";
 import { useI18n } from "../../i18n";
-import { getTheme } from "../../theme/colors";
-import { useLayout } from "../../hooks/useLayout";
+import { fmt } from "../../i18n/format";
+import { PageBar, type MusicProps } from "../common/PageBar";
 
-interface PublicGamesScreenProps {
+export function PublicGamesScreen({ rooms, onJoin, onSpectate, onBack, musicControls }: {
   rooms: PublicRoomSummary[] | null;
   onJoin: (code: string) => void;
   onSpectate: (code: string) => void;
   onBack: () => void;
-  musicControls?: {
-    isPlaying: boolean;
-    onToggle: () => void;
-    onNext: () => void;
-  };
+  musicControls?: MusicProps;
+}) {
+  const t = useI18n((s) => s.t);
+  return (
+    <div className="page min-h-dynamic-screen">
+      <PageBar music={musicControls} start={<button type="button" className="icon-btn" onClick={onBack}><ArrowLeft size={22} className="flip-rtl" aria-hidden="true" />{t.lobby.back}</button>} />
+      <main className="page-main">
+        <h1>{t.lobby.publicGames}</h1>
+        <p>{t.lobby.publicGamesSubtitle}</p>
+        <div className="panel" style={{ marginTop: 16 }}>
+          {!rooms || rooms.length === 0 ? (
+            <div style={{ padding: "32px 20px" }}>
+              <h2>{t.lobby.noPublicGames}</h2>
+              <p className="sheet-p" style={{ margin: "6px 0 0" }}>{t.lobby.noPublicGamesHint}</p>
+            </div>
+          ) : rooms.map((r) => <Room key={r.roomCode} room={r} onJoin={onJoin} onSpectate={onSpectate} />)}
+        </div>
+      </main>
+    </div>
+  );
 }
 
-export function PublicGamesScreen({
-  rooms,
-  onJoin,
-  onSpectate,
-  onBack,
-  musicControls,
-}: PublicGamesScreenProps) {
-  const { t } = useI18n();
-  const { theme } = useGameStore();
-  const { modal, open, close } = useModalParam();
-  const themeData = getTheme(theme);
-  const isCompact = useLayout() === "compact";
-
+function Room({ room, onJoin, onSpectate }: { room: PublicRoomSummary; onJoin: (code: string) => void; onSpectate: (code: string) => void }) {
+  const t = useI18n((s) => s.t);
+  const started = room.phase === GamePhase.Playing;
+  const full = !room.joinable && !started;
+  const status = started ? t.lobby.inProgress : full ? t.lobby.full : room.phase === GamePhase.Finished ? t.finished.gameOver : t.lobby.waitingForPlayers;
   return (
-    <div
-      className={`min-h-dynamic-screen ${themeData.feltClass} felt-surface flex items-start justify-center`}
-      style={{ padding: isCompact ? "70px 12px 24px" : "92px 24px 32px" }}
-    >
-      {musicControls && (
-        <div className="fixed top-4-below-notice right-4 z-50 flex items-center gap-2">
-          <MusicControls
-            isPlaying={musicControls.isPlaying}
-            onToggle={musicControls.onToggle}
-            onNext={musicControls.onNext}
-          />
+    <div className="room-row">
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <strong style={{ fontSize: 17, overflowWrap: "anywhere" }}>{room.hostName}</strong>
+        <div className="room-facts">
+          <span style={{ fontWeight: 600 }}>{status}</span>
+          <span><Users size={16} aria-label={t.waiting.players} /> {room.playerCount}/{room.maxPlayers}</span>
+          {room.botCount > 0 && <span><Bot size={16} aria-label={t.waiting.cpu} /> {room.botCount}</span>}
+          {room.settings.turnTimer > 0 && <span><Timer size={16} aria-label={t.gameSettings.turnTimer} /> {room.settings.turnTimer}s</span>}
+          <span>{t.gameSettings.setsToWin}: {room.settings.setsToWin}</span>
+          <span>{t.gameSettings.movesPerTurn}: {room.settings.movesPerTurn}</span>
+          {room.spectatorCount > 0 && <span><Eye size={16} aria-label={fmt(t.spectate.badge)} /> {room.spectatorCount}</span>}
         </div>
-      )}
-
-      <div className="fixed top-4-below-notice left-4 z-50">
-        <RulesButton onClick={() => open("rules")} />
       </div>
-
-      <GameRulesModal isOpen={modal === "rules"} onClose={close} />
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.32, ease: [0.22, 0.9, 0.32, 1] }}
-        style={{ width: "100%", maxWidth: 520 }}
-      >
-        {/* Header row — back + title. The list is pushed over the socket,
-            so there's nothing to refresh. */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-            marginBottom: 6,
-          }}
-        >
-          <button
-            onClick={onBack}
-            title={t.lobby.back}
-            aria-label={t.lobby.back}
-            style={{
-              background: "none",
-              border: "none",
-              padding: 0,
-              cursor: "pointer",
-              color: "rgba(245,234,208,0.5)",
-              display: "flex",
-              alignItems: "center",
-              transition: "color var(--d-quick) var(--ease-out-soft)",
-              flexShrink: 0,
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = "#f5ead0";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = "rgba(245,234,208,0.5)";
-            }}
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-
-          <h1
-            style={{
-              flex: 1,
-              minWidth: 0,
-              fontFamily: "var(--font-display)",
-              fontSize: isCompact ? 26 : 32,
-              fontWeight: 800,
-              color: "#f5ead0",
-              letterSpacing: "-0.02em",
-              lineHeight: 1.1,
-              margin: 0,
-            }}
-          >
-            {t.lobby.publicGames}
-          </h1>
-        </div>
-
-        <p
-          style={{
-            margin: "0 0 18px 32px",
-            fontFamily: "var(--font-ui)",
-            fontSize: 13,
-            color: "rgba(245,234,208,0.5)",
-          }}
-        >
-          {t.lobby.publicGamesSubtitle}
-        </p>
-
-        <PublicRoomList
-          rooms={rooms}
-          onJoin={onJoin}
-          onSpectate={onSpectate}
-        />
-      </motion.div>
+      {started
+        ? <button type="button" className="btn btn-secondary" onClick={() => onSpectate(room.roomCode)}>{t.lobby.spectate}</button>
+        : <button type="button" className="btn btn-primary" disabled={full} onClick={() => onJoin(room.roomCode)}>{t.lobby.join}</button>}
     </div>
   );
 }

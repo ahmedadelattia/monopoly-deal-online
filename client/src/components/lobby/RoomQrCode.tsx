@@ -18,8 +18,8 @@ export function RoomQrCode({ roomCode, size = 160 }: RoomQrCodeProps) {
       width: size * 2, // 2x for retina
       margin: 2,
       color: {
-        dark: "#f5ead0",
-        light: "#00000000", // transparent background
+        dark: "#17211d",
+        light: "#ffffff",
       },
       errorCorrectionLevel: "M",
     }).then(setDataUrl);
@@ -35,7 +35,6 @@ export function RoomQrCode({ roomCode, size = 160 }: RoomQrCodeProps) {
       height={size}
       style={{
         imageRendering: "pixelated",
-        borderRadius: 8,
       }}
     />
   );

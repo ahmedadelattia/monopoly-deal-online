@@ -14,6 +14,7 @@ import { useHaptics } from "./hooks/useHaptics";
 import { useBackgroundMusic } from "./hooks/useBackgroundMusic";
 import { LobbyScreen } from "./components/lobby/LobbyScreen";
 import { PublicGamesScreen } from "./components/lobby/PublicGamesScreen";
+import { NameEntryDialog } from "./components/lobby/NameEntryDialog";
 import { WaitingRoom } from "./components/lobby/WaitingRoom";
 import { GameTable } from "./components/game/GameTable";
 import { CardTestScreen } from "./components/dev/CardTestScreen";
@@ -24,8 +25,10 @@ import {
   type ServerMessage,
   type ServerNotice,
 } from "./types/game";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
+import { getTheme } from "./theme/colors";
 import { useI18n } from "./i18n";
+import { fmt } from "./i18n/format";
 
 // Module-level flag: set by handleGoHome so DeepLinkRedirect sends us to "/"
 // instead of "/join/:code" during the leaving transition.
@@ -64,6 +67,7 @@ function AppMain() {
   } = useGameStore();
 
   const useSocialistTheme = useGameStore((s) => s.useSocialistTheme);
+  const theme = useGameStore((s) => s.theme);
 
   // Keep the HTML page title & SEO meta tags in sync with the mode.
   useEffect(() => {
@@ -209,14 +213,14 @@ function AppMain() {
           if (msg.payload.playerId === playerId) {
             play("turnStart");
             haptic("select");
-            setToast("Your turn!");
+            setToast(useI18n.getState().t.game.yourTurn);
           }
           break;
 
         case "GAME_ENDED":
           // A spectator neither won nor lost — don't touch session stats.
           if (isSpectatingNow()) {
-            setToast(`${msg.payload.winnerName} wins!`);
+            setToast(fmt(useI18n.getState().t.table.evWon, { name: msg.payload.winnerName }));
             break;
           }
           if (msg.payload.winnerId === playerId) {
@@ -230,8 +234,8 @@ function AppMain() {
           }
           setToast(
             msg.payload.winnerId === playerId
-              ? "You win!"
-              : `${msg.payload.winnerName} wins!`,
+              ? useI18n.getState().t.finished.youWin
+              : fmt(useI18n.getState().t.table.evWon, { name: msg.payload.winnerName }),
           );
           break;
 
@@ -539,6 +543,14 @@ function AppMain() {
     [send],
   );
 
+  // Only the host may restart or close a finished game.
+  const host = gameState?.players.find((p) => p.isHost) ?? gameState?.players[0];
+  const isHost = !!host && host.id === playerId;
+
+  const joinGate = (
+    <JoinGate onJoin={handleJoinRoom} onBack={() => navigate("/")} />
+  );
+
   const musicProps = {
     isPlaying,
     onToggle: toggleMusic,
@@ -547,10 +559,10 @@ function AppMain() {
 
   return (
     <div
-      className="min-h-screen"
+      className={getTheme(theme).feltClass}
       style={{
         paddingTop: "var(--notice-height, 0px)",
-        minHeight: "calc(100vh - var(--notice-height, 0px))",
+        minHeight: "100dvh",
       }}
     >
       <AnimatePresence>
@@ -559,61 +571,10 @@ function AppMain() {
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {toast && (
-          <motion.div
-            initial={{ opacity: 0, y: -16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -16 }}
-            transition={{ duration: 0.18, ease: [0.22, 0.9, 0.32, 1] }}
-            className="fixed left-1/2 -translate-x-1/2 z-[100] pointer-events-none"
-            style={{
-              // Fixed, so it sits against the viewport rather than the padded
-              // root — it has to clear the banner on its own.
-              top: "calc(70px + var(--notice-height, 0px))",
-              padding: "8px 14px",
-              borderRadius: 999,
-              background:
-                "linear-gradient(180deg, rgba(28,22,20,0.92) 0%, rgba(16,10,8,0.96) 100%)",
-              border: "1px solid rgba(245,234,208,0.12)",
-              color: "#f5ead0",
-              fontFamily: "var(--font-ui)",
-              fontSize: 12,
-              fontWeight: 600,
-              boxShadow:
-                "0 6px 16px -4px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.04)",
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-            }}
-          >
-            <span
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: 999,
-                background: "var(--accent, #f0c14a)",
-                boxShadow: "0 0 6px var(--accent, #f0c14a)",
-              }}
-            />
-            {toast}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {error && (
-          <motion.div
-            initial={{ opacity: 0, y: -50 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -50 }}
-            className="fixed left-1/2 -translate-x-1/2 z-[100] bg-red-600/90 backdrop-blur-lg text-white px-6 py-3 rounded-xl shadow-lg"
-            style={{ top: "calc(16px + var(--notice-height, 0px))" }}
-          >
-            {error}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <div aria-live="assertive">
+        {toast && <div className="toast" style={{ top: "calc(56px + var(--notice-height, 0px))" }}>{toast}</div>}
+        {error && <div className="toast toast-error" style={{ top: "calc(104px + var(--notice-height, 0px))" }}>{error}</div>}
+      </div>
 
       <Routes>
         <Route
@@ -647,6 +608,8 @@ function AppMain() {
             )
           }
         />
+        {/* What invite links and QR codes point at — see utils/room-link. */}
+        <Route path="/join/:code" element={joinGate} />
         <Route
           path="/room/:code"
           element={
@@ -732,8 +695,8 @@ function AppMain() {
                   send({ type: "JUST_SAY_NO" });
                 }}
                 onAcceptAction={() => send({ type: "ACCEPT_ACTION" })}
-                onRematch={handleRematch}
-                onReturnToLobby={handleReturnToLobby}
+                onRematch={isHost ? handleRematch : undefined}
+                onReturnToLobby={isHost ? handleReturnToLobby : undefined}
                 onGoHome={handleGoHome}
                 onResign={handleResign}
                 musicControls={musicProps}
@@ -808,27 +771,30 @@ function SpectatorTable({
 function ReconnectingScreen() {
   const { t } = useI18n();
   return (
-    <div
-      className="min-h-screen flex items-center justify-center"
-      style={{ background: "var(--bg-primary, #1a1412)" }}
-    >
-      <div className="text-center">
-        <div
-          className="animate-spin w-8 h-8 border-2 border-current border-t-transparent rounded-full mx-auto mb-4"
-          style={{ color: "var(--accent, #f0c14a)" }}
-        />
-        <p
-          style={{
-            color: "#f5ead0",
-            fontFamily: "var(--font-ui)",
-            fontSize: 14,
-            opacity: 0.7,
-          }}
-        >
-          {t.ui.reconnecting}
-        </p>
-      </div>
+    <div className="page min-h-dynamic-screen" style={{ display: "grid", placeContent: "center", justifyItems: "center", gap: 14 }}>
+      <div className="spin" />
+      <p role="status" style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>{t.ui.reconnecting}</p>
     </div>
+  );
+}
+
+// Asks for a name before joining. Shown for invite links, and for anyone who
+// opens a room's address without holding a seat in it.
+function JoinGate({
+  onJoin,
+  onBack,
+}: {
+  onJoin: (code: string, name: string) => void;
+  onBack: () => void;
+}) {
+  const { code } = useParams();
+  if (isLeaving || !code) return <Navigate to="/" replace />;
+  return (
+    <NameEntryDialog
+      roomCode={code}
+      onSubmit={(name) => onJoin(code, name)}
+      onBack={onBack}
+    />
   );
 }
 
