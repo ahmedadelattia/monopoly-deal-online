@@ -77,7 +77,7 @@ export const es: ModeText = {
   lostN: "Pierde {n} cartas", gotN: "Recibe {n} cartas", lostChip: "Pierde ficha", gotChip: "Recibe ficha",
   rules: {
     overview: "Para 2 a 5 {players}. Gana quien primero tenga <b>3 grupos completos de 3 colores distintos</b>, en cualquier momento, incluso fuera de su turno. Ningún grupo está a salvo.",
-    setup: ["Baraja las 115 cartas.", "Cada {player} recibe <b>5 cartas</b> y <b>3 fichas de deuda</b>.", "El resto es el mazo para robar. Empieza alguien al azar."],
+    setup: ["Baraja las 115 cartas.", "Cada {player} recibe <b>5 cartas</b> y <b>3 fichas de deuda</b>.", "El resto es el mazo para robar. Empieza el primer {player} de la sala, o el último ganador en la revancha."],
     draw: "Roba <b>2 cartas</b>, o <b>5</b> si no tienes ninguna en la mano. Luego salda tus deudas, si las hay.",
     play: "Juega <b>hasta 3 cartas</b>: en tu {bank}, en tu mesa o por su efecto. Saldar una deuda cuenta como jugada, y también {no} en tu propio turno.",
     end: "Pulsa <b>{end}</b> al acabar. Si tienes más de <b>7 cartas</b>, descarta antes las que sobran.",

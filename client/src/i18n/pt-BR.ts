@@ -387,7 +387,7 @@ export const ptBR: BaseTranslations = {
     setupDeal: "Distribua <b>5 cartas</b> viradas para baixo a cada {player}.",
     setupDrawPile:
       "Coloque as cartas restantes viradas para baixo no centro como pilha de compra.",
-    setupFirstPlayer: "O primeiro {player} é sorteado. O jogo segue no sentido horário.",
+    setupFirstPlayer: "Começa o primeiro {player} da sala, ou o último vencedor na revanche. O jogo segue no sentido horário.",
     drawPhase:
       "Compre <b>{n} cartas</b> da pilha. Se você estiver com <b>0 cartas</b> na mão no início do turno, compre <b>5 cartas</b>.",
     playPhase:

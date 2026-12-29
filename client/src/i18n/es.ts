@@ -384,7 +384,7 @@ export const es: BaseTranslations = {
     setupShuffle: "Baraja el mazo completo de 106 cartas.",
     setupDeal: "Reparte <b>5 cartas</b> boca abajo a cada {player}.",
     setupDrawPile: "Coloca las cartas restantes boca abajo en el centro como mazo de robo.",
-    setupFirstPlayer: "El primer {player} se elige al azar. El juego avanza en sentido horario.",
+    setupFirstPlayer: "Empieza el primer {player} de la sala, o el último ganador en la revancha. El juego avanza en sentido horario.",
     drawPhase:
       "Roba <b>{n} cartas</b> del mazo. Si tienes <b>0 cartas</b> en la mano al empezar tu turno, roba <b>5 cartas</b> en su lugar.",
     playPhase:

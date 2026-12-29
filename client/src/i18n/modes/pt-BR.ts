@@ -77,7 +77,7 @@ export const ptBR: ModeText = {
   lostN: "Perdeu {n} cartas", gotN: "Recebeu {n} cartas", lostChip: "Perdeu ficha", gotChip: "Recebeu ficha",
   rules: {
     overview: "Para 2 a 5 {players}. Vence quem primeiro tiver <b>3 conjuntos completos de 3 cores diferentes</b>, a qualquer momento, mesmo fora do seu turno. Nenhum conjunto está a salvo.",
-    setup: ["Embaralhe as 115 cartas.", "Cada {player} recebe <b>5 cartas</b> e <b>3 fichas de dívida</b>.", "O resto é o monte de compra. Quem começa é sorteado."],
+    setup: ["Embaralhe as 115 cartas.", "Cada {player} recebe <b>5 cartas</b> e <b>3 fichas de dívida</b>.", "O resto é o monte de compra. Começa o primeiro {player} da sala, ou o último vencedor na revanche."],
     draw: "Compre <b>2 cartas</b>, ou <b>5</b> se sua mão estiver vazia. Depois quite suas dívidas, se houver.",
     play: "Jogue <b>até 3 cartas</b>: no seu {bank}, na sua mesa ou pelo efeito delas. Quitar uma dívida conta como jogada, e {no} no seu próprio turno também.",
     end: "Toque em <b>{end}</b> quando acabar. Se tiver mais de <b>7 cartas</b>, descarte antes as que sobram.",

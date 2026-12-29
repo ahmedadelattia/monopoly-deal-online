@@ -383,7 +383,7 @@ export const vi: BaseTranslations = {
     setupShuffle: "Xáo trọn bộ 106 lá.",
     setupDeal: "Chia úp <b>5 lá</b> cho mỗi {player}.",
     setupDrawPile: "Đặt số bài còn lại úp xuống giữa bàn làm chồng bài rút.",
-    setupFirstPlayer: "{player} đi đầu được chọn ngẫu nhiên. Lượt chơi theo chiều kim đồng hồ.",
+    setupFirstPlayer: "{player} đầu tiên trong phòng đi trước, còn khi đấu lại thì người thắng ván trước đi trước. Lượt chơi theo chiều kim đồng hồ.",
     drawPhase:
       "Rút <b>{n} lá</b> từ chồng bài. Nếu đầu lượt bạn có <b>0 lá</b> trên tay thì rút <b>5 lá</b>.",
     playPhase:

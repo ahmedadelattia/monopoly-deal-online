@@ -186,7 +186,7 @@ export const en: ModeText = {
     setup: [
       "Shuffle all 115 cards.",
       "Every {player} gets <b>5 cards</b> and <b>3 debt chips</b>.",
-      "The rest is the draw pile. A random {player} starts.",
+      "The rest is the draw pile. The first {player} in the room starts, or the last winner in a rematch.",
     ],
     draw: "Draw <b>2 cards</b>, or <b>5</b> if your hand is empty. Then repay your debts, if you have any.",
     play: "Play <b>up to 3 cards</b>: into your {bank}, onto your table, or for what they do. Repaying a debt counts as a play, and so does a {no} in your own turn.",

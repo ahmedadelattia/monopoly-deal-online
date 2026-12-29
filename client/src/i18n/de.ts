@@ -389,8 +389,7 @@ export const de: BaseTranslations = {
     setupShuffle: "Mische das komplette Deck aus 106 Karten.",
     setupDeal: "Gib jedem {player} <b>5 Karten</b> verdeckt.",
     setupDrawPile: "Lege die restlichen Karten verdeckt als Nachziehstapel in die Mitte.",
-    setupFirstPlayer:
-      "Der erste {player} wird zufällig bestimmt. Es geht im Uhrzeigersinn weiter.",
+    setupFirstPlayer: "Der erste {player} im Raum beginnt, bei einer Revanche der letzte Sieger. Es geht im Uhrzeigersinn weiter.",
     drawPhase:
       "Zieh <b>{n} Karten</b> vom Stapel. Hast du zu Beginn deines Zuges <b>0 Karten</b> auf der Hand, zieh stattdessen <b>5 Karten</b>.",
     playPhase:

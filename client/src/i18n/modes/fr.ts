@@ -77,7 +77,7 @@ export const fr: ModeText = {
   lostN: "Perd {n} cartes", gotN: "Reçoit {n} cartes", lostChip: "Perd un jeton", gotChip: "Reçoit un jeton",
   rules: {
     overview: "De 2 à 5 {players}. Qui a le premier <b>3 séries complètes de 3 couleurs différentes</b> gagne, à tout moment, même hors de son tour. Aucune série n’est à l’abri.",
-    setup: ["Mélangez les 115 cartes.", "Chaque {player} reçoit <b>5 cartes</b> et <b>3 jetons de dette</b>.", "Le reste forme la pioche. Le premier à jouer est tiré au sort."],
+    setup: ["Mélangez les 115 cartes.", "Chaque {player} reçoit <b>5 cartes</b> et <b>3 jetons de dette</b>.", "Le reste forme la pioche. Le premier {player} du salon commence, ou le dernier vainqueur lors d’une revanche."],
     draw: "Piochez <b>2 cartes</b>, ou <b>5</b> si votre main est vide. Remboursez ensuite vos dettes, s’il y en a.",
     play: "Jouez <b>jusqu’à 3 cartes</b> : en {bank}, sur votre table ou pour leur effet. Rembourser une dette compte comme une action, tout comme {no} pendant votre propre tour.",
     end: "Touchez <b>{end}</b> quand vous avez fini. Si vous avez plus de <b>7 cartes</b>, défaussez d’abord celles en trop.",

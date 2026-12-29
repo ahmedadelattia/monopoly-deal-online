@@ -77,7 +77,7 @@ export const vi: ModeText = {
   lostN: "Mất {n} lá", gotN: "Nhận {n} lá", lostChip: "Mất thẻ nợ", gotChip: "Nhận thẻ nợ",
   rules: {
     overview: "Dành cho 2 đến 5 {players}. Ai có <b>3 bộ hoàn chỉnh thuộc 3 màu khác nhau</b> trước sẽ thắng, bất cứ lúc nào, kể cả ngoài lượt của mình. Không bộ nào an toàn.",
-    setup: ["Xáo cả 115 lá.", "Mỗi {player} nhận <b>5 lá</b> và <b>3 thẻ nợ</b>.", "Phần còn lại là chồng rút. Người đi trước được chọn ngẫu nhiên."],
+    setup: ["Xáo cả 115 lá.", "Mỗi {player} nhận <b>5 lá</b> và <b>3 thẻ nợ</b>.", "Phần còn lại là chồng rút. {player} đầu tiên trong phòng đi trước, còn khi đấu lại thì người thắng ván trước đi trước."],
     draw: "Rút <b>2 lá</b>, hoặc <b>5</b> nếu tay bạn trống. Sau đó trả nợ, nếu có.",
     play: "Đánh <b>tối đa 3 lá</b>: vào {bank}, lên bàn, hoặc để dùng tác dụng. Trả nợ tính là một lần đánh, và {no} trong lượt của chính bạn cũng vậy.",
     end: "Bấm <b>{end}</b> khi xong. Nếu có hơn <b>7 lá</b>, hãy bỏ bớt lá thừa trước.",

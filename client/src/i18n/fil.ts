@@ -389,7 +389,7 @@ export const fil: BaseTranslations = {
     setupShuffle: "Ihalo ang buong deck na may 106 na kard.",
     setupDeal: "Mamigay ng <b>5 kard</b> nang nakataob sa bawat {player}.",
     setupDrawPile: "Ilagay ang natitirang kard nang nakataob sa gitna bilang bunutan.",
-    setupFirstPlayer: "Random na pipiliin ang unang {player}. Pakanan ang takbo ng laro.",
+    setupFirstPlayer: "Ang unang {player} sa silid ang mauuna, o ang huling nanalo sa rematch. Pakanan ang takbo ng laro.",
     drawPhase:
       "Bumunot ng <b>{n} kard</b> sa bunutan. Kung <b>0 kard</b> ang hawak mo sa simula ng turn mo, bumunot ng <b>5 kard</b>.",
     playPhase:

@@ -381,7 +381,7 @@ export const en: BaseTranslations = {
     setupShuffle: "Shuffle the full 106-card deck.",
     setupDeal: "Deal <b>5 cards</b> face-down to each {player}.",
     setupDrawPile: "Place the remaining cards face-down in the center as the draw pile.",
-    setupFirstPlayer: "The first {player} is chosen randomly. Play proceeds clockwise.",
+    setupFirstPlayer: "The first {player} in the room starts, or the last winner in a rematch. Play proceeds clockwise.",
     drawPhase:
       "Draw <b>{n} cards</b> from the draw pile. If you have <b>0 cards</b> in hand at the start of your turn, draw <b>5 cards</b> instead.",
     playPhase:

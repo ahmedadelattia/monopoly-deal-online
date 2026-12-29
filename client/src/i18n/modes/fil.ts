@@ -77,7 +77,7 @@ export const fil: ModeText = {
   lostN: "Nawala: {n} card", gotN: "Nakuha: {n} card", lostChip: "Nawalan ng chip", gotChip: "Nakakuha ng chip",
   rules: {
     overview: "Para sa 2 hanggang 5 {players}. Panalo ang unang may <b>3 kumpletong set na 3 magkakaibang kulay</b>, kahit kailan, kahit hindi niya turno. Walang set na ligtas.",
-    setup: ["Balasahin ang lahat ng 115 card.", "Bawat {player} ay may <b>5 card</b> at <b>3 debt chip</b>.", "Ang natira ang bunutan. Sapalaran kung sino ang mauuna."],
+    setup: ["Balasahin ang lahat ng 115 card.", "Bawat {player} ay may <b>5 card</b> at <b>3 debt chip</b>.", "Ang natira ang bunutan. Ang unang {player} sa silid ang mauuna, o ang huling nanalo sa rematch."],
     draw: "Bumunot ng <b>2 card</b>, o <b>5</b> kung walang laman ang kamay mo. Tapos bayaran ang mga utang mo, kung mayroon.",
     play: "Maglaro ng <b>hanggang 3 card</b>: sa {bank} mo, sa mesa mo, o para sa epekto. Isang laro ang pagbabayad ng utang, pati ang {no} sa sarili mong turno.",
     end: "Pindutin ang <b>{end}</b> kapag tapos ka na. Kung higit sa <b>7 card</b> ang hawak mo, itapon muna ang sobra.",

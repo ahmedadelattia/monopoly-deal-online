@@ -77,7 +77,7 @@ export const id: ModeText = {
   lostN: "Hilang {n} kartu", gotN: "Dapat {n} kartu", lostChip: "Koin hilang", gotChip: "Dapat koin",
   rules: {
     overview: "Untuk 2 sampai 5 {players}. Yang pertama punya <b>3 set lengkap dari 3 warna berbeda</b> menang, kapan saja, bahkan di luar gilirannya. Tidak ada set yang aman.",
-    setup: ["Kocok semua 115 kartu.", "Setiap {player} mendapat <b>5 kartu</b> dan <b>3 koin utang</b>.", "Sisanya menjadi tumpukan ambil. Yang mulai dipilih secara acak."],
+    setup: ["Kocok semua 115 kartu.", "Setiap {player} mendapat <b>5 kartu</b> dan <b>3 koin utang</b>.", "Sisanya menjadi tumpukan ambil. {player} pertama di ruangan memulai, atau pemenang terakhir saat tanding ulang."],
     draw: "Ambil <b>2 kartu</b>, atau <b>5</b> jika tanganmu kosong. Lalu lunasi utangmu, jika ada.",
     play: "Mainkan <b>sampai 3 kartu</b>: ke {bank}, ke meja, atau untuk efeknya. Melunasi utang dihitung satu langkah, begitu juga {no} di giliranmu sendiri.",
     end: "Tekan <b>{end}</b> jika sudah selesai. Jika memegang lebih dari <b>7 kartu</b>, buang dulu kelebihannya.",

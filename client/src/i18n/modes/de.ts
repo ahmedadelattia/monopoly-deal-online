@@ -77,7 +77,7 @@ export const de: ModeText = {
   lostN: "{n} Karten weg", gotN: "Bekam {n} Karten", lostChip: "Chip weg", gotChip: "Bekam Chip",
   rules: {
     overview: "Für 2 bis 5 {players}. Wer zuerst <b>3 vollständige Sets in 3 verschiedenen Farben</b> hat, gewinnt, jederzeit, auch außerhalb des eigenen Zugs. Kein Set ist sicher.",
-    setup: ["Mische alle 115 Karten.", "Alle bekommen <b>5 Karten</b> und <b>3 Schuldenchips</b>.", "Der Rest ist der Nachziehstapel. Wer anfängt, entscheidet der Zufall."],
+    setup: ["Mische alle 115 Karten.", "Alle bekommen <b>5 Karten</b> und <b>3 Schuldenchips</b>.", "Der Rest ist der Nachziehstapel. Der erste {player} im Raum beginnt, bei einer Revanche der letzte Sieger."],
     draw: "Zieh <b>2 Karten</b> oder <b>5</b>, wenn deine Hand leer ist. Begleiche dann deine Schulden, falls du welche hast.",
     play: "Spiel <b>bis zu 3 Karten</b>: in deine {bank}, auf deinen Tisch oder für ihre Wirkung. Schulden zu begleichen zählt als Karte, ebenso {no} im eigenen Zug.",
     end: "Tippe auf <b>{end}</b>, wenn du fertig bist. Hast du mehr als <b>7 Karten</b>, wirf vorher die überzähligen ab.",

@@ -386,8 +386,7 @@ export const fr: BaseTranslations = {
     setupShuffle: "Mélange le jeu complet de 106 cartes.",
     setupDeal: "Distribue <b>5 cartes</b> face cachée à chaque {player}.",
     setupDrawPile: "Place le reste des cartes face cachée au centre : c'est la pioche.",
-    setupFirstPlayer:
-      "Le premier {player} est tiré au sort. Le jeu se déroule dans le sens des aiguilles d'une montre.",
+    setupFirstPlayer: "Le premier {player} du salon commence, ou le dernier vainqueur lors d’une revanche. Le jeu se déroule dans le sens des aiguilles d'une montre.",
     drawPhase:
       "Pioche <b>{n} cartes</b>. Si tu as <b>0 carte</b> en main au début de ton tour, pioche <b>5 cartes</b> à la place.",
     playPhase:

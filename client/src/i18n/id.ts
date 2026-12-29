@@ -385,7 +385,7 @@ export const id: BaseTranslations = {
     setupShuffle: "Kocok seluruh dek berisi 106 kartu.",
     setupDeal: "Bagikan <b>5 kartu</b> tertutup kepada tiap {player}.",
     setupDrawPile: "Letakkan sisa kartu tertutup di tengah sebagai tumpukan pengambilan.",
-    setupFirstPlayer: "{player} pertama dipilih acak. Permainan berjalan searah jarum jam.",
+    setupFirstPlayer: "{player} pertama di ruangan memulai, atau pemenang terakhir saat tanding ulang. Permainan berjalan searah jarum jam.",
     drawPhase:
       "Ambil <b>{n} kartu</b> dari tumpukan. Kalau di awal giliranmu tanganmu berisi <b>0 kartu</b>, ambil <b>5 kartu</b>.",
     playPhase:
