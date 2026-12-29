@@ -184,8 +184,6 @@ export interface Translations {
     back: string;
     orJoin: string;
     roomCodePlaceholder: string;
-    buyMeACoffee: string;
-    madeWithLoveBy: string;
     credits: string;
     scanQrTitle: string;
     scanQrHint: string;
@@ -371,7 +369,6 @@ export interface Translations {
     backend: string;
     analytics: string;
     iconsBy: string;
-    madeBy: string;
   };
   rules: {
     eyebrow: string;
@@ -402,7 +399,6 @@ export interface Translations {
     sets: string;
     turn: string;
     next: string;
-    sourceCode: string;
     cancel: string;
     rules: string;
     gameRules: string;

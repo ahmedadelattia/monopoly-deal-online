@@ -1,4 +1,4 @@
-import { Check, Coffee, Github, SkipForward } from "lucide-react";
+import { Check, SkipForward } from "lucide-react";
 import { useI18n, LOCALES, type Locale } from "../../i18n";
 import { useGameStore, isMonopolyDealDomain } from "../../hooks/useGameStore";
 import { THEME_IDS, themes } from "../../theme/colors";
@@ -9,7 +9,6 @@ import { previewHaptic } from "../../hooks/useHaptics";
 import { useModalParam } from "../../hooks/useModalParam";
 import { Sheet } from "../common/Sheet";
 import type { MusicProps } from "../common/PageBar";
-import { MadeBy } from "../common/MadeBy";
 import { ToggleRow } from "../ui/Toggle";
 
 export function SettingsPanel({ isOpen, onClose, sfxEnabled, onToggleSfx, musicControls }: {
@@ -69,11 +68,8 @@ export function SettingsPanel({ isOpen, onClose, sfxEnabled, onToggleSfx, musicC
         </>
       )}
       <div className="setting-links">
-        <a className="btn btn-secondary" href="https://buymeacoffee.com/alexwohlbruck" target="_blank" rel="noopener noreferrer"><Coffee size={18} aria-hidden="true" />{t.lobby.buyMeACoffee}</a>
         <button type="button" className="btn btn-secondary" onClick={() => open("credits")}>{t.settings.credits}</button>
-        <a className="btn btn-secondary" href="https://github.com/alexwohlbruck/coopoly-deal" target="_blank" rel="noopener noreferrer"><Github size={18} aria-hidden="true" />{t.common.sourceCode}</a>
       </div>
-      <MadeBy />
     </Sheet>
   );
 }

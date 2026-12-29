@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BookOpen, Github, Pause, Play, Settings, SkipForward } from "lucide-react";
+import { BookOpen, Pause, Play, Settings, SkipForward } from "lucide-react";
 import { useI18n } from "../../i18n";
 import { useModalParam } from "../../hooks/useModalParam";
 import { useSoundSettings } from "../../hooks/useSoundManager";
@@ -33,7 +33,6 @@ export function PageBar({ music, settings = DEFAULT_SETTINGS, start }: { music?:
             {music.isPlaying && <button type="button" className="icon-btn" onClick={music.onNext} aria-label={t.ui.nextTrack} title={t.ui.nextTrack}><SkipForward size={21} /></button>}
           </>
         )}
-        <a className="icon-btn hide-narrow" href="https://github.com/alexwohlbruck/coopoly-deal" target="_blank" rel="noopener noreferrer" aria-label={t.common.sourceCode} title={t.common.sourceCode}><Github size={21} /></a>
         <button type="button" className="icon-btn" onClick={() => open("settings")} aria-label={t.settings.title} title={t.settings.title}><Settings size={21} /></button>
       </header>
       <GameRulesModal isOpen={modal === "rules"} onClose={close} settings={settings} />

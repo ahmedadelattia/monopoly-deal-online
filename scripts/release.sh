@@ -60,7 +60,7 @@ if command -v gh &> /dev/null; then
   echo "Release $TAG created: $(gh release view "$TAG" --json url -q .url)"
 else
   echo "gh CLI not installed — skipping GitHub release creation."
-  echo "Create it manually at: https://github.com/alexwohlbruck/coopoly-deal/releases/new?tag=$TAG"
+  echo "Create it manually at: https://github.com/ahmedadelattia/monopoly-deal-online/releases/new?tag=$TAG"
 fi
 
 echo "Done! Released $TAG"

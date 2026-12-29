@@ -10,20 +10,6 @@ import { useGameStore } from "../../hooks/useGameStore";
 import { useI18n } from "../../i18n";
 import { quipForRank, getPlayerRank } from "../../utils/endGameQuips";
 
-declare global {
-  interface Window {
-    umami?: {
-      track: (
-        name?:
-          | string
-          | Record<string, unknown>
-          | ((props: Record<string, unknown>) => Record<string, unknown>),
-        data?: Record<string, unknown>,
-      ) => void;
-    };
-  }
-}
-
 interface ShareModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -37,7 +23,7 @@ interface ShareModalProps {
   };
 }
 
-const SHARE_URL = typeof window !== "undefined" ? window.location.origin : "https://monopolydeal.online";
+const SHARE_URL = typeof window !== "undefined" ? window.location.origin : "";
 
 // ─── Emoji squares for the plain-text version ───────────────────
 // (These ship in the actual posted text. The visual on-screen tiles
@@ -186,19 +172,13 @@ export function ShareModal({
   const bskyUrl = `https://bsky.app/intent/compose?text=${encodeURIComponent(shareText)}`;
   const threadsUrl = `https://www.threads.net/intent/post?text=${encodeURIComponent(shareText)}`;
 
-  const trackShare = (platform: string) => {
-    window.umami?.track("share_clicked", { platform });
-  };
-
-  const openIntent = (url: string, platform: string) => {
-    trackShare(platform);
+  const openIntent = (url: string) => {
     window.open(url, "_blank", "noopener,noreferrer");
   };
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(shareText);
-      trackShare("copy");
       setToast(t.finished.shareCopied);
       onClose();
     } catch {
@@ -214,7 +194,6 @@ export function ShareModal({
   const handleNative = async () => {
     try {
       await navigator.share({ text: shareText, url: SHARE_URL });
-      trackShare("native");
     } catch {
       // User cancelled.
     }
@@ -241,9 +220,9 @@ export function ShareModal({
         <p>{window.location.hostname}</p>
       </div>
       <div className="setting-links">
-        <button type="button" className="btn btn-secondary" onClick={() => openIntent(xUrl, "x")}><XIcon />{t.finished.shareOnX}</button>
-        <button type="button" className="btn btn-secondary" onClick={() => openIntent(bskyUrl, "bluesky")}><BlueskyIcon />{t.finished.shareOnBluesky}</button>
-        <button type="button" className="btn btn-secondary" onClick={() => openIntent(threadsUrl, "threads")}><ThreadsIcon />{t.finished.shareOnThreads}</button>
+        <button type="button" className="btn btn-secondary" onClick={() => openIntent(xUrl)}><XIcon />{t.finished.shareOnX}</button>
+        <button type="button" className="btn btn-secondary" onClick={() => openIntent(bskyUrl)}><BlueskyIcon />{t.finished.shareOnBluesky}</button>
+        <button type="button" className="btn btn-secondary" onClick={() => openIntent(threadsUrl)}><ThreadsIcon />{t.finished.shareOnThreads}</button>
         <button type="button" className="btn btn-primary" onClick={handleCopy}><Copy size={18} aria-hidden="true" />{t.finished.shareCopy}</button>
         {canNativeShare && <button type="button" className="btn btn-secondary" onClick={handleNative}><Share2 size={18} aria-hidden="true" />{t.finished.shareNative}</button>}
       </div>
