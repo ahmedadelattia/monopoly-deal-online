@@ -182,20 +182,9 @@ export const en: BaseTranslations = {
   },
   credits: {
     title: "Credits",
-    dedicatedTo: "Dedicated to",
-    dedicatedToName: "Shobita Suresh",
-    dedicatedToBody: "for making this game one of my most cherished pastimes",
     forkOf: "This game is based on a fork of Coopoly Deal by Alex Wohlbruck.",
-    originalGame: "Original game",
-    originalGameBody:
-      "Based on Monopoly Deal, designed by Katharine Chapman, published by Hasbro. This is an unofficial, non-commercial fan adaptation.",
     music: "Music",
     musicBody: "Background tracks by Casino VIP Music via Pixabay (royalty-free).",
-    openSource: "Open source software",
-    frontend: "Frontend",
-    backend: "Backend",
-    analytics: "analytics",
-    iconsBy: "icons",
   },
   rules: {
     eyebrow: "How to play",

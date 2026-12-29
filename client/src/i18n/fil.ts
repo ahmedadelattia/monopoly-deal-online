@@ -186,20 +186,9 @@ export const fil: BaseTranslations = {
   },
   credits: {
     title: "Mga Kredito",
-    dedicatedTo: "Alay kay",
-    dedicatedToName: "Shobita Suresh",
-    dedicatedToBody: "sa paggawa sa larong ito na isa sa pinakamamahal kong libangan",
     forkOf: "Ang larong ito ay batay sa isang fork ng Coopoly Deal ni Alex Wohlbruck.",
-    originalGame: "Orihinal na laro",
-    originalGameBody:
-      "Batay sa Monopoly Deal, dinisenyo ni Katharine Chapman, inilathala ng Hasbro. Ito ay hindi opisyal at hindi pangkomersyong adaptasyon ng isang fan.",
     music: "Musika",
     musicBody: "Background tracks ng Casino VIP Music sa pamamagitan ng Pixabay (royalty-free).",
-    openSource: "Open source na software",
-    frontend: "Frontend",
-    backend: "Backend",
-    analytics: "analytics",
-    iconsBy: "mga icon",
   },
   rules: {
     eyebrow: "Paano maglaro",

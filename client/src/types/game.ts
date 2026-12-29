@@ -123,18 +123,6 @@ export const BUILT_IN_RULE_SETS: SettingsRuleSet[] = [
     builtIn: true,
   },
   {
-    id: "shobita",
-    name: "Shobita",
-    settings: {
-      ...DEFAULT_SETTINGS,
-      wildcardFlipCountsAsMove: true,
-      requireHouseBeforeHotel: false,
-      maxHandSize: 999,
-      turnTimer: 60,
-    },
-    builtIn: true,
-  },
-  {
     id: "blitz",
     name: "Blitz",
     settings: {

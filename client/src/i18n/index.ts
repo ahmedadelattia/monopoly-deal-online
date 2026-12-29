@@ -368,19 +368,9 @@ export interface BaseTranslations {
   };
   credits: {
     title: string;
-    dedicatedTo: string;
-    dedicatedToName: string;
-    dedicatedToBody: string;
     forkOf: string;
-    originalGame: string;
-    originalGameBody: string;
     music: string;
     musicBody: string;
-    openSource: string;
-    frontend: string;
-    backend: string;
-    analytics: string;
-    iconsBy: string;
   };
   rules: {
     eyebrow: string;

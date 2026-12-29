@@ -186,21 +186,9 @@ export const id: BaseTranslations = {
   },
   credits: {
     title: "Kredit",
-    dedicatedTo: "Dipersembahkan untuk",
-    dedicatedToName: "Shobita Suresh",
-    dedicatedToBody:
-      "karena telah menjadikan permainan ini salah satu hiburan yang paling saya sayangi",
     forkOf: "Game ini dibuat berdasarkan fork dari Coopoly Deal karya Alex Wohlbruck.",
-    originalGame: "Permainan asli",
-    originalGameBody:
-      "Berdasarkan Monopoly Deal, dirancang oleh Katharine Chapman, diterbitkan oleh Hasbro. Ini adaptasi penggemar yang tidak resmi dan nonkomersial.",
     music: "Musik",
     musicBody: "Musik latar oleh Casino VIP Music via Pixabay (bebas royalti).",
-    openSource: "Perangkat lunak sumber terbuka",
-    frontend: "Frontend",
-    backend: "Backend",
-    analytics: "analitik",
-    iconsBy: "ikon",
   },
   rules: {
     eyebrow: "Cara bermain",

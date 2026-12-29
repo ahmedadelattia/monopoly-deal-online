@@ -185,20 +185,9 @@ export const vi: BaseTranslations = {
   },
   credits: {
     title: "Ghi công",
-    dedicatedTo: "Dành tặng",
-    dedicatedToName: "Shobita Suresh",
-    dedicatedToBody: "vì đã biến trò chơi này thành một trong những thú vui tôi trân quý nhất",
     forkOf: "Trò chơi này dựa trên một bản fork của Coopoly Deal do Alex Wohlbruck tạo ra.",
-    originalGame: "Trò chơi gốc",
-    originalGameBody:
-      "Dựa trên Monopoly Deal, do Katharine Chapman thiết kế, Hasbro phát hành. Đây là bản phỏng theo của người hâm mộ, phi chính thức và phi thương mại.",
     music: "Âm nhạc",
     musicBody: "Nhạc nền của Casino VIP Music qua Pixabay (miễn phí bản quyền).",
-    openSource: "Phần mềm nguồn mở",
-    frontend: "Giao diện",
-    backend: "Máy chủ",
-    analytics: "phân tích",
-    iconsBy: "biểu tượng",
   },
   rules: {
     eyebrow: "Cách chơi",
