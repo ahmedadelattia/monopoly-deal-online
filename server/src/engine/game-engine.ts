@@ -8,6 +8,7 @@ import {
   PropertyColor,
   type TurnState,
   TurnPhase,
+  type GameEvent,
   type JustSayNoChain,
   type OpenResponse,
   type PendingAction,
@@ -26,6 +27,9 @@ import { createDeck, shuffleDeck } from "./deck.ts";
 
 const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
+
+/** How many events a client state carries. */
+const EVENT_LIMIT = 40;
 
 /** A bot that has kept the table waiting this long gets answered for. */
 const BOT_WATCHDOG_MS = 30_000;
@@ -74,6 +78,15 @@ function isPaymentAction(action: PendingAction): boolean {
 }
 
 export class GameEngine {
+  /** Note something for the whole table to see. Never include hidden cards. */
+  private record(state: GameState, event: Omit<GameEvent, "id" | "at">): void {
+    state.lastEventId = (state.lastEventId ?? 0) + 1;
+    state.events = [
+      ...(state.events ?? []),
+      { id: state.lastEventId, at: Date.now(), ...event },
+    ].slice(-EVENT_LIMIT);
+  }
+
   createGame(roomCode: string): GameState {
     return {
       id: roomCode,
@@ -91,6 +104,9 @@ export class GameEngine {
       // for every room created afterwards.
       settings: { ...DEFAULT_SETTINGS },
       isPublic: false,
+      hostId: null,
+      events: [],
+      lastEventId: 0,
     };
   }
 
@@ -442,6 +458,8 @@ export class GameEngine {
     state.turn = null;
     state.winner = null;
     state.gameEndedBroadcasted = false;
+    // Ids keep counting, so clients never mistake a new event for an old one.
+    state.events = [];
 
     // Players who left stay listed as disconnected so they can reclaim their
     // seat by name — but they must NOT be marked connected here, or the
@@ -468,6 +486,8 @@ export class GameEngine {
     state.turn = null;
     state.winner = null;
     state.gameEndedBroadcasted = false;
+    // Ids keep counting, so clients never mistake a new event for an old one.
+    state.events = [];
     state.currentPlayerIndex = 0;
 
     // Back in a lobby, anyone who left is just gone — they can walk back in
@@ -504,6 +524,7 @@ export class GameEngine {
       return;
     }
 
+    this.record(state, { kind: "turnStarted", actorId: player.id });
     const drawCount = player.hand.length === 0 ? 5 : state.settings.drawCardsPerTurn;
     this.drawCards(state, player, drawCount);
 
@@ -525,14 +546,17 @@ export class GameEngine {
   }
 
   private drawCards(state: GameState, player: Player, count: number): void {
-    for (let i = 0; i < count; i++) {
+    let drawn = 0;
+    for (; drawn < count; drawn++) {
       if (state.deck.length === 0) {
         if (state.discardPile.length === 0) break;
         state.deck = shuffleDeck(state.discardPile);
         state.discardPile = [];
       }
-      const card = state.deck.pop();
-      if (card) player.hand.push(card);
+      player.hand.push(state.deck.pop()!);
+    }
+    if (drawn > 0) {
+      this.record(state, { kind: "drew", actorId: player.id, amount: drawn });
     }
   }
 
@@ -785,9 +809,9 @@ export class GameEngine {
       }
     }
 
-    for (const cardId of cardIds) {
-      state.discardPile.push(this.removeFromHand(player, cardId));
-    }
+    const cards = cardIds.map((id) => this.removeFromHand(player, id));
+    state.discardPile.push(...cards);
+    this.record(state, { kind: "discarded", actorId: playerId, cards });
     state.lastActivityAt = Date.now();
   }
 
@@ -810,6 +834,7 @@ export class GameEngine {
 
     this.removeFromHand(player, cardId);
     player.bank.push(card);
+    this.record(state, { kind: "banked", actorId: playerId, cards: [card] });
     this.incrementPlays(state);
     this.tryAutoEndTurn(state);
     state.lastActivityAt = Date.now();
@@ -868,6 +893,12 @@ export class GameEngine {
       groupWithUnassigned,
       createNewSet,
     );
+    this.record(state, {
+      kind: "played",
+      actorId: playerId,
+      cards: [card],
+      color: asColor ?? PropertyColor.Unassigned,
+    });
     this.incrementPlays(state);
     this.checkWin(state, player);
     this.tryAutoEndTurn(state);
@@ -1001,6 +1032,18 @@ export class GameEngine {
     }
 
     this.removeFromHand(player, payload.cardId);
+    this.record(state, {
+      kind: "played",
+      actorId: playerId,
+      cards: [card],
+      targetId: "targetPlayerId" in payload ? payload.targetPlayerId : undefined,
+      color:
+        "color" in payload
+          ? payload.color
+          : "setColor" in payload
+            ? payload.setColor
+            : undefined,
+    });
 
     switch (payload.action) {
       case "passGo":
@@ -1161,6 +1204,12 @@ export class GameEngine {
     card: Card,
     targetPlayerId: string,
   ): void {
+    this.record(state, {
+      kind: "debtCharged",
+      actorId: player.id,
+      targetId: targetPlayerId,
+      amount: 5,
+    });
     this.setPendingAction(state, card, {
       type: "debtCollector",
       sourcePlayerId: player.id,
@@ -1175,6 +1224,7 @@ export class GameEngine {
       .filter((p) => p.id !== player.id && p.connected)
       .map((p) => p.id);
 
+    this.record(state, { kind: "birthday", actorId: player.id, amount: 2 });
     this.setPendingAction(state, card, {
       type: "birthday",
       sourcePlayerId: player.id,
@@ -1230,6 +1280,13 @@ export class GameEngine {
     const amount = this.calculateRent(player, color) * turn.rentMultiplier;
     // The multiplier is spent now, before anything can end the turn.
     turn.rentMultiplier = 1;
+    this.record(state, {
+      kind: "rentCharged",
+      actorId: player.id,
+      targetId: card.type === CardType.RentWild ? targetPlayerIds[0] : undefined,
+      color,
+      amount,
+    });
     this.setPendingAction(state, card, {
       type: "rent",
       sourcePlayerId: player.id,
@@ -1321,6 +1378,15 @@ export class GameEngine {
 
     const [jsnCard] = player.hand.splice(jsnIndex, 1);
     state.discardPile.push(jsnCard!);
+    this.record(state, {
+      kind: "justSayNo",
+      actorId: playerId,
+      targetId:
+        playerId === action.sourcePlayerId
+          ? open.targetId
+          : action.sourcePlayerId,
+      cards: [jsnCard!],
+    });
 
     const chains = getJustSayNoChains(action);
     if (!open.chain) {
@@ -1446,6 +1512,8 @@ export class GameEngine {
       throw new Error("You must pay more — you still have assets on the table");
     }
 
+    this.recordPayment(state, action, payerId, cardsToTransfer);
+
     // Validation passed — now transfer cards
     for (const card of cardsToTransfer) {
       this.removeCardFromTable(payer, card.id);
@@ -1477,6 +1545,23 @@ export class GameEngine {
     state.lastActivityAt = Date.now();
   }
 
+  private recordPayment(
+    state: GameState,
+    action: PendingAction,
+    payerId: string,
+    cards: Card[],
+  ): void {
+    this.record(state, {
+      kind: "payment",
+      actorId: payerId,
+      targetId: action.sourcePlayerId,
+      cards,
+      amount: cards.reduce((sum, card) => sum + card.value, 0),
+      owed: action.amount,
+      reason: action.type as GameEvent["reason"],
+    });
+  }
+
   private resolveActionForPlayer(state: GameState, playerId: string): void {
     const turn = this.getTurn(state);
     const action = turn.pendingAction;
@@ -1494,6 +1579,12 @@ export class GameEngine {
         }
 
         const card = this.removePropertyFromPlayer(target, targetCardId);
+        this.record(state, {
+          kind: "slyDeal",
+          actorId: source.id,
+          targetId: target.id,
+          cards: [card],
+        });
 
         // Check if it's a wildcard - if so, create pending assignment
         if (
@@ -1523,6 +1614,12 @@ export class GameEngine {
         // Remove cards from both players
         const sourceCard = this.removePropertyFromPlayer(source, sourceCardId);
         const targetCard = this.removePropertyFromPlayer(target, targetCardId);
+        this.record(state, {
+          kind: "forceDeal",
+          actorId: source.id,
+          targetId: target.id,
+          cards: [targetCard, sourceCard],
+        });
 
         // Handle target receiving source's card (might be wildcard)
         if (
@@ -1567,11 +1664,23 @@ export class GameEngine {
 
         const [set] = target.properties.splice(setIdx, 1);
         source.properties.push(set!);
+        this.record(state, {
+          kind: "dealBreaker",
+          actorId: source.id,
+          targetId: target.id,
+          cards: [set!.house, set!.hotel].reduce<Card[]>(
+            (all, building) => (building ? [...all, building] : all),
+            [...set!.cards],
+          ),
+          color: set!.color,
+        });
         this.checkWin(state, source);
         break;
       }
 
       default:
+        // Accepting a demand for money: there was nothing to pay with.
+        this.recordPayment(state, action, playerId, []);
         break;
     }
 
@@ -2195,6 +2304,7 @@ export class GameEngine {
   finishGame(state: GameState, winnerId: string | null): void {
     state.phase = GamePhase.Finished;
     state.winner = winnerId;
+    if (winnerId) this.record(state, { kind: "won", actorId: winnerId });
     // Nobody is left owing an answer.
     if (state.turn) {
       state.turn.pendingAction = null;

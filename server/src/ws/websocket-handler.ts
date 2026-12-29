@@ -6,6 +6,7 @@ import {
   GamePhase,
   getOpenResponses,
   sanitizeSettings,
+  toClientAction,
   toClientState,
 } from "../models/types.ts";
 import { RoomManager } from "../rooms/room-manager.ts";
@@ -157,7 +158,26 @@ export function createWebSocketHandlers(
       }
     }
 
+    announceTurn(roomCode, game);
     broadcastPublicRoomsIfChanged();
+  }
+
+  /**
+   * Tell the room when a new turn has begun, however it came about: a move, a
+   * bot finishing, the clock running out, somebody leaving. Every change goes
+   * through sendStateToAll, so this is the one place that has to notice.
+   */
+  const announcedTurns = new Map<string, number>();
+
+  function announceTurn(roomCode: string, game: GameState): void {
+    if (game.phase !== GamePhase.Playing) return;
+    const started = game.events?.findLast((e) => e.kind === "turnStarted");
+    if (!started || announcedTurns.get(roomCode) === started.id) return;
+    announcedTurns.set(roomCode, started.id);
+    broadcastToRoom(roomCode, {
+      type: "TURN_STARTED",
+      payload: { playerId: started.actorId },
+    });
   }
 
   // ── Public room browser ────────────────────────────────────────────
@@ -236,6 +256,7 @@ export function createWebSocketHandlers(
       });
     }
     spectatorSockets.delete(roomCode);
+    announcedTurns.delete(roomCode);
     broadcastPublicRoomsIfChanged();
   });
 
@@ -516,12 +537,6 @@ export function createWebSocketHandlers(
     sendStateToAll(roomCode);
 
     track("game_started");
-    const currentPlayer = game.players[game.currentPlayerIndex]!;
-    broadcastToRoom(roomCode, {
-      type: "TURN_STARTED",
-      payload: { playerId: currentPlayer.id },
-    });
-
     checkBotTurn(roomCode);
   }
 
@@ -530,10 +545,8 @@ export function createWebSocketHandlers(
     if (!roomCode || !playerId) throw new Error("Not in a game");
 
     const game = roomManager.getRoom(roomCode)!;
-    const turnPlayerBefore = game.turn?.playerId;
     roomManager.getEngine().playCardToBank(game, playerId, cardId);
     sendStateToAll(roomCode);
-    checkTurnChanged(roomCode, turnPlayerBefore);
     checkBotTurn(roomCode);
   }
 
@@ -548,7 +561,6 @@ export function createWebSocketHandlers(
     if (!roomCode || !playerId) throw new Error("Not in a game");
 
     const game = roomManager.getRoom(roomCode)!;
-    const turnPlayerBefore = game.turn?.playerId;
     roomManager
       .getEngine()
       .playCardToProperty(
@@ -561,7 +573,6 @@ export function createWebSocketHandlers(
       );
     sendStateToAll(roomCode);
     checkGameEnd(roomCode);
-    checkTurnChanged(roomCode, turnPlayerBefore);
     checkBotTurn(roomCode);
   }
 
@@ -570,19 +581,17 @@ export function createWebSocketHandlers(
     if (!roomCode || !playerId) throw new Error("Not in a game");
 
     const game = roomManager.getRoom(roomCode)!;
-    const turnPlayerBefore = game.turn?.playerId;
     roomManager.getEngine().playActionCard(game, playerId, payload);
     sendStateToAll(roomCode);
 
     if (game.turn?.pendingAction) {
       broadcastToRoom(roomCode, {
         type: "ACTION_REQUIRED",
-        payload: { action: game.turn.pendingAction },
+        payload: { action: toClientAction(game.turn.pendingAction, "") },
       });
     }
 
     checkGameEnd(roomCode);
-    checkTurnChanged(roomCode, turnPlayerBefore);
     checkBotTurn(roomCode);
   }
 
@@ -591,10 +600,8 @@ export function createWebSocketHandlers(
     if (!roomCode || !playerId) throw new Error("Not in a game");
 
     const game = roomManager.getRoom(roomCode)!;
-    const turnPlayerBefore = game.turn?.playerId;
     roomManager.getEngine().endTurn(game, playerId);
     sendStateToAll(roomCode);
-    checkTurnChanged(roomCode, turnPlayerBefore);
     checkBotTurn(roomCode);
   }
 
@@ -612,11 +619,9 @@ export function createWebSocketHandlers(
     if (!roomCode || !playerId) throw new Error("Not in a game");
 
     const game = roomManager.getRoom(roomCode)!;
-    const turnPlayerBefore = game.turn?.playerId;
     roomManager.getEngine().respondPayWithCards(game, playerId, cardIds);
     sendStateToAll(roomCode);
     checkGameEnd(roomCode);
-    checkTurnChanged(roomCode, turnPlayerBefore);
     checkBotTurn(roomCode);
   }
 
@@ -635,11 +640,9 @@ export function createWebSocketHandlers(
     if (!roomCode || !playerId) throw new Error("Not in a game");
 
     const game = roomManager.getRoom(roomCode)!;
-    const turnPlayerBefore = game.turn?.playerId;
     roomManager.getEngine().respondAcceptAction(game, playerId);
     sendStateToAll(roomCode);
     checkGameEnd(roomCode);
-    checkTurnChanged(roomCode, turnPlayerBefore);
     checkBotTurn(roomCode);
   }
 
@@ -842,20 +845,6 @@ export function createWebSocketHandlers(
     }
   }
 
-  function checkTurnChanged(
-    roomCode: string,
-    previousTurnPlayerId?: string,
-  ): void {
-    const game = roomManager.getRoom(roomCode);
-    if (!game || !game.turn) return;
-    if (game.turn.playerId !== previousTurnPlayerId) {
-      broadcastToRoom(roomCode, {
-        type: "TURN_STARTED",
-        payload: { playerId: game.turn.playerId },
-      });
-    }
-  }
-
   function handleUpdateSettings(
     ws: GameWebSocket,
     settings: unknown,
@@ -934,13 +923,6 @@ export function createWebSocketHandlers(
 
     broadcastToRoom(roomCode, { type: "GAME_STARTED" });
     sendStateToAll(roomCode);
-
-    if (game.turn) {
-      broadcastToRoom(roomCode, {
-        type: "TURN_STARTED",
-        payload: { playerId: game.turn.playerId },
-      });
-    }
 
     checkBotTurn(roomCode);
   }
@@ -1070,7 +1052,6 @@ export function createWebSocketHandlers(
     // Already out — a restored room's sweep can get there first.
     if (!game.players.some((p) => p.id === playerId)) return;
 
-    const turnPlayerBefore = game.turn?.playerId;
     roomManager.getEngine().removePlayer(game, playerId);
     broadcastToRoom(roomCode, {
       type: "PLAYER_LEFT",
@@ -1079,7 +1060,6 @@ export function createWebSocketHandlers(
     sendStateToAll(roomCode);
     // Leaving can hand the turn to someone else (or to a bot), and with
     // one player left it ends the game outright.
-    checkTurnChanged(roomCode, turnPlayerBefore);
     checkGameEnd(roomCode, "resign");
     checkBotTurn(roomCode);
 
