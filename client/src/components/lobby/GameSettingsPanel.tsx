@@ -90,9 +90,9 @@ export function GameSettingsPanel({ isHost, settings, players, onSettingsChange,
       {settings.turnTimer > 0 && <Slider label="" value={settings.turnTimer} shown={`${settings.turnTimer}s`} min={10} max={120} step={10} disabled={off} onChange={(n) => set("turnTimer", n)} />}
       {fixed ? (
         <div className="setting-block">
-          <span className="field-label"><Lock size={16} aria-hidden="true" /> {m.fixedTitle}</span>
+          <span className="field-label"><Lock size={16} aria-hidden="true" style={{ display: "inline", verticalAlign: "-2px" }} /> {m.fixedTitle}</span>
           <p className="setting-why">{m.fixedWhy}</p>
-          <dl className="fixed">
+          <dl className="fixed-list">
             {[[g.movesPerTurn, settings.movesPerTurn], [g.setsToWin, settings.setsToWin], [g.maxHandSize, settings.maxHandSize], [g.drawCardsPerTurn, settings.drawCardsPerTurn]].map(([label, n]) => <div key={label}><dt>{label}</dt><dd>{n}</dd></div>)}
           </dl>
         </div>

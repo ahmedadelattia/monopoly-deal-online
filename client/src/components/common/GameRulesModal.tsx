@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { CardType, RENT_VALUES, SET_SIZE, PropertyColor, type GameSettings } from "../../types/game";
+import { CardType, RENT_VALUES, SET_SIZE, PropertyColor, isNoMercy, type GameSettings } from "../../types/game";
 import { useCardText } from "../../utils/card-text";
 import { fmt, type Vars } from "../../i18n/format";
+import type { NoMercyCard } from "../../i18n";
 import { RichText } from "../../i18n/RichText";
 import { useGameStore, isMonopolyDealDomain } from "../../hooks/useGameStore";
 import { ToggleRow } from "../ui/Toggle";
@@ -9,6 +10,12 @@ import { ColorTag } from "../cards/ColorTag";
 import { Sheet } from "./Sheet";
 
 const COLORS = Object.values(PropertyColor).filter((c) => c !== PropertyColor.Unassigned);
+
+/** The cards No Mercy explains, in the order they matter to a newcomer. */
+const MERCY = [
+  CardType.Shack, CardType.DoubleRentDual, CardType.Yoink, CardType.ForcedDebt, CardType.Heist, CardType.UnfairTrade, CardType.TaxCollector, CardType.MarketCrash,
+  CardType.SuperSlyDeal, CardType.Repossession, CardType.DealBreaker, CardType.ToughLuck, CardType.PassGoGoGo, CardType.GoAgain, CardType.JustSayNo,
+];
 
 export function GameRulesModal({ isOpen, onClose, settings }: { isOpen: boolean; onClose: () => void; settings: GameSettings }) {
   const text = useCardText();
@@ -36,6 +43,9 @@ export function GameRulesModal({ isOpen, onClose, settings }: { isOpen: boolean;
     [CardType.DealBreaker, b.cardDealBreaker], [CardType.DebtCollector, b.cardDebtCollector],
     [CardType.Birthday, b.cardBirthday], [CardType.JustSayNo, b.cardJustSayNo], [CardType.DoubleTheRent, b.cardDoubleRent],
   ];
+  const mercy = isNoMercy(settings);
+  const m = t.modes.rules;
+  Object.assign(vars, { shack: text.type(CardType.Shack), no: text.type(CardType.JustSayNo) });
   const list = (items: string[]) => <ul>{items.map((s, i) => <li key={i}>{rich(s)}</li>)}</ul>;
 
   return (
@@ -43,17 +53,18 @@ export function GameRulesModal({ isOpen, onClose, settings }: { isOpen: boolean;
       <div className="prose">
         {!isMonopolyDealDomain && <ToggleRow label={t.socialist.title} checked={soc} onChange={setSoc} />}
         <h3>{r.overview}</h3>
-        <p>{rich(soc ? t.socialist.overview : b.overview)}</p>
+        <p>{rich(mercy ? m.overview : soc ? t.socialist.overview : b.overview)}</p>
         <h3>{r.setup}</h3>
-        <ol>{[b.setupShuffle, b.setupDeal, b.setupDrawPile, b.setupFirstPlayer].map((s, i) => <li key={i}>{rich(s)}</li>)}</ol>
+        <ol>{(mercy ? m.setup : [b.setupShuffle, b.setupDeal, b.setupDrawPile, b.setupFirstPlayer]).map((s, i) => <li key={i}>{rich(s)}</li>)}</ol>
         <h3>{r.turnStructure}</h3>
         <dl>
-          <dt>{r.drawPhase}</dt><dd>{rich(b.drawPhase, settings.drawCardsPerTurn)}</dd>
-          <dt>{r.playPhase}</dt><dd>{rich(b.playPhase, settings.movesPerTurn)} {rich(b.turnEnds)} {!settings.wildcardFlipCountsAsMove && rich(b.freeWilds)}</dd>
-          <dt>{r.discardPhase}</dt><dd>{rich(b.discardPhase)}</dd>
+          <dt>{r.drawPhase}</dt><dd>{rich(mercy ? m.draw : b.drawPhase, settings.drawCardsPerTurn)}</dd>
+          <dt>{r.playPhase}</dt><dd>{rich(mercy ? m.play : b.playPhase, settings.movesPerTurn)} {!mercy && rich(b.turnEnds)} {!settings.wildcardFlipCountsAsMove && rich(b.freeWilds)}</dd>
+          <dt>{r.discardPhase}</dt><dd>{rich(mercy ? m.end : b.discardPhase)}</dd>
         </dl>
         <h3>{r.winning}</h3>
-        <p>{rich(b.winning)} {rich(b.winningSetsOnTable)}</p>
+        <p>{rich(b.winning)} {rich(mercy ? m.winning : b.winningSetsOnTable)}</p>
+        {mercy && <><h3>{m.debtTitle}</h3>{list(m.debt)}</>}
         <h3>{soc ? t.socialist.stateAssetSets : r.propertySets}</h3>
         <table className="rents">
           <thead><tr><th>{b.tableColor}</th><th>{b.tableSet}</th><th colSpan={4}>{text.type(CardType.RentDual)}</th></tr></thead>
@@ -66,13 +77,13 @@ export function GameRulesModal({ isOpen, onClose, settings }: { isOpen: boolean;
             ))}
           </tbody>
         </table>
-        <p>{fmt(b.houseHotelNote, vars)}</p>
+        <p>{fmt(mercy ? m.shackNote : b.houseHotelNote, vars)}</p>
         <h3>{soc ? r.keyDirectiveCards : r.keyActionCards}</h3>
-        <dl>{cards.map(([type, body]) => <div key={type}><dt>{text.type(type)}</dt><dd>{rich(body)}</dd></div>)}</dl>
+        <dl>{(mercy ? MERCY.map((type): [CardType, string] => [type, type === CardType.DealBreaker ? b.cardDealBreaker : type === CardType.JustSayNo ? b.cardJustSayNo : t.modes.desc[type as NoMercyCard]]) : cards).map(([type, body]) => <div key={type}><dt>{text.type(type)}</dt><dd>{rich(body)}</dd></div>)}</dl>
         <h3>{r.paymentRules}</h3>
-        {list([b.payPayerDecides, b.payOnTableOnly, b.payMoneyToBank, b.payPropertyToArea, b.payNoChange])}
+        {list(mercy ? m.pay : [b.payPayerDecides, b.payOnTableOnly, b.payMoneyToBank, b.payPropertyToArea, b.payNoChange])}
         <h3>{soc ? t.socialist.generalAssetWildcards : r.propertyWildcards}</h3>
-        {list([b.wildDual, b.wildMulti, b.wildMoveDuringTurn, b.wildNoValue])}
+        {list(mercy ? m.wilds : [b.wildDual, b.wildMulti, b.wildMoveDuringTurn, b.wildNoValue])}
       </div>
     </Sheet>
   );

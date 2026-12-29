@@ -3,6 +3,7 @@ import type { Receipt } from "../../utils/deliveries";
 import type { PayerStatus } from "../../utils/events";
 import { useCardText } from "../../utils/card-text";
 import { comma, fmt } from "../../i18n/format";
+import { ChipArt } from "../cards/art";
 import { FitText } from "../cards/FitText";
 import { ACTION_GROUND, MONEY_GROUND } from "../cards/paint";
 import { youSay } from "./rules";
@@ -39,7 +40,7 @@ export function ReceiptStrip({ receipt, state, playerId, width, height }: {
   const { t } = text;
   const x = t.table;
   const nameOf = (id: string) => (id === playerId ? youSay(t.common.you) : state.players.find((p) => p.id === id)?.name ?? t.prompts.someone);
-  const says = (r: PayerStatus) => (r.status === "saidNo" ? x.saidNo : r.amount ? `${r.amount}M` : x.nothingToPay);
+  const says = (r: PayerStatus) => (r.status === "saidNo" ? x.saidNo : r.amount ? `${r.amount}M` : r.debt ? t.modes.chip : x.nothingToPay);
   const sum = fmt(receipt.toId === playerId ? x.allPayYou : x.allPay, { name: nameOf(receipt.toId), n: receipt.total });
   const gap = 5;
   // The total is a sentence, so its cell counts for one and a half.
@@ -48,7 +49,7 @@ export function ReceiptStrip({ receipt, state, playerId, width, height }: {
   const ground = receipt.color ? PROPERTY_COLOR_HEX[receipt.color] : "#fff";
   // In a narrow cell the first name has to do.
   const short = (id: string) => (cell < 90 ? nameOf(id).split(" ")[0] : nameOf(id));
-  const spoken = receipt.rows.map((r) => `${nameOf(r.playerId)} ${says(r)}${r.cards?.length ? ` (${r.cards.map((c) => text.name(c)).join(comma())})` : ""}`).join(comma());
+  const spoken = receipt.rows.map((r) => `${nameOf(r.playerId)} ${says(r)}${r.cards?.length ? ` (${r.cards.map((c) => text.name(c)).join(comma())})` : ""}${r.debt && r.amount ? ` + ${t.modes.chip}` : ""}`).join(comma());
   return (
     <div className="receipt" role="status" aria-label={`${sum}. ${spoken}`} style={{ gap, height }}>
       <span className="receipt-sum" style={{ width: first, background: ground, color: receipt.color ? PROPERTY_COLOR_FG[receipt.color] : "var(--ink)" }}>
@@ -56,13 +57,13 @@ export function ReceiptStrip({ receipt, state, playerId, width, height }: {
       </span>
       {receipt.rows.map((r) => {
         const cards = r.cards ?? [];
-        const each = Math.min(120, (cell - 2 * (cards.length - 1)) / Math.max(1, cards.length));
+        const each = Math.min(120, (cell - (r.debt ? 20 : 0) - 2 * (cards.length - 1)) / Math.max(1, cards.length));
         return (
           <span key={r.playerId} className="receipt-from" style={{ width: cell }}>
             <span className="receipt-name" style={{ background: lookOf(state.players, r.playerId).color }}>
               <FitText font="--font-ui" weight={700} width={cell - 8} height={20} max={15} min={9} maxLines={1}>{[short(r.playerId), r.amount ? says(r) : ""].filter(Boolean).join(" ")}</FitText>
             </span>
-            <span className="receipt-cards">{!cards.length && <FitText font="--font-ui" weight={600} width={cell - 4} height={19} max={13} min={9} maxLines={1}>{says(r)}</FitText>}{cards.map((c) => <Chip key={c.id} card={c} width={cards.length > 1 && each > 60 ? Math.min(each, 100) : each > 60 && c.type === CardType.Money ? 34 : each} />)}</span>
+            <span className="receipt-cards">{!cards.length && <FitText font="--font-ui" weight={600} width={cell - 4} height={19} max={13} min={9} maxLines={1}>{says(r)}</FitText>}{cards.map((c) => <Chip key={c.id} card={c} width={cards.length > 1 && each > 60 ? Math.min(each, 100) : each > 60 && c.type === CardType.Money ? 34 : each} />)}{r.debt && <ChipArt size={18} color={lookOf(state.players, receipt.toId).color} letter={[...(state.players.find((p) => p.id === receipt.toId)?.name ?? "")][0]?.toLocaleUpperCase()} />}</span>
           </span>
         );
       })}

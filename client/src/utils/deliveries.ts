@@ -9,15 +9,23 @@ export interface Parcel {
   /** What this player sends. */
   cards: Card[];
   amount: number;
+  /** Cards only the two involved may see. */
+  hidden?: number;
+  /** A debt chip goes along. */
+  debt?: boolean;
 }
 
 export interface Delivery {
   id: number;
-  kind: "payment" | "nothing" | "slyDeal" | "forceDeal" | "dealBreaker" | "justSayNo";
+  kind: "payment" | "nothing" | "slyDeal" | "forceDeal" | "dealBreaker" | "justSayNo"
+    // No Mercy
+    | "debtTaken" | "debtRepaid" | "heist" | "marketCrash" | "superSlyDeal" | "toughLuck" | "unfairTrade" | "gaveAway";
   /** Who ends up with the cards. For a refusal, who was refused. */
   toId?: string;
+  /** gaveAway: who hands the cards round. Then each parcel names a receiver. */
+  fromId?: string;
   parcels: Parcel[];
-  /** forceDeal: what the receiver hands over in return. */
+  /** forceDeal and unfairTrade: what the receiver hands over in return. */
   back?: Card[];
   color?: PropertyColor;
   reason?: GameEvent["reason"];
@@ -50,7 +58,13 @@ export function receiptOf(state: ClientGameState): Receipt | null {
   };
 }
 
-const SHOWN: GameEvent["kind"][] = ["payment", "slyDeal", "forceDeal", "dealBreaker", "justSayNo"];
+const SHOWN: GameEvent["kind"][] = ["payment", "slyDeal", "forceDeal", "dealBreaker", "justSayNo", "debtTaken", "debtRepaid", "heist", "marketCrash", "superSlyDeal", "toughLuck", "unfairTrade", "gaveAway"];
+/** A chip that went along with a payment is part of that scene. */
+const isShown = (e: GameEvent) => SHOWN.includes(e.kind) && (e.kind !== "debtTaken" || e.reason === "forcedDebt");
+/** One card played on several people is one scene. */
+const FROM_MANY: GameEvent["kind"][] = ["heist", "marketCrash", "superSlyDeal"];
+
+const paidWith = (e: GameEvent): Parcel => ({ playerId: e.actorId, cards: [...(e.cards ?? []), ...(e.along ?? [])], amount: e.amount ?? 0, debt: e.debt });
 /** Older than this when it reaches us, it is history and only in the log. */
 const FRESH_MS = 6000;
 /** Held back by a question the player had to answer, it may be a little older. */
@@ -74,10 +88,8 @@ export function nextDelivery(queue: GameEvent[]): { scene: Delivery; rest: GameE
   if (first.kind === "payment") {
     const together = [first, ...later.filter((e) => e.kind === "payment" && e.targetId === first.targetId && e.reason === first.reason)];
     const rest = later.filter((e) => !together.includes(e));
-    const paid = together.filter((e) => (e.cards?.length ?? 0) > 0);
-    const parcels = (paid.length ? paid : together).map((e) => ({
-      playerId: e.actorId, cards: e.cards ?? [], amount: e.amount ?? 0,
-    }));
+    const paid = together.filter((e) => (e.cards?.length ?? 0) > 0 || e.debt);
+    const parcels = (paid.length ? paid : together).map(paidWith);
     return {
       scene: {
         ...base, kind: paid.length ? "payment" : "nothing", toId: first.targetId, parcels,
@@ -88,6 +100,35 @@ export function nextDelivery(queue: GameEvent[]): { scene: Delivery; rest: GameE
   }
   if (first.kind === "justSayNo") {
     return { scene: { ...base, kind: "justSayNo", toId: first.targetId, parcels: [{ playerId: first.actorId, cards: first.cards ?? [], amount: 0 }], ms: TIME.brief }, rest: later };
+  }
+  if (FROM_MANY.includes(first.kind) || first.kind === "gaveAway") {
+    const gives = first.kind === "gaveAway";
+    // The same person twice means that the card was played again.
+    const together = [first];
+    for (const e of later) {
+      if (e.kind !== first.kind || e.actorId !== first.actorId) continue;
+      if (together.some((o) => o.targetId === e.targetId)) break;
+      together.push(e);
+    }
+    const rest = later.filter((e) => !together.includes(e));
+    return {
+      scene: {
+        ...base, kind: first.kind as "heist", ...(gives ? { fromId: first.actorId } : { toId: first.actorId }),
+        parcels: together.map((e) => ({ playerId: e.targetId ?? "", cards: e.cards ?? [], amount: 0 })),
+        ms: together.length > 1 || (first.cards?.length ?? 0) > 3 ? TIME.many : rest.length ? TIME.hurry : TIME.one,
+      },
+      rest,
+    };
+  }
+  if (first.kind === "debtRepaid") {
+    return { scene: { ...base, kind: "debtRepaid", toId: first.targetId, parcels: [{ playerId: first.actorId, cards: first.cards ?? [], amount: 0 }], ms: busy ? TIME.hurry : TIME.one }, rest: later };
+  }
+  if (first.kind === "debtTaken" || first.kind === "toughLuck") {
+    const parcel = { playerId: first.targetId ?? "", cards: first.cards ?? [], amount: 0, debt: first.kind === "debtTaken", hidden: first.cards ? 0 : (first.amount ?? 0) };
+    return { scene: { ...base, kind: first.kind, toId: first.actorId, parcels: [parcel], ms: busy ? TIME.hurry : TIME.one }, rest: later };
+  }
+  if (first.kind === "unfairTrade") {
+    return { scene: { ...base, kind: "unfairTrade", toId: first.actorId, parcels: [{ playerId: first.targetId ?? "", cards: first.cards ?? [], amount: 0 }], back: first.cardsBack, ms: TIME.many }, rest: later };
   }
   const cards = first.cards ?? [];
   const swap = first.kind === "forceDeal";
@@ -110,8 +151,8 @@ export function withEarlier(scene: Delivery, events: GameEvent[]): Delivery {
   const start = events.slice(0, last + 1).map((e) => ["rentCharged", "birthday", "debtCharged"].includes(e.kind) && e.actorId === scene.toId).lastIndexOf(true);
   if (last < 0 || start < 0) return scene;
   const earlier = events.slice(start, last)
-    .filter((e) => e.kind === "payment" && e.targetId === scene.toId && !!e.cards?.length && !scene.parcels.some((p) => p.playerId === e.actorId))
-    .map((e) => ({ playerId: e.actorId, cards: e.cards ?? [], amount: e.amount ?? 0 }));
+    .filter((e) => e.kind === "payment" && e.targetId === scene.toId && (!!e.cards?.length || e.debt) && !scene.parcels.some((p) => p.playerId === e.actorId))
+    .map(paidWith);
   return { ...scene, parcels: [...earlier, ...scene.parcels] };
 }
 
@@ -165,7 +206,7 @@ export class DeliveryQueue {
     }
     const since = this.seen;
     this.seen = Math.max(since, latest);
-    this.queue.push(...events.filter((e) => e.id > since && SHOWN.includes(e.kind) && serverNow - e.at < FRESH_MS));
+    this.queue.push(...events.filter((e) => e.id > since && isShown(e) && serverNow - e.at < FRESH_MS));
     this.play();
   }
 

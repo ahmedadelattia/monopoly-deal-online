@@ -89,7 +89,7 @@ export function AnyColorSheet({ card, me, targets, onClose, onDone }: {
   const row = rows.find((r) => r.color === picked && r.n > 0);
   return (
     <Sheet title={text.name(card)} onClose={onClose} footer={
-      <button type="button" className="btn btn-lg btn-block btn-primary" disabled={!row} onClick={() => row && onDone(row.color)}>{row ? `${text.color(row.color)}: ${fmt(m.takeN, { n: row.n })}` : fmt(m.takeN, { n: 0 })}</button>
+      <button type="button" className="btn btn-lg btn-block btn-primary" disabled={!row} onClick={() => row && onDone(row.color)}>{row ? `${text.color(row.color)}: ${fmt(m.takeN, { n: row.n })}` : text.t.game.selectColor}</button>
     }>
       <p className="sheet-p">{m.superHelp} {m.superWilds}</p>
       <div className="stack">

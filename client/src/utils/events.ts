@@ -8,6 +8,8 @@ export interface PayerStatus {
   status: "choosing" | "paid" | "saidNo" | "done";
   amount?: number;
   cards?: Card[];
+  /** It fell short, and a debt chip went along. */
+  debt?: boolean;
 }
 
 /** The latest charge this player made, and how each person answered. */
@@ -37,7 +39,7 @@ export function payerRows(
       : [...new Set(since.filter((e) => e.targetId === sourceId && (e.kind === "payment" || e.kind === "justSayNo")).map((e) => e.actorId))];
   return ids.map((playerId) => {
     const paid = since.find((e) => e.kind === "payment" && e.actorId === playerId && e.targetId === sourceId);
-    if (paid) return { playerId, status: "paid", amount: paid.amount, cards: paid.cards };
+    if (paid) return { playerId, status: "paid", amount: paid.amount, cards: paid.cards, debt: paid.debt };
     const no = since.some((e) => e.kind === "justSayNo" && e.actorId === playerId);
     // Their Just Say No was answered with another one, so it is up to them again.
     if (live && mustAnswer(live, playerId)) return { playerId, status: "choosing" };

@@ -62,7 +62,7 @@ export function RequestBoard({ state, playerId, seconds }: {
   if (!data) return null;
   const nameOf = (id: string) => state.players.find((p) => p.id === id)?.name ?? "";
   const statusText = (r: PayerStatus) =>
-    r.status === "paid" ? (r.amount ? fmt(x.paid, { n: r.amount }) : x.nothingToPay)
+    r.status === "paid" ? [r.amount ? fmt(x.paid, { n: r.amount }) : r.debt ? "" : x.nothingToPay, r.debt && text.t.modes.chip].filter(Boolean).join(" + ")
       : r.status === "saidNo" ? x.saidNo
         : r.status === "choosing" ? x.choosing
           : data.steal ? x.answered : x.nothingToPay;

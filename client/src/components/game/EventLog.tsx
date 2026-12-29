@@ -3,7 +3,7 @@ import { useCardText } from "../../utils/card-text";
 import { CardBack, GameCard, MiniCards } from "../cards/GameCard";
 import { eventText } from "./rules";
 
-const SHOW_CARDS: GameEvent["kind"][] = ["payment", "slyDeal", "forceDeal", "dealBreaker", "played", "discarded"];
+const SHOW_CARDS: GameEvent["kind"][] = ["payment", "slyDeal", "forceDeal", "dealBreaker", "played", "discarded", "debtRepaid", "heist", "marketCrash", "superSlyDeal", "toughLuck", "gaveAway"];
 
 /** Where the news starts for this player: the first turn after their last one.
  *  0 when that is no longer in the list, or for someone who only watches. */
