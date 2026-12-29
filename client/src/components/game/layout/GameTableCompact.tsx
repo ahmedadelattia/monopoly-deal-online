@@ -42,6 +42,8 @@ interface GameTableCompactProps {
   selectedCard: Card | null;
   shakingCardId: string | null;
   needsDiscard: boolean;
+  /** Set while discard mode can still be backed out of. */
+  onCancelDiscard?: () => void;
   onPlayToBank: (cardId: string) => void;
   onPlayToProperty: (cardId: string, color: PropertyColor) => void;
   onRainbowDrop: (card: Card) => void;
@@ -69,6 +71,7 @@ export function GameTableCompact({
   selectedCard,
   shakingCardId,
   needsDiscard,
+  onCancelDiscard,
   onPlayToBank,
   onPlayToProperty,
   onRainbowDrop: _onRainbowDrop,
@@ -278,7 +281,11 @@ export function GameTableCompact({
                 ? `${t.game.yourTurn} · ${timeLeft}s`
                 : t.game.yourTurn
             }
-            sub={`${cardsPlayed}/${gameState.settings.movesPerTurn} ${t.game.cardsPlayed}`}
+            sub={
+              needsDiscard
+                ? t.game.pickCardsToDiscard
+                : `${cardsPlayed}/${gameState.settings.movesPerTurn} ${t.game.cardsPlayed}`
+            }
           />
         ) : (
           <TurnPill
@@ -299,8 +306,12 @@ export function GameTableCompact({
           />
         )}
         {isMyTurn && turnPhase !== TurnPhase.ActionPending && (
-          <PrimaryButton onClick={onEndTurn} disabled={needsDiscard} size="sm">
-            {t.game.endTurn}
+          <PrimaryButton
+            onClick={onCancelDiscard ?? onEndTurn}
+            disabled={needsDiscard && !onCancelDiscard}
+            size="sm"
+          >
+            {onCancelDiscard ? t.common.cancel : t.game.endTurn}
           </PrimaryButton>
         )}
       </div>

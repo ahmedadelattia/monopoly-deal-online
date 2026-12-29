@@ -13,6 +13,8 @@ interface PlayerTurnBarProps {
   playerRefs: React.MutableRefObject<(HTMLDivElement | null)[]>;
   cardHandRef: React.RefObject<HTMLDivElement | null>;
   needsDiscard: boolean;
+  /** Set while discard mode can still be backed out of. */
+  onCancelDiscard?: () => void;
   timeLeft: number | null;
   selectedCard: Card | null;
   shakingCardId: string | null;
@@ -38,6 +40,7 @@ export function PlayerTurnBar({
   playerRefs,
   cardHandRef,
   needsDiscard,
+  onCancelDiscard,
   timeLeft,
   selectedCard,
   shakingCardId,
@@ -62,6 +65,8 @@ export function PlayerTurnBar({
   const currentTurnPlayer = gameState.players.find(
     (p) => p.id === gameState.turn?.playerId,
   );
+
+  const endTurnLocked = needsDiscard && !onCancelDiscard;
 
   if (!me) return null;
 
@@ -212,11 +217,11 @@ export function PlayerTurnBar({
         {/* End Turn Button - aligned to right */}
         {isMyTurn && turnPhase !== TurnPhase.ActionPending && (
           <button
-            onClick={needsDiscard ? undefined : onEndTurn}
-            disabled={needsDiscard}
-            className={`relative overflow-hidden ${needsDiscard ? "cursor-not-allowed text-white" : "text-[#1a1208] hover:brightness-110"} shrink-0`}
+            onClick={onCancelDiscard ?? onEndTurn}
+            disabled={endTurnLocked}
+            className={`relative overflow-hidden ${endTurnLocked ? "cursor-not-allowed text-white" : "text-[#1a1208] hover:brightness-110"} shrink-0`}
             style={
-              needsDiscard
+              endTurnLocked
                 ? {
                     padding: "8px 14px",
                     fontFamily: "var(--font-display)",
@@ -251,7 +256,9 @@ export function PlayerTurnBar({
                 }}
               />
             )}
-            <span className="relative z-10">{t.game.endTurn}</span>
+            <span className="relative z-10">
+              {onCancelDiscard ? t.common.cancel : t.game.endTurn}
+            </span>
           </button>
         )}
 

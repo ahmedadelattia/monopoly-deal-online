@@ -9,6 +9,7 @@ import {
   getPropertyColorLabel,
 } from "../../types/game";
 import { useSoundSettings, useSoundManager } from "../../hooks/useSoundManager";
+import { useHandLimit } from "../../hooks/useHandLimit";
 import { useTurnTimer } from "../../hooks/useTurnTimer";
 import { useGameStore } from "../../hooks/useGameStore";
 import { useI18n } from "../../i18n";
@@ -185,7 +186,6 @@ export function GameTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMyTurn]);
   const turnPhase = gameState.turn?.phase;
-  const cardsPlayed = gameState.turn?.cardsPlayed ?? 0;
   const timeLeft = useTurnTimer(
     gameState.phase === GamePhase.Finished
       ? null
@@ -202,31 +202,18 @@ export function GameTable({
     gameState.turn?.pendingWildcardAssignment;
   const hasResigned = me?.connected === false;
 
-  const [isDiscarding, setIsDiscarding] = useState(false);
+  const handLimit = useHandLimit(gameState, playerId);
+  const needsDiscard = handLimit.isDiscarding;
+  // While plays remain, discarding can be called off to play more cards.
+  const onCancelDiscard =
+    needsDiscard && !handLimit.mustDiscard
+      ? handLimit.cancelDiscard
+      : undefined;
 
-  useEffect(() => {
-    if (!isMyTurn) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setIsDiscarding(false);
-    }
-  }, [isMyTurn]);
-
-  const hasTooManyCards =
-    isMyTurn &&
-    me &&
-    me.hand &&
-    gameState.settings.maxHandSize !== 999 &&
-    me.hand.length > gameState.settings.maxHandSize;
-
-  const needsDiscard = hasTooManyCards && (cardsPlayed >= 3 || isDiscarding);
-
-  const handleEndTurn = useCallback(() => {
-    if (hasTooManyCards) {
-      setIsDiscarding(true);
-    } else {
-      onEndTurn();
-    }
-  }, [hasTooManyCards, onEndTurn]);
+  const handleEndTurn = () => {
+    if (handLimit.excess > 0) handLimit.startDiscard();
+    else onEndTurn();
+  };
 
   const handleCardClick = (card: Card) => {
     console.log("[GameTable] handleCardClick", {
@@ -242,15 +229,7 @@ export function GameTable({
 
     if (needsDiscard) {
       onDiscardCards([card.id]);
-      if (
-        me &&
-        me.hand &&
-        me.hand.length - 1 <= gameState.settings.maxHandSize
-      ) {
-        if (cardsPlayed >= 3 || isDiscarding) {
-          onEndTurn();
-        }
-      }
+      if (handLimit.excess === 1) onEndTurn();
       return;
     }
 
@@ -416,11 +395,18 @@ export function GameTable({
   // so the hook count is stable across renders (Rules of Hooks).
   const handleDropToProperty = useCallback(
     (card: Card, color: PropertyColor) => {
+      // Buildings are played as an action on the set they land on.
+      if (card.type === CardType.House || card.type === CardType.Hotel) {
+        onPlayAction({
+          action: card.type === CardType.House ? "house" : "hotel",
+          cardId: card.id,
+          setColor: color,
+        });
+        return;
+      }
       if (
         card.type !== CardType.Property &&
-        card.type !== CardType.PropertyWildcard &&
-        card.type !== CardType.House &&
-        card.type !== CardType.Hotel
+        card.type !== CardType.PropertyWildcard
       ) {
         setToast(
           fmt(t.cardActions.onlyPropertyCards, {
@@ -433,7 +419,7 @@ export function GameTable({
       }
       onPlayToProperty(card.id, color);
     },
-    [onPlayToProperty, setToast],
+    [onPlayToProperty, onPlayAction, setToast],
   );
 
   const handleCreateNewSet = useCallback(
@@ -514,7 +500,8 @@ export function GameTable({
         playerId={playerId}
         playerRefs={playerRefs}
         cardHandRef={cardHandRef}
-        needsDiscard={needsDiscard ?? false}
+        needsDiscard={needsDiscard}
+        onCancelDiscard={onCancelDiscard}
         timeLeft={timeLeft}
         selectedCard={selectedCard ?? armedCard}
         shakingCardId={shakingCardId}
@@ -580,7 +567,8 @@ export function GameTable({
             draggingCard={draggingCard}
             selectedCard={selectedCard ?? armedCard}
             shakingCardId={shakingCardId}
-            needsDiscard={needsDiscard ?? false}
+            needsDiscard={needsDiscard}
+            onCancelDiscard={onCancelDiscard}
             onPlayToBank={onPlayToBank}
             onPlayToProperty={onPlayToProperty}
             onRainbowDrop={(card) => setRainbowDropData({ card })}
