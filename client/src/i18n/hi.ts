@@ -18,6 +18,7 @@ export const hi: BaseTranslations = {
     orJoin: "या शामिल हों",
     roomCodePlaceholder: "गेम कोड · 6 अंक",
     buyMeACoffee: "मुझे कॉफ़ी पिलाएँ",
+    madeWithLoveBy: "♥ से बनाया —",
     credits: "श्रेय",
     scanQrTitle: "QR कोड स्कैन करें",
     scanQrHint: "अपना कैमरा गेम के QR कोड पर रखें",

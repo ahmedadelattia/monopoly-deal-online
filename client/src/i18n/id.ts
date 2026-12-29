@@ -16,6 +16,7 @@ export const id: BaseTranslations = {
     orJoin: "atau gabung",
     roomCodePlaceholder: "Kode game · 6 digit",
     buyMeACoffee: "Traktir saya kopi",
+    madeWithLoveBy: "Dibuat dengan ♥ oleh",
     credits: "Kredit",
     scanQrTitle: "Pindai Kode QR",
     scanQrHint: "Arahkan kamera ke kode QR sebuah game",

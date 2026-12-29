@@ -16,6 +16,7 @@ export const ptBR: BaseTranslations = {
     orJoin: "ou entre",
     roomCodePlaceholder: "Código do jogo · 6 dígitos",
     buyMeACoffee: "Me pague um café",
+    madeWithLoveBy: "Feito com ♥ por",
     credits: "Créditos",
     scanQrTitle: "Escanear código QR",
     scanQrHint: "Aponte a câmera para o código QR de um jogo",

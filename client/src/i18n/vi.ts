@@ -16,6 +16,7 @@ export const vi: BaseTranslations = {
     orJoin: "hoặc tham gia",
     roomCodePlaceholder: "Mã ván · 6 chữ số",
     buyMeACoffee: "Mời tôi một ly cà phê",
+    madeWithLoveBy: "Làm với ♥ bởi",
     credits: "Ghi công",
     scanQrTitle: "Quét mã QR",
     scanQrHint: "Hướng camera vào mã QR của ván chơi",
