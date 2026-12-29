@@ -151,6 +151,9 @@ export interface Translations {
     aimSet: string;
     aimPlayer: string;
     aimMine: string;
+    tapCard: string;
+    tapSet: string;
+    tapPlayer: string;
     takeIt: string;
     swapIt: string;
     chargeWho: string;

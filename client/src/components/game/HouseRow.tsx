@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent } from "react";
-import { ArrowDown, ArrowUp, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import {
   PROPERTY_COLOR_HEX, PropertyColor, SET_SIZE, completeSetCount, isSetComplete,
   type ClientGameState, type ClientPlayer, type PropertySet,
@@ -10,6 +10,7 @@ import type { Delivery } from "../../utils/deliveries";
 import { useWidth } from "../../hooks/useWidth";
 import { FitText } from "../cards/FitText";
 import { lookOf } from "../town/looks";
+import { DeliveryMark } from "./DeliveryMark";
 import { isOneAway } from "./rules";
 
 /** Set progress at a glance: a place per card, or one square per set when
@@ -66,10 +67,6 @@ export function HouseRow({ state, players, shown, joined, delivery, onGo }: {
         const near = isOneAway(p, state.settings);
         const count = away ? t.table.away : fmt(t.table.setsProgress, { n: sets, max: state.settings.setsToWin });
         const says = playing ? t.table.playing : near && each > 128 ? t.table.oneSetAway : "";
-        const sends = delivery?.parcels.find((x) => x.playerId === p.id);
-        const gets = delivery?.toId === p.id && delivery.kind !== "justSayNo" && delivery.kind !== "nothing";
-        const moved = delivery?.parcels.reduce((k, x) => k + x.cards.length, 0) ?? 0;
-        const total = delivery?.parcels.reduce((n, x) => n + x.amount, 0) ?? 0;
         return (
           <button
             key={p.id} ref={(el) => { tabs.current[i] = el; }} type="button" role="tab" id={`tab-${p.id}`} className="house-tab"
@@ -84,12 +81,7 @@ export function HouseRow({ state, players, shown, joined, delivery, onGo }: {
               <FitText font="--font-ui" width={each - (near ? 24 : 10)} height={16} max={wide ? 14.5 : 13} min={9} maxLines={1}>{count}</FitText>
             </span>
             <Marks sets={p.properties} />
-            {(sends || gets) && (
-              <span className={`house-moves${gets ? " in" : ""}`} dir="ltr">
-                {gets ? <ArrowDown size={14} aria-hidden="true" /> : <ArrowUp size={14} aria-hidden="true" />}
-                {(gets ? total : sends?.amount) ? `${gets ? total : sends?.amount}M` : Array.from({ length: Math.min(4, sends?.cards.length || moved) }, (_, k) => <i key={k} />)}
-              </span>
-            )}
+            <DeliveryMark delivery={delivery} playerId={p.id} />
           </button>
         );
       })}

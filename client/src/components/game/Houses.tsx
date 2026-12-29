@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { Card, ClientGameState, ClientPlayer, PropertySet } from "../../types/game";
+import { Check, ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
+import { completeSetCount, type Card, type ClientGameState, type ClientPlayer, type PropertySet } from "../../types/game";
 import { useCardText } from "../../utils/card-text";
 import { fmt } from "../../i18n/format";
 import { HouseView } from "../../utils/house-view";
@@ -12,8 +12,10 @@ import { FitText } from "../cards/FitText";
 import { Roof } from "../town/House";
 import { lookOf } from "../town/looks";
 import { Holdings } from "./Holdings";
-import { HOUSE_SIDES, NEAR, houseTrim, housesAcross, peekOf, roofOf } from "./house-size";
-import { MIN_CARD } from "./holdings";
+import { HOUSE_SIDES, NEAR, cardRoom, houseTrim, peekOf, roofOf, shareStreet } from "./house-size";
+import { MIN_CARD, wholeHeight } from "./holdings";
+import { DeliveryMark } from "./DeliveryMark";
+import type { Delivery } from "../../utils/deliveries";
 import type { Picking } from "./Pile";
 import { isOneAway } from "./rules";
 
@@ -25,33 +27,65 @@ interface HouseProps {
   front: boolean;
   low: boolean;
   fresh: Set<string>;
+  /** There is no row of names above, so the sign says it all. */
+  rich: boolean;
+  /** Several houses are in sight, so the one playing is marked. */
+  marked: boolean;
+  delivery: Delivery | null;
+  /** This whole house can be picked. */
+  choose?: Choosing;
   pick?: Picking;
-  onBy?: (by: number) => void;
+  /** Ways to the houses that are out of sight. */
+  back?: () => void;
+  on?: () => void;
   onOpen: (title: string, cards: Card[], player: ClientPlayer) => void;
 }
 
+/** Picking a person instead of a card. */
+export interface Choosing { on: boolean; onChoose: () => void }
+
 /** One player's house with everything they own in it. */
-function PlayerHouse({ state, player, width, height, front, low, fresh, pick, onBy, onOpen }: HouseProps) {
+function PlayerHouse({ state, player, width, height, front, low, rich, marked, delivery, choose, fresh, pick, back, on, onOpen }: HouseProps) {
   const text = useCardText();
   const x = text.t.table;
   const look = lookOf(state.players, player.id);
-  const { roof, sign } = roofOf(low);
-  const trim = houseTrim(low);
+  const { roof, sign } = roofOf(low, rich);
+  const trim = houseTrim(low, rich);
   const inner = width - HOUSE_SIDES;
   const plan = useHoldings(player.properties, player.bank, { width: inner, height: height - trim, max: Math.max(196, Math.min(280, Math.round(height * 0.36))), min: MIN_CARD });
   // Said on the house too when that costs no card its place.
   const near = isOneAway(player, state.settings) && plan.height + NEAR <= height - trim;
-  const arrow = onBy ? 40 : 10;
+  const playing = state.turn?.playerId === player.id;
+  const room = width - (back ? 40 : 10) - (on ? 40 : 10);
   const hand = fmt(x.inHand, { n: player.hand?.length ?? player.handCount });
+  const sets = fmt(x.setsProgress, { n: completeSetCount(player, state.settings.allowDuplicateSets), max: state.settings.setsToWin });
+  const oneAway = isOneAway(player, state.settings);
   return (
-    <section className="home" id={front ? `house-${player.id}` : undefined} role={front ? "tabpanel" : undefined} aria-label={fmt(x.cardsOf, { name: player.name })} style={{ width, height }}>
+    <section
+      className="home" id={front ? `house-${player.id}` : undefined} role={front && !rich ? "tabpanel" : undefined} data-turn={(marked && playing) || undefined}
+      aria-label={fmt(x.cardsOf, { name: player.name })} style={{ width, height }}
+    >
       <Roof look={look} height={roof} />
-      <header className="home-sign" style={{ background: look.color, height: sign }}>
-        {onBy && <button type="button" className="icon-btn" onClick={() => onBy(-1)} aria-label={text.t.ui.previousOpponent}><ChevronLeft size={24} className="flip-rtl" /></button>}
-        <h2><FitText font="--font-sign" width={(width - arrow * 2) * 0.62} height={sign - 5} max={25} min={14} maxLines={1}>{fmt(x.cardsOf, { name: player.name })}</FitText></h2>
-        <FitText font="--font-ui" width={(width - arrow * 2) * 0.34} height={sign - 5} max={15} min={11} maxLines={2}>{hand}</FitText>
-        {onBy && <button type="button" className="icon-btn" onClick={() => onBy(1)} aria-label={text.t.ui.nextOpponent}><ChevronRight size={24} className="flip-rtl" /></button>}
-      </header>
+      {rich ? (
+        <header className="home-sign rich" style={{ background: look.color, height: sign }}>
+          <div>
+            <h2><FitText font="--font-sign" align="start" width={(room - 8) * 0.64} height={26} max={25} min={14} maxLines={1}>{player.name}</FitText></h2>
+            <p>
+              <span className={oneAway ? "tag tag-warn" : undefined}>{oneAway && <TriangleAlert size={13} aria-hidden="true" />}{sets}</span>
+              <span>{player.connected ? hand : x.away}</span>
+            </p>
+          </div>
+          {playing && <strong className="home-playing">{x.playing}</strong>}
+          <DeliveryMark delivery={delivery} playerId={player.id} />
+        </header>
+      ) : (
+        <header className="home-sign" style={{ background: look.color, height: sign }}>
+          {back && <button type="button" className="icon-btn" onClick={back} aria-label={text.t.ui.previousOpponent}><ChevronLeft size={24} className="flip-rtl" /></button>}
+          <h2><FitText font="--font-sign" width={room * 0.62} height={sign - 5} max={25} min={14} maxLines={1}>{fmt(x.cardsOf, { name: player.name })}</FitText></h2>
+          <FitText font="--font-ui" width={room * 0.34} height={sign - 5} max={15} min={11} maxLines={2}>{hand}</FitText>
+          {on && <button type="button" className="icon-btn" onClick={on} aria-label={text.t.ui.nextOpponent}><ChevronRight size={24} className="flip-rtl" /></button>}
+        </header>
+      )}
       {near && <strong className="home-near" style={{ height: NEAR }}>{x.oneSetAway}</strong>}
       <div className="home-wall" style={{ background: look.wall }}>
         <Holdings
@@ -60,19 +94,29 @@ function PlayerHouse({ state, player, width, height, front, low, fresh, pick, on
           onOpenBank={() => onOpen(text.t.common.bank, player.bank, player)}
         />
       </div>
+      {choose && (
+        <button type="button" className="home-choose" aria-pressed={choose.on} aria-label={player.name} onClick={choose.onChoose}>
+          {choose.on && <Check strokeWidth={3.5} aria-hidden="true" />}
+        </button>
+      )}
     </section>
   );
 }
 
 /** The street of opponents, one house in front at a time. Swipe, use the
  *  arrows, or tap a name above. Each end leads round to the other. */
-export function Houses({ state, players, view, low, fresh, pickFor, onOpen }: {
+export function Houses({ state, players, view, across, low, rich, delivery, fresh, pickFor, chooseFor, onOpen }: {
   state: ClientGameState;
   players: ClientPlayer[];
   view: HouseView;
+  /** How many whole houses to show beside each other. */
+  across: number;
   /** A short screen. */
   low: boolean;
+  rich: boolean;
+  delivery: Delivery | null;
   fresh: Set<string>;
+  chooseFor?: (player: ClientPlayer) => Choosing | undefined;
   pickFor?: (player: ClientPlayer) => Picking | undefined;
   onOpen: HouseProps["onOpen"];
 }) {
@@ -81,10 +125,14 @@ export function Houses({ state, players, view, low, fresh, pickFor, onOpen }: {
   const place = useHouse(view);
   const [ref, box] = useBox<HTMLDivElement>(390, 330);
   const n = players.length;
-  const across = housesAcross(box.width, n);
   const moves = n > across;
-  const peek = peekOf(moves);
+  const peek = peekOf(moves, across);
   const step = (box.width - peek * 2) / across;
+  // When everyone is in sight, houses with more in them may be wider.
+  const cards = box.height - houseTrim(low, rich);
+  const widths = moves ? [] : shareStreet(box.width - peek * 2, n, (seat, width) =>
+    wholeHeight(players[seat].properties, players[seat].bank, cardRoom(width), text.name, `${text.t.common.bank} 10M`) <= cards);
+  const edge = (box.width - widths.reduce((a, b) => a + b, 0)) / 2;
   const rtl = document.documentElement.dir === "rtl" ? -1 : 1;
   // When every house is in sight the street stays where it is.
   const at = moves ? -place * step * rtl : 0;
@@ -128,11 +176,14 @@ export function Houses({ state, players, view, low, fresh, pickFor, onOpen }: {
         {places.map((i) => {
           const player = players[HouseView.seat(i, n)];
           const front = !moves || (i >= place && i < place + across);
+          const width = moves ? step : widths[i];
+          const before = moves ? peek + i * step : edge + widths.slice(0, i).reduce((a, b) => a + b, 0);
           return (
-            <div key={moves ? i : player.id} className="houses-slot" inert={!front} style={{ left: rtl === 1 ? peek + i * step : box.width - peek - (i + 1) * step, width: step }}>
+            <div key={moves ? i : player.id} className="houses-slot" inert={!front} style={{ left: rtl === 1 ? before : box.width - before - width, width }}>
               <PlayerHouse
-                state={state} player={player} width={step - 8} height={box.height} front={front} low={low} fresh={fresh}
-                pick={pickFor?.(player)} onBy={moves ? by : undefined} onOpen={onOpen}
+                state={state} player={player} width={width - 8} height={box.height} front={front} low={low} rich={rich} marked={across > 1} delivery={delivery} fresh={fresh}
+                pick={pickFor?.(player)} choose={front ? chooseFor?.(player) : undefined}
+                back={moves && i === place ? () => by(-1) : undefined} on={moves && i === place + across - 1 ? () => by(1) : undefined} onOpen={onOpen}
               />
             </div>
           );

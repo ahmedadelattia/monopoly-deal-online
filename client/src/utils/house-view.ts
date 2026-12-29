@@ -24,7 +24,7 @@ export class HouseView {
 
   /** The viewer chose this themselves. */
   step(by: number) { this.moved = true; this.go(this.place + by); }
-  jump(seat: number, n: number) { this.moved = true; this.go(this.nearest(seat, n)); }
+  jump(seat: number, n: number, across = 1) { this.moved = true; this.go(this.nearest(seat, n, across)); }
 
   touch(down: boolean) { this.touching = down; }
   /** Choosing, paying or picking a target. */
@@ -32,15 +32,24 @@ export class HouseView {
 
   /** Something happened at this house. Goes there unless that would pull the
    *  table away from what the viewer is doing. */
-  follow(seat: number, n: number, turn: string): boolean {
+  follow(seat: number, n: number, turn: string, across = 1): boolean {
     if (turn !== this.turn) { this.turn = turn; this.moved = false; }
     if (seat < 0 || this.touching || this.occupied || this.moved) return false;
-    this.go(this.nearest(seat, n));
+    this.go(this.nearest(seat, n, across));
     return true;
   }
 
-  private nearest(seat: number, n: number) {
+  /** The closest place where this house is in sight, which is here when it
+   *  already is. */
+  private nearest(seat: number, n: number, across: number) {
     const now = HouseView.seat(this.place, n);
+    if (across > 1) {
+      const ahead = HouseView.seat(seat - now, n);
+      if (ahead < across) return this.place;
+      const on = ahead - across + 1;
+      const back = n - ahead;
+      return this.place + (on <= back ? on : -back);
+    }
     let by = seat - now;
     if (by > n / 2) by -= n;
     if (by < -n / 2) by += n;

@@ -21,7 +21,7 @@ import { useDeliveries } from "../../hooks/useDeliveries";
 import { useHoldings } from "../../hooks/useHoldings";
 import { useHouse } from "../../hooks/useHouse";
 import { useHandLimit } from "../../hooks/useHandLimit";
-import { pickLayout } from "../../hooks/useLayout";
+import { isPhone, pickLayout } from "../../hooks/useLayout";
 import { useModalParam } from "../../hooks/useModalParam";
 import { usePointerCardDrag } from "../../hooks/usePointerCardDrag";
 import type { TouchDropSpec } from "../../utils/drop-zone";
@@ -147,11 +147,18 @@ function LiveTable({
   const handLimit = useHandLimit(state, playerId);
   const { excess } = handLimit;
 
-  const mode = me ? pickLayout(root.width, root.height) : "stack";
+  const mode = me ? pickLayout(root.width, root.height, others.length) : "stack";
   const side = mode === "side";
+  const wide = mode === "wide";
+  // Width of the road, and of my lot and my hand below it.
   const nearWidth = side ? Math.round(Math.max(Math.min(330, root.width * 0.52), root.width * 0.44)) : root.width;
+  const lotSpan = wide ? Math.round(root.width / 2) : nearWidth;
+  const handSpan = wide ? root.width - lotSpan : nearWidth;
   const low = root.height < (side ? 420 : 660);
-  const across = housesAcross(side ? root.width - nearWidth : root.width, others.length);
+  const phone = isPhone(root.width, root.height);
+  const across = phone ? 1 : housesAcross(side ? root.width - nearWidth : root.width, others.length);
+  // With everyone in sight a row of names would only repeat the houses.
+  const rich = across >= others.length && !phone;
   const inFront = across >= others.length ? others : Array.from({ length: across }, (_, i) => others[HouseView.seat(place + i, others.length)]);
 
   // Choices below belong to one turn, so they carry the turn they were made in
@@ -231,7 +238,7 @@ function LiveTable({
     const useful = (p: ClientPlayer) => (needsOf(card).includes("theirs") ? targets.cards : needsOf(card).includes("theirSet") ? targets.sets : targets.players.map((player) => ({ player }))).some((o) => o.player.id === p.id);
     if (needsOf(card).some((n) => n === "theirs" || n === "theirSet" || n === "player") && !inFront.some(useful)) {
       const seat = others.findIndex(useful);
-      if (seat >= 0) houses.jump(seat, others.length);
+      if (seat >= 0) houses.jump(seat, others.length, across);
     }
   };
 
@@ -336,23 +343,23 @@ function LiveTable({
   const turnMark = `${turn?.playerId}:${state.events.filter((e) => e.kind === "turnStarted").at(-1)?.id ?? 0}`;
   useEffect(() => {
     houses.busy(occupied);
-    houses.follow(actor, others.length, turnMark);
-  }, [houses, occupied, actor, others.length, turnMark]);
+    houses.follow(actor, others.length, turnMark, across);
+  }, [houses, occupied, actor, others.length, turnMark, across]);
 
   // Sizes. Whole cards come first, in every house and on my lot, and a house
   // that can show them gets the height it needs for that. All of this depends
   // on the game and not on the house in front, so nothing jumps while swiping.
-  const handWidth = nearWidth - 20;
-  const lotWidth = nearWidth - 20;
+  const handWidth = handSpan - 20;
+  const lotWidth = lotSpan - 20;
   const lotTrim = LOT_HEAD + LOT_PAD;
-  const road = ROAD + (view.kind === "over" ? (low ? (side ? 26 : 34) : ROAD_MORE) : view.kind === "discard" ? ROAD_MORE : 0);
+  const road = ROAD + (wide ? 0 : view.kind === "over" ? (low ? (side ? 26 : 34) : ROAD_MORE) : view.kind === "discard" ? ROAD_MORE : 0);
   const street = root.width - (side ? nearWidth : 0);
   const fits = (measure: typeof wholeHeight, p: ClientPlayer, width: number, trim: number) =>
     measure(p.properties, p.bank, width, text.name, `${t.common.bank} 10M`) + trim;
-  const inHouse = (measure: typeof wholeHeight) => others.map((p) => fits(measure, p, houseRoom(street, others.length), houseTrim(low)));
+  const inHouse = (measure: typeof wholeHeight) => others.map((p) => fits(measure, p, houseRoom(street, others.length, across), houseTrim(low, rich)));
   const onLot = (measure: typeof wholeHeight) => (me ? fits(measure, me, lotWidth, lotTrim) : 0);
-  const above = root.height - road - (side ? 0 : TABS);
-  const maxCard = side ? (root.height > 900 ? 176 : 140) : root.width > 600 ? 124 : 100;
+  const above = root.height - road - (side || rich ? 0 : TABS);
+  const maxCard = side || wide ? (root.height > 900 ? 176 : 140) : root.width > 600 ? 124 : 100;
   const rackAt = (share: number, tops = false) => rackLayout(hand, handWidth, root.height * share, maxCard, text.name, tops);
   const freeWith = (r: Rack) => above - (me ? r.height + HAND_PAD : 0);
 
@@ -361,7 +368,12 @@ function LiveTable({
   const lotWhole = onLot(wholeHeight);
   const lotTops = onLot(topsHeight);
   let rack = rackAt(!side ? 0.235 : low && road > ROAD ? 0.29 : 0.36);
-  if (!side && me) {
+  if (wide && me) {
+    // Beside each other, my lot and my hand share the height they need.
+    const wanted = Math.max(0, ...wholes.filter((h) => h <= above - Math.min(lotWhole, lotTops)), ...tops.filter((h) => h <= above * 0.68));
+    const height = Math.min(Math.max(above * 0.3, above - wanted), Math.max(lotWhole, above * 0.36));
+    rack = rackLayout(hand, handWidth, height - HAND_PAD, maxCard, text.name);
+  } else if (!side && me) {
     const roomy = [0.235, 0.215, 0.195].map((share) => rackAt(share)).find((r) => Math.max(...wholes) + lotWhole <= freeWith(r));
     if (roomy) rack = roomy;
     // When someone has so much that even card tops would not fit above or
@@ -369,25 +381,26 @@ function LiveTable({
     else if (Math.max(...tops) > freeWith(rack) * 0.57 || lotTops > freeWith(rack) * 0.56) rack = rackAt(0.146, true);
   }
   const handHeight = me ? rack.height + HAND_PAD : 0;
-  const free = freeWith(rack);
+  const free = wide ? above : freeWith(rack);
   const lotLeast = Math.min(lotWhole, lotTops);
   const keep = Math.min(free * 0.72, Math.max(...tops, ...wholes.filter((h) => h <= free - lotLeast)));
-  const lotRoom = side ? free : Math.max(free * 0.3, Math.min(free - keep, Math.max(free * 0.43, lotWhole)));
+  const lotRoom = side ? free : Math.max(free * 0.3, Math.min(free - keep, Math.max(free * (wide ? 0.36 : 0.43), lotWhole)));
   // Card tops may take what the houses leave, and past that whatever stops my
   // own things from being cut while there is a house to scroll in.
   const lotMost = side ? free : Math.max(lotRoom, Math.min(lotTops, free - keep), Math.min(onLot(foldedHeight), free * (low ? 0.55 : 0.63)));
   const lot = useHoldings(mySets, me?.bank ?? [], {
     width: lotWidth, height: lotRoom - lotTrim, tall: lotMost - lotTrim,
-    max: side ? Math.min(220, Math.round(free * 0.36)) : root.width > 600 ? 120 : 92, min: MIN_CARD, bankAside: true,
+    max: wide ? 180 : side ? Math.min(220, Math.round(free * 0.36)) : root.width > 600 ? 120 : 92, min: MIN_CARD, bankAside: true,
   });
-  const lotHeight = side ? free : Math.min(Math.max(lot.height, 60) + lotTrim, lotMost);
+  const lotOwn = side ? free : Math.min(Math.max(lot.height, 60) + lotTrim, lotMost);
+  const lotHeight = wide ? Math.max(lotOwn, handHeight) : lotOwn;
 
   // Picking a target happens on the real cards.
   const targets = picked && me ? targetsFor(picked, state, me) : null;
   const aiming = inPlay?.stage === "aim" && picked && targets ? { card: picked, targets, needs: needsOf(picked) } : null;
   const front = inFront[0];
   const aim: Aim = aiming?.needs.includes("player") && !inPlay?.aim.player
-    ? { ...inPlay?.aim, player: aiming.targets.players.some((p) => p.id === front?.id) ? front?.id : undefined }
+    ? { ...inPlay?.aim, player: across === 1 && aiming.targets.players.some((p) => p.id === front?.id) ? front?.id : undefined }
     : (inPlay?.aim ?? {});
   const payload = aiming ? aimPayload(aiming.card, aim, aiming.targets) : null;
   const setAim = (change: Aim) => setPlay((p) => p && { ...p, aim: { ...p.aim, ...change } });
@@ -409,6 +422,11 @@ function LiveTable({
     }
     return undefined;
   };
+  // With several houses in sight a person is picked by tapping their house.
+  const chooseFor = (p: ClientPlayer) => {
+    if (across === 1 || !aiming?.needs.includes("player") || !aiming.targets.players.some((o) => o.id === p.id)) return undefined;
+    return { on: aim.player === p.id, onChoose: () => setAim({ player: p.id }) };
+  };
   const pickMine: Picking | undefined = aiming?.needs.includes("mine") ? {
     card: (c) => aiming.targets.myCards.some((o) => o.id === c.id), chosen: new Set(aim.mine ? [aim.mine] : []), onCard: (c) => setAim({ mine: c.id }), why: () => x.safeSet,
   } : aiming?.needs.includes("mySet") ? {
@@ -424,7 +442,7 @@ function LiveTable({
   if (aiming) {
     const type = aiming.card.type;
     const v = { name: nameOf(aim.player ?? ""), card: type === CardType.DealBreaker ? text.color(aim.color ?? PropertyColor.Unassigned) : cardNamed(aim.theirs), mine: cardNamed(aim.mine) };
-    help = aiming.needs.includes("mine") && !aim.mine ? x.aimMine : aiming.needs.includes("theirs") ? x.aimCard : aiming.needs.includes("theirSet") ? x.aimSet : aiming.needs.includes("mySet") ? x.helpBuild : x.aimPlayer;
+    help = aiming.needs.includes("mine") && !aim.mine ? x.aimMine : aiming.needs.includes("theirs") ? (rich ? x.tapCard : x.aimCard) : aiming.needs.includes("theirSet") ? (rich ? x.tapSet : x.aimSet) : aiming.needs.includes("mySet") ? x.helpBuild : across > 1 ? x.tapPlayer : x.aimPlayer;
     if (payload) {
       confirm = type === CardType.SlyDeal || type === CardType.DealBreaker ? fmt(x.takeIt, v)
         : type === CardType.ForceDeal ? fmt(x.swapIt, v)
@@ -439,21 +457,21 @@ function LiveTable({
   return (
     <main
       ref={rootRef} className="table-root h-dynamic-screen no-text-select" data-arrange={mode} data-watching={!me || undefined}
-      style={{ "--near": `${nearWidth}px` } as React.CSSProperties}
+      style={{ "--near": `${nearWidth}px`, "--lot-span": `${lotSpan}px`, "--below": `${lotHeight}px` } as React.CSSProperties}
       onKeyDown={(e: KeyboardEvent) => { if (e.key === "Escape") setPlay(null); }}
     >
       <div className="t-street">
-        <HouseRow state={state} players={others} shown={inFront.map((p) => p.id)} joined={across === 1 || across === others.length} delivery={delivery} onGo={(seat) => houses.jump(seat, others.length)} />
-        <Houses state={state} players={others} view={houses} low={low} fresh={fresh} pickFor={aiming ? pickFor : undefined} onOpen={openCards} />
+        {!rich && <HouseRow state={state} players={others} shown={inFront.map((p) => p.id)} joined={across === 1} delivery={delivery} onGo={(seat) => houses.jump(seat, others.length, across)} />}
+        <Houses state={state} players={others} view={houses} across={across} low={low} rich={rich} delivery={delivery} fresh={fresh} pickFor={aiming ? pickFor : undefined} chooseFor={aiming ? chooseFor : undefined} onOpen={openCards} />
       </div>
 
       <div className="t-road on-lot" style={{ height: road, "--road-h": `${road}px` } as React.CSSProperties} data-low={(side && low) || undefined}><div className="road-in">
         <StatusStrip
-          more={road - ROAD} width={nearWidth} view={view} seconds={seconds} multiplier={turn?.rentMultiplier ?? 1} badge={isSpectating ? t.spectate.badge : undefined}
+          more={road - ROAD} inline={wide} width={nearWidth} view={view} seconds={seconds} multiplier={turn?.rentMultiplier ?? 1} badge={isSpectating ? t.spectate.badge : undefined}
           onEndTurn={endTurn} onDiscard={discard} onBack={onCancelDiscard} onMenu={() => setShowMenu(true)}
         />
         {!iMustAnswer && <RequestBoard state={state} playerId={playerId} />}
-        {delivery && <DeliveryScene key={delivery.id} delivery={delivery} state={state} playerId={playerId} low={side && low} big={side && root.height > 600 ? 84 : 66} />}
+        {delivery && <DeliveryScene key={delivery.id} delivery={delivery} state={state} playerId={playerId} low={(side && low) || wide} big={side && root.height > 600 ? 84 : wide ? 72 : 66} />}
       </div></div>
 
       {me && (
@@ -474,14 +492,14 @@ function LiveTable({
       )}
 
       {me && (
-        <section className="t-hand on-lot" data-low={(side && low) || undefined} aria-label={`${x.yourHand}, ${hand.length}`} style={{ height: handHeight }}>
+        <section className="t-hand on-lot" data-low={(side && low) || undefined} aria-label={`${x.yourHand}, ${hand.length}`} style={{ height: wide ? lotHeight : handHeight }}>
           <Hand
             cards={hand} rack={rack} width={handWidth} selected={new Set(discarding ? chosen : [])} picked={picked?.id ?? null} quiet={!canAct}
             nopeId={nope} onPick={tapCard} onDragCard={dragCard}
           />
           {picked && inPlay && targets && !sheetCard && (
             <PickPanel
-              card={picked} state={state} me={me} play={inPlay} targets={targets} reason={blocked(picked)} width={root.height < 700 ? 72 : root.width > 600 ? 116 : 84} minHeight={side ? undefined : lotHeight}
+              card={picked} state={state} me={me} play={inPlay} targets={targets} reason={blocked(picked)} width={root.height < 700 ? 72 : root.width > 600 ? 116 : 84} minHeight={side || wide ? undefined : lotHeight}
               canBank={isMyTurn && !busy && left > 0 && !isProperty(picked) && picked.value > 0} help={help} confirm={confirm}
               onChange={(change) => setPlay((p) => p && { ...p, ...change, doublers: (change.doublers ?? p.doublers).slice(0, doublersFor(state, me).length) })}
               onPlay={() => (aiming ? payload && send(inPlay, payload) : playCard(picked))} onBank={() => bank(picked)} onClose={() => setPlay(null)}
