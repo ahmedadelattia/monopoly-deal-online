@@ -11,7 +11,7 @@ const SHARE = 0.38;
 
 /** Cards never overlap sideways. When a row is full the hand adds a tier
  *  behind it, which still shows each card's value and whole name. */
-export function handLayout(count: number, room: number, mode: LayoutMode, height: number) {
+function handLayout(count: number, room: number, mode: LayoutMode, height: number) {
   const max = mode === "rail" && height < 800 ? 98 : MAX[mode];
   let cols = Math.max(1, count);
   let tiers = 1;
