@@ -1,23 +1,26 @@
 import type { ClientPlayer, PropertyColor } from "../types/game";
-import { RENT_VALUES, SET_SIZE } from "../types/game";
+import { RENT_VALUES, SET_SIZE, isRainbowWildcard } from "../types/game";
 
 /**
  * Calculate the rent amount for a given color based on the player's properties
  */
 export function calculateRent(player: ClientPlayer, color: PropertyColor): number {
   let totalCards = 0;
+  // A ten-colour wildcard has no colour of its own to charge rent for.
+  let hasRealCard = false;
   let hasHouse = false;
   let hasHotel = false;
 
   for (const set of player.properties) {
     if (set.color === color) {
       totalCards += set.cards.length;
+      if (set.cards.some((c) => !isRainbowWildcard(c))) hasRealCard = true;
       if (set.house) hasHouse = true;
       if (set.hotel) hasHotel = true;
     }
   }
 
-  if (totalCards === 0) return 0;
+  if (!hasRealCard) return 0;
 
   const rents = RENT_VALUES[color];
   const idx = Math.min(totalCards, rents.length) - 1;

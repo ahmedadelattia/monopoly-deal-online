@@ -5,7 +5,7 @@ import type {
   Card,
   GameSettings,
 } from "../../types/game";
-import { CardType } from "../../types/game";
+import { CardType, isSetComplete } from "../../types/game";
 import { GameCard } from "../cards/GameCard";
 import { BottomSheet } from "../common/BottomSheet";
 import { getQuirkySaying } from "../../utils/quirkySayings";
@@ -221,13 +221,7 @@ export function ActionPrompt({
 
   // Get the cards involved in the trade/steal
   function getTargetCard(): Card | null {
-    // For deal breaker, return first card of the target set
-    if (action.type === "dealBreaker" && action.selectedCards?.targetSetColor) {
-      const set = me?.properties.find(
-        (s) => s.color === action.selectedCards!.targetSetColor,
-      );
-      return set?.cards[0] ?? null;
-    }
+    if (action.type === "dealBreaker") return getTargetSet()?.cards[0] ?? null;
     // For sly deal and force deal, find the specific card
     if (!action.selectedCards?.targetCardId) return null;
     for (const set of me?.properties ?? []) {
@@ -253,7 +247,8 @@ export function ActionPrompt({
   function getTargetSet() {
     if (action.type === "dealBreaker" && action.selectedCards?.targetSetColor) {
       return me?.properties.find(
-        (s) => s.color === action.selectedCards!.targetSetColor,
+        (s) =>
+          s.color === action.selectedCards!.targetSetColor && isSetComplete(s),
       );
     }
     return null;

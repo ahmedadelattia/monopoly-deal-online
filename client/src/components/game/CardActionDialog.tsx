@@ -201,6 +201,7 @@ export function CardActionDialog({
   const closedRef = useRef(false);
   const lastCardIdRef = useRef<string | null>(null);
 
+  const movesLeft = settings.movesPerTurn - cardsPlayed;
   const activeCard = player.hand?.find(c => c.id === activeCardId) || card;
 
   useEffect(() => {
@@ -271,9 +272,7 @@ export function CardActionDialog({
 
     if (rentCard.type === CardType.RentDual) {
       const colors = rentCard.colors ?? [];
-      const validColors = colors.filter((c) =>
-        player.properties.some((s) => s.color === c && s.cards.length > 0),
-      );
+      const validColors = colors.filter((c) => calculateRent(player, c) > 0);
       if (validColors.length === 1) {
         dispatchAll({ action: "rentDual", cardId: rentCard.id, color: validColors[0] });
       } else {
@@ -325,16 +324,14 @@ export function CardActionDialog({
     }
     if (activeCard.type === CardType.RentDual) {
       return (
-        activeCard.colors?.some((c) =>
-          player.properties.some((s) => s.color === c && s.cards.length > 0),
-        ) ?? false
+        activeCard.colors?.some((c) => calculateRent(player, c) > 0) ?? false
       );
     }
     if (activeCard.type === CardType.RentWild) {
-      return player.properties.some((s) => s.cards.length > 0);
+      return player.properties.some((s) => calculateRent(player, s.color) > 0);
     }
     if (activeCard.type === CardType.DoubleTheRent) {
-      if (cardsPlayed >= 2) return false;
+      if (movesLeft < 2) return false;
       const rentCards = player.hand?.filter(c => c.type === CardType.RentDual || c.type === CardType.RentWild) || [];
       return rentCards.length > 0;
     }
@@ -397,7 +394,7 @@ export function CardActionDialog({
         }
         
         if (activeCard.type === CardType.RentDual || activeCard.type === CardType.RentWild) {
-           if (dtrCards.length === 0 || cardsPlayed >= 2) {
+           if (dtrCards.length === 0 || movesLeft < 2) {
              proceedWithRentCard(activeCard.id);
              return;
            }
@@ -648,16 +645,12 @@ export function CardActionDialog({
     activeCard.type === CardType.RentDual
       ? (activeCard.colors ?? []).filter(
           (c) =>
-            c !== PC.Unassigned &&
-            player.properties.some((s) => s.color === c && s.cards.length > 0),
+            c !== PC.Unassigned && calculateRent(player, c) > 0,
         )
       : activeCard.type === CardType.RentWild
         ? Object.values(PC).filter(
             (c) =>
-              c !== PC.Unassigned &&
-              player.properties.some(
-                (s) => s.color === c && s.cards.length > 0,
-              ),
+              c !== PC.Unassigned && calculateRent(player, c) > 0,
           )
         : activeCard.type === CardType.House
           ? player.properties
@@ -1024,7 +1017,7 @@ export function CardActionDialog({
 
               return validOpponents.map((opp) => {
                 const bankTotal = opp.bank.reduce((s, c) => s + c.value, 0);
-                const handCount = opp.hand?.length ?? 0;
+                const handCount = opp.handCount;
                 // Group complete sets by color so we can render colored
                 // pip indicators alongside the count.
                 const completeSets = opp.properties.filter(isSetComplete);
@@ -1278,7 +1271,7 @@ export function CardActionDialog({
             <p className="text-gray-300 text-sm">
               {fmt(t.cardActions.rentIntro, {
                 rent: useSocialistTheme ? t.socialist.rent : t.actions.rent.toLowerCase(),
-                n: 3 - cardsPlayed,
+                n: movesLeft,
               })}
             </p>
           </div>
@@ -1293,7 +1286,7 @@ export function CardActionDialog({
                 if (rCard) {
                    const colors = rCard.type === CardType.RentDual ? (rCard.colors || []) : 
                                   rCard.type === CardType.RentWild ? Object.values(PC).filter(c => c !== PC.Unassigned) : [];
-                   const validColors = colors.filter(c => player.properties.some(s => s.color === c && s.cards.length > 0));
+                   const validColors = colors.filter(c => calculateRent(player, c) > 0);
                    
                    if (validColors.length === 1) {
                      baseRent = calculateRent(player, validColors[0]);
@@ -1386,7 +1379,7 @@ export function CardActionDialog({
               onClick={() => {
                 const totalSelected = (selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length;
                 if (totalSelected === 0) return;
-                if (totalSelected > 3 - cardsPlayed) return;
+                if (totalSelected > movesLeft) return;
                 if (!selectedRentCardId && selectedDtrCardIds.length > 0) return;
 
                 if (selectedRentCardId) {
@@ -1397,12 +1390,12 @@ export function CardActionDialog({
               }}
               disabled={
                 ((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) === 0 ||
-                ((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) > 3 - cardsPlayed ||
+                ((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) > movesLeft ||
                 (!selectedRentCardId && selectedDtrCardIds.length > 0)
               }
               className={`flex-1 py-3 font-bold rounded-xl transition-colors ${
                 ((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) > 0 &&
-                ((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) <= 3 - cardsPlayed &&
+                ((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) <= movesLeft &&
                 (selectedRentCardId || selectedDtrCardIds.length === 0)
                   ? "bg-yellow-500 hover:bg-yellow-400 text-black"
                   : "bg-gray-700 text-gray-400 cursor-not-allowed"
@@ -1417,11 +1410,11 @@ export function CardActionDialog({
                 You must select a {useSocialistTheme ? t.socialist.rent : t.actions.rent.toLowerCase()} card to use a multiplier.
               </p>
             )}
-            {((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) > 3 - cardsPlayed && (
+            {((selectedRentCardId ? 1 : 0) + selectedDtrCardIds.length) > movesLeft && (
               <p className="text-red-400 text-xs text-center">
                 {fmt(t.cardActions.movesLeft, {
-                  n: 3 - cardsPlayed,
-                  moves: 3 - cardsPlayed === 1 ? t.common.move : t.common.moves,
+                  n: movesLeft,
+                  moves: movesLeft === 1 ? t.common.move : t.common.moves,
                 })}
               </p>
             )}
