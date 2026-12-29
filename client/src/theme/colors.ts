@@ -1,146 +1,36 @@
 /**
- * Felt themes — each theme is a 3-token surface (felt + frame + accent).
- * The .felt-{id} class on a root element cascades these as CSS variables
- * (see index.css). Components consume them via var(--felt), var(--accent),
- * etc.; or read this object directly for non-CSS use.
+ * Table themes. The colours themselves are CSS variables on `.felt-{id}` in
+ * index.css; `felt` and `accent` here only draw the swatches in Settings.
+ * The ids are persisted in players' browsers, so keep them stable.
  */
-
 export interface FeltTheme {
-  /** Stable id, also the suffix for the .felt-{id} CSS class. */
   id: string;
-  /** Display name. */
   name: string;
-  /** ClassName to apply to the root element (e.g. "felt-emerald"). */
   feltClass: `felt-${string}`;
-  /** Top-of-table felt color (radial-gradient inner). */
+  /** Your side of the table. */
   felt: string;
-  /** Vignette/edge felt color (radial-gradient outer). */
-  felt2: string;
-  /** Inner leather/wood frame color. */
-  frame: string;
-  /** Frame shadow color. */
-  frame2: string;
-  /** Accent color — turn ring, primary button, complete-set glow. */
+  /** Everyone else's side. */
+  ground: string;
+  /** Action colour. */
   accent: string;
 }
 
 export const themes = {
-  emerald: {
-    id: "emerald",
-    name: "Emerald",
-    feltClass: "felt-emerald",
-    felt: "#1c4634",
-    felt2: "#0e2a1f",
-    frame: "#2a1810",
-    frame2: "#1a0e08",
-    accent: "#f0c14a",
-  },
-  teal: {
-    id: "teal",
-    name: "Teal",
-    feltClass: "felt-teal",
-    felt: "#0e5a6e",
-    felt2: "#042830",
-    frame: "#1a0f0a",
-    frame2: "#0c0805",
-    accent: "#5ee0d8",
-  },
-  soviet: {
-    id: "soviet",
-    name: "Soviet",
-    feltClass: "felt-soviet",
-    felt: "#4a1515",
-    felt2: "#1e0808",
-    frame: "#2a0808",
-    frame2: "#140404",
-    accent: "#e8c840",
-  },
-  midnight: {
-    id: "midnight",
-    name: "Midnight",
-    feltClass: "felt-midnight",
-    felt: "#1a2c5a",
-    felt2: "#0a1530",
-    frame: "#14100a",
-    frame2: "#08060a",
-    accent: "#ffc14a",
-  },
-  forest: {
-    id: "forest",
-    name: "Forest",
-    feltClass: "felt-forest",
-    felt: "#1f4a28",
-    felt2: "#0a2010",
-    frame: "#1f1408",
-    frame2: "#0e0904",
-    accent: "#c8f078",
-  },
-  amber: {
-    id: "amber",
-    name: "Amber",
-    feltClass: "felt-amber",
-    felt: "#7a4818",
-    felt2: "#361e06",
-    frame: "#1a0e04",
-    frame2: "#0c0602",
-    accent: "#ffe080",
-  },
-  slate: {
-    id: "slate",
-    name: "Slate",
-    feltClass: "felt-slate",
-    felt: "#2c3540",
-    felt2: "#131820",
-    frame: "#0e0c0a",
-    frame2: "#050404",
-    accent: "#88d4ff",
-  },
-  plum: {
-    id: "plum",
-    name: "Plum",
-    feltClass: "felt-plum",
-    felt: "#4a1a58",
-    felt2: "#200a28",
-    frame: "#16080e",
-    frame2: "#08040a",
-    accent: "#ff7ae0",
-  },
-  indigo: {
-    id: "indigo",
-    name: "Indigo",
-    feltClass: "felt-indigo",
-    felt: "#2624a8",
-    felt2: "#0e0c40",
-    frame: "#100a14",
-    frame2: "#06040a",
-    accent: "#b8a8ff",
-  },
-  graphite: {
-    id: "graphite",
-    name: "Graphite",
-    feltClass: "felt-graphite",
-    felt: "#2a2a2c",
-    felt2: "#131314",
-    frame: "#0a0a0a",
-    frame2: "#050505",
-    accent: "#f0c14a",
-  },
+  emerald: { id: "emerald", name: "Emerald", feltClass: "felt-emerald", felt: "#14634a", ground: "#dde8de", accent: "#d4f04a" },
+  teal: { id: "teal", name: "Teal", feltClass: "felt-teal", felt: "#0b5a6b", ground: "#d8e8eb", accent: "#c6f56a" },
+  soviet: { id: "soviet", name: "Soviet", feltClass: "felt-soviet", felt: "#9b1b20", ground: "#f1ddd2", accent: "#ffd84a" },
+  midnight: { id: "midnight", name: "Midnight", feltClass: "felt-midnight", felt: "#1b2c60", ground: "#333d57", accent: "#ffd84a" },
+  forest: { id: "forest", name: "Forest", feltClass: "felt-forest", felt: "#2c5a2a", ground: "#e2e9d3", accent: "#ffe27a" },
+  amber: { id: "amber", name: "Amber", feltClass: "felt-amber", felt: "#7c4210", ground: "#f2e4cd", accent: "#ffe27a" },
+  slate: { id: "slate", name: "Slate", feltClass: "felt-slate", felt: "#33414f", ground: "#dee4e9", accent: "#a6e3ff" },
+  plum: { id: "plum", name: "Plum", feltClass: "felt-plum", felt: "#5a2269", ground: "#eadcee", accent: "#ffc7ec" },
+  indigo: { id: "indigo", name: "Indigo", feltClass: "felt-indigo", felt: "#3230a6", ground: "#dfdff5", accent: "#ffe27a" },
+  graphite: { id: "graphite", name: "Graphite", feltClass: "felt-graphite", felt: "#1f2123", ground: "#3a3d40", accent: "#d4f04a" },
 } as const satisfies Record<string, FeltTheme>;
 
 export type ThemeName = keyof typeof themes;
 
-export const THEME_IDS: readonly ThemeName[] = [
-  "emerald",
-  "teal",
-  "soviet",
-  "midnight",
-  "forest",
-  "amber",
-  "slate",
-  "plum",
-  "indigo",
-  "graphite",
-];
+export const THEME_IDS = Object.keys(themes) as readonly ThemeName[];
 
 export const DEFAULT_THEME: ThemeName = "emerald";
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
+import { X } from "lucide-react";
 import { useI18n } from "../../i18n";
 import { fmt } from "../../i18n/format";
 import type { ServerNotice } from "../../types/game";
@@ -73,7 +74,7 @@ export function MaintenanceBanner({ notice, clockOffset }: Props) {
 
   const countdown = formatRemaining(remaining, t);
   const text = notice.message
-    ? `${notice.message}${notice.showCountdown && remaining > 0 ? ` — ${fmt(t.notice.in, { time: countdown })}` : ""}`
+    ? `${notice.message}${notice.showCountdown && remaining > 0 ? ` ${fmt(t.notice.in, { time: countdown })}` : ""}`
     : remaining > 0
       ? fmt(t.notice.maintenance, { time: countdown })
       : t.notice.maintenanceNow;
@@ -104,53 +105,27 @@ export function MaintenanceBanner({ notice, clockOffset }: Props) {
         paddingBottom: 8,
         paddingLeft: "max(14px, env(safe-area-inset-left))",
         paddingRight: "max(10px, env(safe-area-inset-right))",
-        background:
-          "linear-gradient(180deg, rgba(58,38,16,0.97) 0%, rgba(32,20,8,0.98) 100%)",
-        borderBottom: "1px solid rgba(240,193,74,0.35)",
-        color: "#f5ead0",
-        fontFamily: "var(--font-ui)",
-        fontSize: 12,
+        background: "var(--warn)",
+        color: "var(--warn-ink)",
+        borderBottom: "1.5px solid var(--ink)",
+        fontSize: 15,
         fontWeight: 600,
-        boxShadow:
-          "0 6px 20px -4px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.05)",
         display: "flex",
         alignItems: "center",
         gap: 10,
       }}
     >
-      <span
-        className={notice.showCountdown && remaining <= REASSERT_MS ? "animate-pulse" : undefined}
-        style={{
-          width: 7,
-          height: 7,
-          borderRadius: 999,
-          flexShrink: 0,
-          background: "var(--accent, #f0c14a)",
-          boxShadow: "0 0 8px var(--accent, #f0c14a)",
-        }}
-      />
       <span style={{ flex: 1, textAlign: "center", lineHeight: 1.35 }}>
         {text}
       </span>
       <button
         type="button"
         onClick={dismiss}
+        className="icon-btn"
         aria-label={t.notice.dismiss}
         title={t.notice.dismiss}
-        style={{
-          flexShrink: 0,
-          width: 22,
-          height: 22,
-          borderRadius: 6,
-          border: "none",
-          background: "rgba(255,255,255,0.07)",
-          color: "#f5ead0",
-          fontSize: 13,
-          lineHeight: 1,
-          cursor: "pointer",
-        }}
       >
-        ×
+        <X size={20} />
       </button>
     </motion.div>
   );
