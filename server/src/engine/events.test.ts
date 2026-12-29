@@ -63,7 +63,8 @@ describe("events", () => {
 
     expect(since(state, from)).toEqual([
       { kind: "played", actorId: a.id, cards: [rent], color: C.DarkBlue },
-      { kind: "rentCharged", actorId: a.id, color: C.DarkBlue, amount: 8 },
+      { kind: "rentCharged", actorId: a.id, color: C.DarkBlue, amount: 8,
+        parts: { base: 8 } },
       { kind: "payment", actorId: b.id, targetId: a.id, cards: [ten],
         amount: 10, owed: 8, reason: "rent" },
       { kind: "justSayNo", actorId: c.id, targetId: a.id, cards: [no] },

@@ -265,6 +265,17 @@ export interface JustSayNoChain {
   depth: number; // odd = target said no, even = source countered
 }
 
+/** How a rent came about, so that whoever pays can check it. */
+export interface RentParts {
+  /** For the properties alone. */
+  base: number;
+  house?: number;
+  hotel?: number;
+  shack?: number;
+  /** 2 when doubled, 4 when doubled twice. */
+  times?: number;
+}
+
 export interface PendingAction {
   type:
     | "rent"
@@ -320,6 +331,8 @@ export interface PendingAction {
   };
   /** The amount already includes a Double Rent. */
   doubled?: boolean;
+  /** Rent only. */
+  parts?: RentParts;
 }
 
 export type CardCategory = "property" | "money" | "action";
@@ -438,6 +451,8 @@ export interface GameEvent {
   /** On a payment: Shacks that went along with a property, not counted. */
   along?: Card[];
   doubled?: boolean;
+  /** On "rentCharged". */
+  parts?: RentParts;
   /** On "played": the card came from a repaid debt. */
   received?: boolean;
   /**

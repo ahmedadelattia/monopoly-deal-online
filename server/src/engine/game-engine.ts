@@ -18,6 +18,7 @@ import {
   getOpenResponses,
   SET_SIZE,
   RENT_VALUES,
+  type RentParts,
   isSetComplete,
   isRainbowWildcard,
   DEFAULT_SETTINGS,
@@ -137,7 +138,8 @@ export class GameEngine {
 
   /**
    * Change what a waiting room plays. Choosing No Mercy puts the host's own
-   * rules aside; going back to house rules brings them back.
+   * rules aside; going back to house rules brings them back, unless the change
+   * names other rules itself.
    */
   updateSettings(state: GameState, changes: Partial<GameSettings>): void {
     const next = { ...state.settings, ...changes };
@@ -158,7 +160,11 @@ export class GameEngine {
       );
       state.settings = { ...next, ...NO_MERCY_SETTINGS };
     } else {
-      state.settings = { ...next, ...state.houseRules };
+      const chosen = Object.entries(NO_MERCY_SETTINGS).some(
+        ([key, fixed]) =>
+          (changes[key as keyof GameSettings] ?? fixed) !== fixed,
+      );
+      state.settings = chosen ? next : { ...next, ...state.houseRules };
       state.houseRules = undefined;
     }
   }
@@ -1423,6 +1429,7 @@ export class GameEngine {
     targetPlayerIds: string[],
   ): void {
     const turn = this.getTurn(state);
+    const parts = this.rentParts(player, color, turn.rentMultiplier);
     const amount = this.calculateRent(player, color) * turn.rentMultiplier;
     // The multiplier is spent now, before anything can end the turn.
     turn.rentMultiplier = 1;
@@ -1432,6 +1439,7 @@ export class GameEngine {
       targetId: card.type === CardType.RentWild ? targetPlayerIds[0] : undefined,
       color,
       amount,
+      parts,
     });
     this.setPendingAction(state, card, {
       type: "rent",
@@ -1440,6 +1448,7 @@ export class GameEngine {
       respondedPlayerIds: [],
       amount,
       color,
+      parts,
     });
   }
 
@@ -2436,36 +2445,29 @@ export class GameEngine {
   }
 
   calculateRent(player: Player, color: PropertyColor): number {
-    let totalCards = 0;
+    const { base, house = 0, hotel = 0, shack = 0 } = this.rentParts(
+      player,
+      color,
+    );
+    return base + house + hotel + shack;
+  }
+
+  /** What the rent on a colour is made of. */
+  rentParts(player: Player, color: PropertyColor, times = 1): RentParts {
+    const sets = player.properties.filter((s) => s.color === color);
+    const cards = sets.flatMap((s) => s.cards);
     // A ten-colour wildcard has no colour of its own to charge rent for.
-    let hasRealCard = false;
-    let hasHouse = false;
-    let hasHotel = false;
-    let hasShack = false;
-
-    for (const set of player.properties) {
-      if (set.color === color) {
-        totalCards += set.cards.length;
-        if (set.cards.some((c) => !isRainbowWildcard(c))) hasRealCard = true;
-        if (set.house) hasHouse = true;
-        if (set.hotel) hasHotel = true;
-        if (set.shack) hasShack = true;
-      }
-    }
-
-    if (!hasRealCard) return 0;
+    if (cards.every(isRainbowWildcard)) return { base: 0 };
 
     const rents = RENT_VALUES[color];
-    const idx = Math.min(totalCards, rents.length) - 1;
-    let rent = rents[idx]!;
-
-    if (totalCards >= SET_SIZE[color]) {
-      if (hasHouse) rent += 3;
-      if (hasHotel) rent += 4;
-    }
-    if (hasShack) rent += SHACK_RENT;
-
-    return rent;
+    const full = cards.length >= SET_SIZE[color];
+    return {
+      base: rents[Math.min(cards.length, rents.length) - 1]!,
+      ...(full && sets.some((s) => s.house) ? { house: 3 } : {}),
+      ...(full && sets.some((s) => s.hotel) ? { hotel: 4 } : {}),
+      ...(sets.some((s) => s.shack) ? { shack: SHACK_RENT } : {}),
+      ...(times > 1 ? { times } : {}),
+    };
   }
 
   private totalTableValue(player: Player): number {

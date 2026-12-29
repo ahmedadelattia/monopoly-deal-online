@@ -179,6 +179,18 @@ describe("No Mercy: the room", () => {
     });
   });
 
+  test("goes straight to other rules the host picks by name", () => {
+    const { engine, state } = room(2);
+    engine.updateSettings(state, { setsToWin: 4 });
+    engine.updateSettings(state, { mode: "noMercy" });
+    engine.updateSettings(state, {
+      mode: "house",
+      setsToWin: 2,
+      drawCardsPerTurn: 3,
+    });
+    expect(state.settings).toMatchObject({ setsToWin: 2, drawCardsPerTurn: 3 });
+  });
+
   test("takes five players at most, also for a bot", () => {
     const { engine, state } = room(5);
     engine.updateSettings(state, { mode: "noMercy" });
@@ -267,6 +279,10 @@ describe("No Mercy: rent", () => {
     g.play(make.double(Red, Yellow), { action: "rent", color: Red });
     expect(g.state.turn!.pendingAction!.amount).toBe((2 + 5) * 2);
     expect(g.events("rentCharged")[0]!.doubled).toBe(true);
+    // Whoever pays is told how the sum came about.
+    const parts = { base: 2, shack: 5, times: 2 };
+    expect(g.state.turn!.pendingAction!.parts).toEqual(parts);
+    expect(g.events("rentCharged")[0]!.parts).toEqual(parts);
   });
 
   test("Double Rent of any colour works for railroads too", () => {

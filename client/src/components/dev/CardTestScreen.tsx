@@ -97,7 +97,7 @@ function rentWildCard(): Card {
   return { id: cid(), type: CardType.RentWild, value: 3 };
 }
 
-const moneyCards = [1, 2, 3, 4, 5, 10].map(moneyCard);
+const moneyCards = [1, 2, 3, 4, 5, 10, 15].map(moneyCard);
 const wildcards = [
   wildcardCard(PropertyColor.Brown, PropertyColor.LightBlue),
   wildcardCard(PropertyColor.Pink, PropertyColor.Orange),
@@ -118,6 +118,18 @@ const actionCards = [
   actionCard(CardType.DoubleTheRent, 1),
   actionCard(CardType.House, 3),
   actionCard(CardType.Hotel, 4),
+  actionCard(CardType.ForcedDebt, 2),
+  actionCard(CardType.GoAgain, 1),
+  actionCard(CardType.Heist, 4),
+  actionCard(CardType.MarketCrash, 4),
+  actionCard(CardType.PassGoGoGo, 1),
+  actionCard(CardType.Repossession, 5),
+  actionCard(CardType.Shack, 3),
+  actionCard(CardType.SuperSlyDeal, 3),
+  actionCard(CardType.TaxCollector, 5),
+  actionCard(CardType.ToughLuck, 5),
+  actionCard(CardType.UnfairTrade, 4),
+  actionCard(CardType.Yoink, 2),
 ];
 const rentCards = [
   rentDualCard(PropertyColor.Brown, PropertyColor.LightBlue),
@@ -126,6 +138,8 @@ const rentCards = [
   rentDualCard(PropertyColor.Green, PropertyColor.DarkBlue),
   rentDualCard(PropertyColor.Railroad, PropertyColor.Utility),
   rentWildCard(),
+  { id: cid(), type: CardType.DoubleRentDual, value: 1, colors: [PropertyColor.Red, PropertyColor.Yellow] },
+  { id: cid(), type: CardType.DoubleRentWild, value: 3 },
 ];
 
 const ALL_PROPERTIES: [PropertyColor, string[]][] = [

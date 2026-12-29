@@ -1,9 +1,9 @@
-import type { Translations } from "./index";
+import type { BaseTranslations } from "./index";
 
 // Bengali. The Co-Opoly (socialist) strings lean on vocabulary Bengali
 // already has a long political tradition of using — কমরেড, রাষ্ট্রীয় সম্পদ,
 // কোষাগার — so that mode reads as idiom rather than as translation.
-export const bn: Translations = {
+export const bn: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
     subtitle: "অনলাইন কার্ড গেম",

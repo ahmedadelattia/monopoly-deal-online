@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Copy, Globe, Plus, X } from "lucide-react";
-import type { ClientGameState, GameSettings } from "../../types/game";
+import { maxPlayersFor, type ClientGameState, type GameSettings } from "../../types/game";
 import { useI18n } from "../../i18n";
 import { capitalize } from "../../i18n/format";
 import { useGameStore } from "../../hooks/useGameStore";
@@ -52,6 +52,7 @@ export function WaitingRoom({ gameState, playerId, onStartGame, onUpdateSettings
   const [draft, setDraft] = useState(me?.name ?? "");
   const hostId = players.find((p) => p.isHost)?.id ?? players[0]?.id;
   const isHost = hostId === playerId;
+  const most = maxPlayersFor(gameState.settings);
   const canStart = players.length >= 2;
   // Three houses to a row on phones, six from tablets up.
   const nameRoom = window.innerWidth < 760 ? (Math.min(860, window.innerWidth - 24) - 16) / 3 * 0.9 - 8 : (Math.min(860, window.innerWidth - 24) - 40) / 6 * 0.9 - 8;
@@ -69,7 +70,7 @@ export function WaitingRoom({ gameState, playerId, onStartGame, onUpdateSettings
             {gameState.isPublic && <p className="sheet-p" style={{ margin: "10px 0 0" }}><Globe size={16} aria-hidden="true" style={{ display: "inline", verticalAlign: "-3px" }} /> {t.waiting.publicRoom}</p>}
           </div>
         </section>
-        <ul className="neighbors" aria-label={`${soc ? capitalize(t.socialist.players) : t.waiting.players} ${players.length}/6`}>
+        <ul className="neighbors" aria-label={`${soc ? capitalize(t.socialist.players) : t.waiting.players} ${players.length}/${most}`}>
           {players.map((p) => {
             const role = p.isBot ? t.waiting.cpu : p.id === hostId ? plain(p.id === playerId ? t.waiting.youHost : t.waiting.host) : p.id === playerId ? plain(t.waiting.you) : "";
             const removeLabel = soc ? t.socialist.removePlayer : t.waiting.removePlayer;
@@ -83,9 +84,9 @@ export function WaitingRoom({ gameState, playerId, onStartGame, onUpdateSettings
               </li>
             );
           })}
-          {players.length < 6 && <li>{isHost
+          {players.length < most && <li>{isHost
             ? <button type="button" className="plot" onClick={onAddBot}><span><Plus size={22} aria-hidden="true" style={{ display: "block", margin: "0 auto" }} />{t.waiting.addBot}</span></button>
-            : <span className="plot">{players.length}/6</span>}</li>}
+            : <span className="plot">{players.length}/{most}</span>}</li>}
         </ul>
       </div>
       <div className="town-road" aria-hidden="true" />
@@ -105,7 +106,7 @@ export function WaitingRoom({ gameState, playerId, onStartGame, onUpdateSettings
               </label>
             )}
           </div>
-          <GameSettingsPanel isHost={isHost} settings={gameState.settings} onSettingsChange={onUpdateSettings} isPublic={!!gameState.isPublic} onPublicChange={onSetPublic} />
+          <GameSettingsPanel isHost={isHost} settings={gameState.settings} players={players.length} onSettingsChange={onUpdateSettings} isPublic={!!gameState.isPublic} onPublicChange={onSetPublic} />
         </div>
       </main>
       {bigQr && (

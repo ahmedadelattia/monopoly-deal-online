@@ -1,9 +1,9 @@
-import type { Translations } from "./index";
+import type { BaseTranslations } from "./index";
 
 // Brazilian Portuguese. Card names follow the Brazilian Monopoly Deal
 // edition where it has one ("Passe pelo Início", "Diga Não"), otherwise
 // they describe what the card does.
-export const ptBR: Translations = {
+export const ptBR: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
     subtitle: "O jogo de cartas online",

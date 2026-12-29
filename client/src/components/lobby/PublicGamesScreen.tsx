@@ -1,5 +1,5 @@
 import { ArrowLeft, Bot, Eye, Timer, Users } from "lucide-react";
-import { GamePhase, type PublicRoomSummary } from "../../types/game";
+import { GamePhase, isNoMercy, type PublicRoomSummary } from "../../types/game";
 import { useI18n } from "../../i18n";
 import { fmt } from "../../i18n/format";
 import { Town } from "../town/Town";
@@ -48,6 +48,7 @@ function Room({ room, onJoin, onSpectate }: { room: PublicRoomSummary; onJoin: (
           <span><Users size={16} aria-label={t.waiting.players} /> {room.playerCount}/{room.maxPlayers}</span>
           {room.botCount > 0 && <span><Bot size={16} aria-label={t.waiting.cpu} /> {room.botCount}</span>}
           {room.settings.turnTimer > 0 && <span><Timer size={16} aria-label={t.gameSettings.turnTimer} /> {room.settings.turnTimer}s</span>}
+          {isNoMercy(room.settings) && <span className="tag">No Mercy</span>}
           <span>{t.gameSettings.setsToWin}: {room.settings.setsToWin}</span>
           <span>{t.gameSettings.movesPerTurn}: {room.settings.movesPerTurn}</span>
           {room.spectatorCount > 0 && <span><Eye size={16} aria-label={fmt(t.spectate.badge)} /> {room.spectatorCount}</span>}

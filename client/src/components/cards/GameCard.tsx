@@ -8,11 +8,11 @@ import {
   type Card,
 } from "../../types/game";
 import { fitText, useFontVersion } from "../../utils/fit-text";
-import { isRainbow, isRent, useCardText, type CardText } from "../../utils/card-text";
-import { BackArt, BuildingArt, ColorRing } from "./art";
+import { isDoubleRent, isDual, isRainbow, isRent, useCardText, type CardText } from "../../utils/card-text";
+import { BackArt, BuildingArt, ColorRing, ThingArt } from "./art";
 import { FitText } from "./FitText";
 import { MINI, NAME_MIN, compactHeight, measures, snugRoom } from "./size";
-import { ACTION_GROUND, ALL_COLORS, MONEY_GROUND } from "./paint";
+import { ACTION_GROUND, ALL_COLORS, MONEY_GROUND, isPictured } from "./paint";
 
 export interface GameCardProps {
   card: Card;
@@ -143,15 +143,17 @@ function Face({ card, width, strip, snug, text }: { card: Card; width: number; s
   }
 
   const building = card.type === CardType.House || card.type === CardType.Hotel;
+  const thing = isPictured(card.type) ? card.type : null;
+  const pictured = building || !!thing;
   const ringed = rainbow || isRent(card);
   const roomy = width >= 60;
-  const colors = card.type === CardType.RentDual ? (card.colors ?? []) : [];
+  const colors = isDual(card) ? (card.colors ?? []) : [];
   const note = colors.length ? text.colors(card) : ringed ? text.t.cardFaces.anyColor : text.face(card);
-  const short = ringed ? text.type(isRent(card) ? CardType.RentDual : card.type) : name;
+  const short = ringed ? text.type(rentName(card)) : name;
 
   // The name sits inside the ring when it can be read there, otherwise on a
   // plate across it, so long names in other languages stay whole.
-  const chord = { width: u * (ringed ? 3.7 : 6.1), height: u * (building ? 1.7 : ringed ? 2.2 : 4.3), max: u * 1.5, weight: 800, maxLines: building ? 1 : 3 };
+  const chord = { width: u * (ringed ? 3.7 : 6.1), height: u * (pictured ? 1.7 : ringed ? 2.2 : 4.3), max: u * 1.5, weight: 800, maxLines: pictured ? 1 : 3 };
   const inRing = fitText(upper(short), { ...chord, min: 7 });
   const across = { width: inner - u * 0.5, height: Math.max(u * 4, 24), max: u * 1.4, weight: 800 };
   const plate = (inRing.squeeze < 1 || inRing.size < 9) && fitText(short, across).size > inRing.size * inRing.squeeze;
@@ -171,10 +173,11 @@ function Face({ card, width, strip, snug, text }: { card: Card; width: number; s
       <span className={`card-ring${ringed ? " open" : ""}`} style={{ marginTop: top }}>
         {ringed && <ColorRing colors={colors} />}
         {building && <BuildingArt type={card.type} socialist={text.soc} />}
+        {thing && <ThingArt type={thing} />}
         {!plate && <FitText {...chord} min={7}>{upper(short)}</FitText>}
       </span>
       {plate && (
-        <span className="card-plate" style={{ top: top + u * (building ? 4.6 : 3.5) + (rainbow ? u * 1.9 : 0) }}>
+        <span className="card-plate" style={{ top: top + u * (pictured ? 4.6 : 3.5) + (rainbow ? u * 1.9 : 0) }}>
           <FitText {...across}>{short}</FitText>
         </span>
       )}
@@ -185,6 +188,9 @@ function Face({ card, width, strip, snug, text }: { card: Card; width: number; s
     ground, !rainbow && (!noted || (width >= 84 && (clear || free.lines.length === 1))),
   );
 }
+
+/** The word for rent of any kind. The colours are shown and not named. */
+const rentName = (card: Card) => (isDoubleRent(card) ? CardType.DoubleRentDual : isRent(card) ? CardType.RentDual : card.type);
 
 const Rainbow = ({ height }: { height: number }) => (
   <span className="card-rainbow" style={{ height }}>{ALL_COLORS.map((c) => <i key={c} style={{ background: PROPERTY_COLOR_HEX[c] }} />)}</span>
@@ -209,9 +215,9 @@ function CompactFace({ card, width, text }: { card: Card; width: number; text: C
     );
   }
   const color = card.type === CardType.Property ? card.colors?.[0] : undefined;
-  const dual = card.type === CardType.RentDual ? (card.colors ?? []) : [];
-  const chips = isRainbow(card) || card.type === CardType.RentWild ? ALL_COLORS : dual;
-  const word = isRent(card) ? text.type(CardType.RentDual) : text.name(card);
+  const dual = isDual(card) ? (card.colors ?? []) : [];
+  const chips = isRainbow(card) || (isRent(card) && !isDual(card)) ? ALL_COLORS : dual;
+  const word = isRent(card) ? text.type(rentName(card)) : text.name(card);
   const full = dual.length ? `${word}: ${text.colors(card)}` : word;
   // The colours are painted behind the coin, so on a tiny ticket "Rent" will do.
   const fit = fitText(full, { width: room, height, ...size, maxLines: 2 });

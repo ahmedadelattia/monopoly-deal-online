@@ -5,6 +5,7 @@ import {
   PropertyColor,
   TurnPhase,
   completeSetCount,
+  isNoMercy,
   isSetComplete,
   mustAnswer,
   openChains,
@@ -36,6 +37,7 @@ import { GameRulesModal } from "../common/GameRulesModal";
 import { Sheet } from "../common/Sheet";
 import { GameCard } from "../cards/GameCard";
 import { FitText } from "../cards/FitText";
+import { Chips, ChipsSheet } from "./Chips";
 import { DeliveryScene } from "./DeliveryScene";
 import { EventLog } from "./EventLog";
 import { ReceiptStrip } from "./ReceiptStrip";
@@ -48,6 +50,8 @@ import { Holdings } from "./Holdings";
 import { HouseRow } from "./HouseRow";
 import { Houses } from "./Houses";
 import { PickPanel } from "./PickPanel";
+import { AnyColorSheet, PicksSheet } from "./PickSheets";
+import type { GiveAway } from "./GiveAwaySheet";
 import type { Picking } from "./Pile";
 import { ColorSheet, GroupSheet } from "./PlaySheet";
 import { ResponseSheet } from "./ResponseSheet";
@@ -58,7 +62,8 @@ import { aimPayload, doublersFor, needsOf, presetAim, rentNow, targetsFor, type 
 import { MIN_CARD, foldedHeight, topsHeight, wholeHeight } from "./holdings";
 import { houseRoom, houseTrim, housesAcross } from "./house-size";
 import { rackLayout, type Rack } from "./rack";
-import { answerTitle, setCards, whyNot } from "./rules";
+import { debtsDue } from "./no-mercy";
+import { answerTitle, cardOf, setCards, whyNot } from "./rules";
 
 interface GameTableProps {
   gameState: ClientGameState;
@@ -76,6 +81,11 @@ interface GameTableProps {
   onPayWithCards: (cardIds: string[]) => void;
   onJustSayNo: () => void;
   onAcceptAction: () => void;
+  /** No Mercy only. */
+  onRepayDebt?: (holderId: string, cardId: string) => void;
+  /** Without a play the card goes to the bank. */
+  onUseReceived?: (play?: Record<string, unknown>) => void;
+  onGiveAway?: (gift: GiveAway) => void;
   onRematch?: () => void;
   onReturnToLobby?: () => void;
   onGoHome?: () => void;
@@ -106,7 +116,7 @@ export function GameTable(props: GameTableProps) {
   return <LiveTable {...props} />;
 }
 
-const FRESH: GameEvent["kind"][] = ["payment", "slyDeal", "forceDeal", "dealBreaker", "banked", "played"];
+const FRESH: GameEvent["kind"][] = ["payment", "slyDeal", "forceDeal", "dealBreaker", "banked", "played", "debtRepaid", "heist", "marketCrash", "superSlyDeal", "toughLuck", "unfairTrade", "gaveAway"];
 /** Height of the row of names. */
 const TABS = 76;
 /** The road, and what it adds while I hold too many cards. Only deliveries and
@@ -120,11 +130,12 @@ const HAND_PAD = 14;
 function LiveTable({
   gameState: state, playerId, isSpectating = false, onPlayToBank, onPlayToProperty, onPlayAction,
   onRearrangeProperty, onAssignReceivedWildcard, onEndTurn, onDiscardCards, onPayWithCards, onJustSayNo,
-  onAcceptAction, onGoHome, onResign, musicControls, onDevInjectCard, onDevGiveCompleteSet, onDevSetMoney,
+  onAcceptAction, onRepayDebt, onUseReceived, onGiveAway, onGoHome, onResign, musicControls, onDevInjectCard, onDevGiveCompleteSet, onDevSetMoney,
 }: GameTableProps) {
   const text = useCardText();
   const { t } = text;
   const x = t.table;
+  const m = t.modes;
   const [rootRef, root] = useBox<HTMLElement>(window.innerWidth, window.innerHeight);
     const { modal, open: openModal, close: closeModal } = useModalParam();
   const { sfxEnabled, toggleSfx } = useSoundSettings();
@@ -144,8 +155,12 @@ function LiveTable({
   const assignments = turn?.pendingWildcardAssignments ?? (turn?.pendingWildcardAssignment ? [turn.pendingWildcardAssignment] : []);
   const myAssignment = assignments.find((a) => a.playerId === playerId);
   const isMyTurn = !!me && turn?.playerId === playerId;
-  const busy = turn?.phase === TurnPhase.ActionPending || !!pending || assignments.length > 0;
+  // A card that repaid a debt has to be used by whoever got it, whoever's turn it is.
+  const handedOver = turn?.receivedCard ?? null;
+  const received = me && handedOver?.playerId === playerId ? handedOver : null;
+  const busy = turn?.phase === TurnPhase.ActionPending || !!pending || assignments.length > 0 || !!handedOver;
   const canAct = isMyTurn && !busy;
+  const debts = canAct ? [...new Set(debtsDue(state, me))] : [];
 
   const left = Math.max(0, settings.movesPerTurn - (turn?.cardsPlayed ?? 0));
   const handLimit = useHandLimit(state, playerId);
@@ -174,6 +189,7 @@ function LiveTable({
   const [looking, setLooking] = useState<{ title: string; ids: string[]; owner: string } | null>(null);
   const [dragging, setDragging] = useState<Card | null>(null);
   const [nope, setNope] = useState<string | null>(null);
+  const [chipsOf, setChipsOf] = useState<string | null>(null);
   const [showMenu, setShowMenu] = useState(false);
   const [showDev, setShowDev] = useState(false);
   const [showLog, setShowLog] = useState(false);
@@ -186,18 +202,32 @@ function LiveTable({
     ? () => { handLimit.cancelDiscard(); setTrash(null); }
     : undefined;
   const chosen = (trash?.key === turnKey ? trash.ids : []).filter((id) => hand.some((c) => c.id === id));
-  const inPlay = !discarding && plan && !(plan.stage === "aim" && (plan.key !== turnKey || !canAct)) ? plan : null;
-  const picked = inPlay ? (hand.find((c) => c.id === inPlay.id) ?? null) : null;
+  const look = (card: Card): Play => {
+    const targets = me && targetsFor(card, state, me);
+    const aim = me && targets ? presetAim(card, targets, state) : {};
+    return { key: turnKey, id: card.id, stage: "look", aim: isRent(card) ? { ...aim, color: aim.color ?? targets?.rents[0]?.color } : aim, doublers: [] };
+  };
+  const inPlay = ((): Play | null => {
+    if (received) return plan?.id === received.card.id ? plan : look(received.card);
+    if (discarding || !plan) return null;
+    if (debts.length) return plan.key === turnKey ? { ...plan, stage: "repay" } : null;
+    if (plan.stage === "repay" || (plan.stage === "aim" && (plan.key !== turnKey || !canAct))) return null;
+    return plan;
+  })();
+  const picked = received ? received.card : inPlay ? (hand.find((c) => c.id === inPlay.id) ?? null) : null;
+  const repayTo = debts.find((id) => id === inPlay?.aim.player) ?? debts[0];
   const sheetCard = sheet && sheet.key === turnKey && canAct ? sheet : null;
 
   const seconds = useTurnTimer(
-    pending?.responseExpiresAt ?? turn?.expiresAt ?? null, turn?.pausedTimeLeft ?? null, state.serverNow, play,
+    handedOver?.expiresAt ?? pending?.responseExpiresAt ?? turn?.expiresAt ?? null, turn?.pausedTimeLeft ?? null, state.serverNow, play,
   );
 
   const fresh = useMemo(() => {
     const recent = (state.events).filter((e) => FRESH.includes(e.kind)).slice(-3);
     return new Set(recent.flatMap((e) => (e.cards ?? []).map((c) => c.id)));
   }, [state.events]);
+
+  const nameOf = (id: string) => state.players.find((p) => p.id === id)?.name ?? t.prompts.someone;
 
   const refuse = (card: Card, reason: string) => {
     setToast(reason);
@@ -207,6 +237,7 @@ function LiveTable({
   };
 
   const blocked = (card: Card): string | null => {
+    if (received?.card.id === card.id) return whyNot(card, state, playerId, t);
     if (!isMyTurn) return x.notYourTurn;
     if (busy) return x.othersAnswering;
     if (left === 0) return fmt(x.noPlaysWhy, { end: t.game.endTurn });
@@ -215,7 +246,8 @@ function LiveTable({
 
   const bank = (card: Card) => {
     setPlay(null);
-    onPlayToBank(card.id);
+    if (received?.card.id === card.id) onUseReceived?.();
+    else onPlayToBank(card.id);
   };
 
   /** Play a card, asking first for anything it still needs. */
@@ -227,41 +259,42 @@ function LiveTable({
       setPlay(null);
       return onPlayToProperty(card.id, card.colors[0]);
     }
-    const now: Partial<Record<CardType, string>> = { [CardType.PassGo]: "passGo", [CardType.Birthday]: "birthday" };
-    if (now[card.type]) {
-      setPlay(null);
-      return onPlayAction({ action: now[card.type], cardId: card.id });
-    }
+    const now: Partial<Record<CardType, string>> = {
+      [CardType.PassGo]: "passGo", [CardType.Birthday]: "birthday", [CardType.PassGoGoGo]: "passGoGoGo", [CardType.GoAgain]: "goAgain",
+    };
+    if (now[card.type]) return act({ action: now[card.type], cardId: card.id });
     if (card.type === CardType.PropertyWildcard) return setSheet({ key: turnKey, card, kind: "play" });
     if (!me) return;
     const targets = targetsFor(card, state, me);
     // Dropped on the table without being picked first.
     const current = picked?.id === card.id && inPlay ? inPlay : { ...look(card), stage: isRent(card) ? "look" as const : "aim" as const };
     const aim = current.aim;
-    const payload = aimPayload(card, aim, targets);
-    if (payload && (current.stage === "aim" || !needsOf(card).includes("player") || targets.players.length === 1) && picked?.id === card.id) return send(current, payload);
+    const needs = needsOf(card, state);
+    const payload = aimPayload(card, aim, targets, state);
+    if (payload && (current.stage === "aim" || !needs.includes("player") || targets.players.length === 1) && picked?.id === card.id) return send(current, payload);
     setPlay({ ...current, stage: picked?.id === card.id ? "aim" : current.stage });
     // Start at a house where there is something to choose.
-    const useful = (p: ClientPlayer) => (needsOf(card).includes("theirs") ? targets.cards : needsOf(card).includes("theirSet") ? targets.sets : targets.players.map((player) => ({ player }))).some((o) => o.player.id === p.id);
-    if (needsOf(card).some((n) => n === "theirs" || n === "theirSet" || n === "player") && !inFront.some(useful)) {
+    const useful = (p: ClientPlayer) => (needs.includes("theirs") ? targets.cards : needs.includes("theirSet") ? targets.sets : targets.players.map((player) => ({ player }))).some((o) => o.player.id === p.id);
+    if (needs.some((n) => n === "theirs" || n === "theirSet" || n === "player") && !inFront.some(useful)) {
       const seat = others.findIndex(useful);
       if (seat >= 0) houses.jump(seat, others.length, across);
     }
   };
 
-  const look = (card: Card): Play => {
-    const targets = me && targetsFor(card, state, me);
-    const aim = me && targets ? presetAim(card, targets) : {};
-    return { key: turnKey, id: card.id, stage: "look", aim: isRent(card) ? { ...aim, color: aim.color ?? targets?.rents[0]?.color } : aim, doublers: [] };
+  const act = (payload: Record<string, unknown>) => {
+    setPlay(null);
+    if (received && payload.cardId === received.card.id) onUseReceived?.(payload);
+    else onPlayAction(payload);
   };
-
   const send = (from: Play, payload: Record<string, unknown>) => {
     from.doublers.forEach((id) => onPlayAction({ action: "doubleTheRent", cardId: id }));
-    onPlayAction(payload);
-    setPlay(null);
+    act(payload);
   };
+  /** From choosing back to the card itself. */
+  const stepBack = () => setPlay((p) => p && { ...p, stage: "look" });
 
   const tapCard = (card: Card) => {
+    if (received) return refuse(card, fmt(m.receivedFrom, { name: nameOf(received.fromPlayerId) }));
     if (discarding) {
       const ids = chosen.includes(card.id)
         ? chosen.filter((id) => id !== card.id)
@@ -281,7 +314,8 @@ function LiveTable({
   };
   const discard = () => {
     onDiscardCards(chosen);
-    onEndTurn();
+    // After Go Again the next turn starts by itself, and must not be ended.
+    if (!turn?.goAgain) onEndTurn();
     setTrash(null);
   };
 
@@ -292,6 +326,7 @@ function LiveTable({
       return;
     }
     const reason = blocked(card);
+    if (spec.kind === "new-set" && card.type === CardType.Shack) return playCard(card);
     if (spec.kind === "bank") {
       if (!isMyTurn || busy || left === 0) return refuse(card, reason ?? x.notYourTurn);
       if (isProperty(card)) return refuse(card, x.noBankProperty);
@@ -323,17 +358,21 @@ function LiveTable({
     onDragEnd: () => setDragging(null),
   });
   const dragCard = (e: PointerEvent, card: Card) => {
-    if (canAct && !discarding) handDrag.startDrag(e, card);
+    if (canAct && !discarding && !debts.length) handDrag.startDrag(e, card);
   };
 
   // Whose move is it?
-  const nameOf = (id: string) => state.players.find((p) => p.id === id)?.name ?? t.prompts.someone;
-  const waitingOn = pending ? state.players.filter((p) => mustAnswer(pending, p.id)).map((p) => p.id) : assignments.map((a) => a.playerId);
+  const waitingOn = pending ? state.players.filter((p) => mustAnswer(pending, p.id)).map((p) => p.id) : handedOver ? [handedOver.playerId] : assignments.map((a) => a.playerId);
+  // And for what the others are waiting.
+  const why = pending ? fmt(m.plays, { name: nameOf(pending.sourcePlayerId), card: text.type(cardOf(pending)) })
+    : handedOver ? fmt(m.waitReceived, { from: nameOf(handedOver.fromPlayerId) }) : assignments.length ? m.waitColor : "";
   const iMustAnswer = !!pending && !!me && mustAnswer(pending, me.id) !== null;
   let view: TurnView;
   if (iMustAnswer) view = { kind: "answer", title: answerTitle(state, me.id, text) };
-  else if (busy && waitingOn.length > 0) view = { kind: "waiting", names: waitingOn.map(nameOf) };
+  else if (received) view = { kind: "answer", title: fmt(m.receivedFrom, { name: nameOf(received.fromPlayerId) }) };
+  else if (busy && waitingOn.length > 0) view = { kind: "waiting", names: waitingOn.map(nameOf), why };
   else if (!isMyTurn) view = { kind: "theirs", name: nameOf(turn?.playerId ?? "") };
+  else if (debts.length > 0) view = { kind: "repay", names: debts.map(nameOf), left, total: settings.movesPerTurn };
   else if (discarding) view = { kind: "discard", excess, chosen: chosen.length, left };
   else if (excess > 0) view = { kind: "over", left, total: settings.movesPerTurn, count: hand.length, max: settings.maxHandSize };
   else view = { kind: "mine", left, total: settings.movesPerTurn };
@@ -345,7 +384,7 @@ function LiveTable({
 
   // The house in front goes to whoever is playing, but never while this
   // player is touching, choosing or paying, nor after they chose a house.
-  const occupied = !!picked || !!sheetCard || !!looking || iMustAnswer || !!myAssignment || showMenu || showLog || !!modal;
+  const occupied = !!picked || !!chipsOf || !!sheetCard || !!looking || iMustAnswer || !!myAssignment || showMenu || showLog || !!modal;
   const actor = others.findIndex((p) => p.id === (pending && pending.sourcePlayerId !== playerId ? pending.sourcePlayerId : turn?.playerId));
   const turnMark = `${turn?.playerId}:${state.events.filter((e) => e.kind === "turnStarted").at(-1)?.id ?? 0}`;
   useEffect(() => {
@@ -359,7 +398,7 @@ function LiveTable({
   const handWidth = handSpan - 20;
   const lotWidth = lotSpan - 20;
   const lotTrim = LOT_HEAD + LOT_PAD;
-  const steadyRoad = ROAD + (wide ? 0 : view.kind === "over" ? (low ? (side ? 26 : 34) : ROAD_MORE) : view.kind === "discard" ? ROAD_MORE : 0);
+  const steadyRoad = ROAD + (wide ? 0 : view.kind === "over" || view.kind === "repay" ? (low ? (side ? 26 : 34) : ROAD_MORE) : view.kind === "discard" ? ROAD_MORE : 0);
   // A receipt gets its row from the hand alone, so for those few seconds
   // nobody's cards move or fold.
   const road = wide || !receipt || view.kind === "discard" ? steadyRoad : Math.max(steadyRoad, ROAD + (side && low ? 40 : ROAD_MORE));
@@ -411,12 +450,14 @@ function LiveTable({
 
   // Picking a target happens on the real cards.
   const targets = picked && me ? targetsFor(picked, state, me) : null;
-  const aiming = inPlay?.stage === "aim" && picked && targets ? { card: picked, targets, needs: needsOf(picked) } : null;
+  const aiming = inPlay?.stage === "aim" && picked && targets ? { card: picked, targets, needs: needsOf(picked, state) } : null;
+  // These ask in a sheet of their own.
+  const asking = aiming?.needs.includes("picks") ? "picks" : aiming?.needs.includes("anyColor") ? "color" : null;
   const front = inFront[0];
   const aim: Aim = aiming?.needs.includes("player") && !inPlay?.aim.player
     ? { ...inPlay?.aim, player: across === 1 && aiming.targets.players.some((p) => p.id === front?.id) ? front?.id : undefined }
     : (inPlay?.aim ?? {});
-  const payload = aiming ? aimPayload(aiming.card, aim, aiming.targets) : null;
+  const payload = aiming ? aimPayload(aiming.card, aim, aiming.targets, state) : null;
   const setAim = (change: Aim) => setPlay((p) => p && { ...p, aim: { ...p.aim, ...change } });
   const pickFor = (p: ClientPlayer): Picking | undefined => {
     if (!aiming) return undefined;
@@ -445,7 +486,7 @@ function LiveTable({
     card: (c) => aiming.targets.myCards.some((o) => o.id === c.id), chosen: new Set(aim.mine ? [aim.mine] : []), onCard: (c) => setAim({ mine: c.id }), why: () => x.safeSet,
   } : aiming?.needs.includes("mySet") ? {
     set: (s) => aiming.targets.mySets.includes(s), chosen: new Set(aim.color ? [`set:${aim.color}`] : []), onSet: (s) => setAim({ color: s.color }),
-    why: (s) => (isSetComplete(s) ? x.fullSet : x.notFull),
+    why: (s) => (aiming.card.type === CardType.Shack ? (s.shack ? m.hasShack : x.noTake) : isSetComplete(s) ? x.fullSet : x.notFull),
   } : undefined;
   const cardNamed = (id?: string) => {
     const card = state.players.flatMap((p) => p.properties.flatMap((s) => s.cards)).find((c) => c.id === id);
@@ -456,10 +497,13 @@ function LiveTable({
   if (aiming) {
     const type = aiming.card.type;
     const v = { name: nameOf(aim.player ?? ""), card: type === CardType.DealBreaker ? text.color(aim.color ?? PropertyColor.Unassigned) : cardNamed(aim.theirs), mine: cardNamed(aim.mine) };
-    help = aiming.needs.includes("mine") && !aim.mine ? x.aimMine : aiming.needs.includes("theirs") ? (rich ? x.tapCard : x.aimCard) : aiming.needs.includes("theirSet") ? (rich ? x.tapSet : x.aimSet) : aiming.needs.includes("mySet") ? x.helpBuild : across > 1 ? x.tapPlayer : x.aimPlayer;
+    const toPay = type === CardType.DebtCollector || type === CardType.RentWild || type === CardType.Yoink;
+    help = type === CardType.ToughLuck ? m.aimTough : type === CardType.Shack ? m.aimShack : aiming.needs.includes("player") && !toPay ? m.aimAny : aiming.needs.includes("mine") && !aim.mine ? x.aimMine : aiming.needs.includes("theirs") ? (rich ? x.tapCard : x.aimCard) : aiming.needs.includes("theirSet") ? (rich ? x.tapSet : x.aimSet) : aiming.needs.includes("mySet") ? x.helpBuild : across > 1 ? x.tapPlayer : x.aimPlayer;
     if (payload) {
       confirm = type === CardType.SlyDeal || type === CardType.DealBreaker ? fmt(x.takeIt, v)
         : type === CardType.ForceDeal ? fmt(x.swapIt, v)
+          : type === CardType.Yoink ? fmt(x.chargeWho, { ...v, n: 10 })
+          : aiming.needs.includes("player") && !toPay ? fmt(m.playOn, v)
           : type === CardType.DebtCollector ? fmt(x.chargeWho, { ...v, n: 5 })
             : type === CardType.RentWild && inPlay ? fmt(x.chargeWho, { ...v, n: rentNow(state, aiming.targets, inPlay) }) : x.play;
     }
@@ -482,7 +526,7 @@ function LiveTable({
     >
       <div className="t-street">
         {!rich && <HouseRow state={state} players={others} shown={inFront.map((p) => p.id)} joined={across === 1} delivery={delivery} onGo={(seat) => houses.jump(seat, others.length, across)} />}
-        <Houses state={state} players={others} view={houses} across={across} low={low} rich={rich} delivery={delivery} fresh={fresh} pickFor={aiming ? pickFor : undefined} chooseFor={aiming ? chooseFor : undefined} onOpen={openCards} />
+        <Houses state={state} players={others} view={houses} across={across} low={low} rich={rich} delivery={delivery} fresh={fresh} pickFor={aiming ? pickFor : undefined} chooseFor={aiming ? chooseFor : undefined} onOpen={openCards} onChips={isNoMercy(settings) ? (p) => setChipsOf(p.id) : undefined} />
       </div>
 
       <div className="t-road on-lot" style={{ height: road, "--road-h": `${road}px` } as React.CSSProperties} data-low={(side && low) || undefined}><div className="road-in">
@@ -498,9 +542,10 @@ function LiveTable({
       {me && (
         <section className="t-lot on-lot" aria-label={x.yourSide} style={{ height: lotHeight }}>
           <h2 className="lot-head" style={{ height: LOT_HEAD }}>
-            <FitText font="--font-sign" align="start" width={lotWidth * 0.28} height={LOT_HEAD - 3} max={18} maxLines={1}>{x.yourSide}</FitText>
-            {logButton(lotWidth * 0.4)}
-            <FitText font="--font-ui" align="end" width={lotWidth * 0.28} height={LOT_HEAD - 3} max={14} maxLines={1}>{fmt(x.setsProgress, { n: completeSetCount(me, settings.allowDuplicateSets), max: settings.setsToWin })}</FitText>
+            <FitText font="--font-sign" align="start" width={lotWidth * (me.debtChips ? 0.22 : 0.28)} height={LOT_HEAD - 3} max={18} maxLines={1}>{x.yourSide}</FitText>
+            {logButton(lotWidth * (me.debtChips ? 0.3 : 0.4))}
+            <Chips state={state} player={me} size={19} onOpen={() => setChipsOf(me.id)} />
+            <FitText font="--font-ui" align="end" width={lotWidth * (me.debtChips ? 0.22 : 0.28)} height={LOT_HEAD - 3} max={14} maxLines={1}>{fmt(x.setsProgress, { n: completeSetCount(me, settings.allowDuplicateSets), max: settings.setsToWin })}</FitText>
           </h2>
           <div className="lot-cards">
             <Holdings
@@ -519,19 +564,25 @@ function LiveTable({
             cards={hand} rack={rack} width={handWidth} selected={new Set(discarding ? chosen : [])} picked={picked?.id ?? null} quiet={!canAct} spent={canAct && left === 0 && !discarding}
             nopeId={nope} onPick={tapCard} onDragCard={dragCard}
           />
-          {picked && inPlay && targets && !sheetCard && (
+          {picked && inPlay && targets && !sheetCard && !asking && (
             <PickPanel
               card={picked} state={state} me={me} play={inPlay} targets={targets} reason={blocked(picked)} width={root.height < 700 ? 72 : root.width > 600 ? 116 : 84} minHeight={side || wide ? undefined : lotHeight}
-              canBank={isMyTurn && !busy && left > 0 && !isProperty(picked) && picked.value > 0} help={help} confirm={confirm}
+              canBank={(!!received || (isMyTurn && !busy && left > 0)) && !isProperty(picked) && picked.value > 0} help={help} confirm={confirm}
               onChange={(change) => setPlay((p) => p && { ...p, ...change, doublers: (change.doublers ?? p.doublers).slice(0, doublersFor(state, me).length) })}
-              onPlay={() => (aiming ? payload && send(inPlay, payload) : playCard(picked))} onBank={() => bank(picked)} onEndTurn={canAct && left === 0 ? endTurn : undefined} onClose={() => setPlay(null)}
+              onPlay={() => (aiming ? payload && send(inPlay, payload) : playCard(picked))} onBank={() => bank(picked)} onEndTurn={canAct && left === 0 ? endTurn : undefined} onClose={received && inPlay.stage === "look" ? undefined : () => setPlay(null)}
+              received={received && inPlay.stage === "look" ? nameOf(received.fromPlayerId) : undefined}
+              repay={inPlay.stage === "repay" ? { holders: state.players.filter((p) => debts.includes(p.id)), to: repayTo, onTo: (id) => setAim({ player: id }), onGive: () => { setPlay(null); onRepayDebt?.(repayTo, picked.id); } } : undefined}
             />
           )}
         </section>
       )}
 
+      {picked && inPlay && asking && targets && me && (asking === "picks"
+        ? <PicksSheet key={picked.id} card={picked} state={state} targets={targets} onClose={stepBack} onDone={(picks) => act({ action: picked.type, cardId: picked.id, picks })} />
+        : <AnyColorSheet key={picked.id} card={picked} me={me} targets={targets} onClose={stepBack} onDone={(color) => act({ action: "superSlyDeal", cardId: picked.id, color })} />)}
+      {chipsOf && state.players.some((p) => p.id === chipsOf) && <ChipsSheet state={state} player={state.players.find((p) => p.id === chipsOf)!} onClose={() => setChipsOf(null)} />}
       {me && iMustAnswer && (
-        <ResponseSheet key={answerKey} state={state} me={me} seconds={seconds} onPay={onPayWithCards} onAccept={onAcceptAction} onSayNo={onJustSayNo} />
+        <ResponseSheet key={answerKey} state={state} me={me} seconds={seconds} onPay={onPayWithCards} onAccept={onAcceptAction} onSayNo={onJustSayNo} onGiveAway={onGiveAway} />
       )}
       {me && myAssignment && !iMustAnswer && onAssignReceivedWildcard && (
         <Sheet title={t.game.assignWildcardColor}>

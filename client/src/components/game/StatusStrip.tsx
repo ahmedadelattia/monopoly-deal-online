@@ -19,10 +19,12 @@ export const Clock = ({ seconds }: { seconds: number }) => (
 );
 
 export type TurnView =
-  | { kind: "waiting"; names: string[] }
+  | { kind: "waiting"; names: string[]; why?: string }
   /** It is this person who owes an answer. */
   | { kind: "answer"; title: string }
   | { kind: "theirs"; name: string }
+  /** A card has to be given away before anything else. */
+  | { kind: "repay"; names: string[]; left: number; total: number }
   | { kind: "mine"; left: number; total: number }
   | { kind: "over"; left: number; total: number; count: number; max: number }
   | { kind: "discard"; excess: number; chosen: number; left: number };
@@ -62,7 +64,15 @@ export function StatusStrip({ view, width, seconds, multiplier, badge, more, inl
   let pips: ReactNode = null;
   let main: { label: string; act: () => void; off?: boolean; next?: boolean } | null = null;
 
-  if (view.kind === "waiting") title = fmt(x.waitingFor, { names: view.names.join(comma()) });
+  if (view.kind === "waiting") {
+    title = fmt(x.waitingFor, { names: view.names.join(comma()) });
+    detail = view.why || detail;
+  } else if (view.kind === "repay") {
+    title = fmt(t.modes.repayTitle, { names: view.names.join(comma()) });
+    detail = playsText(view.left);
+    pips = <Plays left={view.left} total={view.total} />;
+    hint = t.modes.repayHint;
+  }
   else if (view.kind === "answer") title = view.title;
   else if (view.kind === "theirs") title = fmt(x.isPlaying, { name: view.name });
   else if (view.kind === "discard") {

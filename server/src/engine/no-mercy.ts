@@ -762,6 +762,7 @@ export class NoMercyRules {
         }
         const doubled = DOUBLE_RENTS.includes(card.type);
         return () => {
+          const parts = this.engine.rentParts(player, color, doubled ? 2 : 1);
           const amount =
             this.engine.calculateRent(player, color) * (doubled ? 2 : 1);
           this.engine.record(state, {
@@ -769,11 +770,13 @@ export class NoMercyRules {
             actorId: player.id,
             color,
             amount,
+            parts,
             ...(doubled ? { doubled } : {}),
           });
           start("rent", this.present(state, player), {
             amount,
             color,
+            parts,
             ...(doubled ? { doubled } : {}),
           });
         };

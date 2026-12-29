@@ -1,9 +1,9 @@
-import type { Translations } from "./index";
+import type { BaseTranslations } from "./index";
 
 // Indonesian. Standard Indonesian with the loanwords players already use
 // (kartu, bank, hotel). Card names describe the effect rather than
 // transliterating the English.
-export const id: Translations = {
+export const id: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
     subtitle: "Permainan kartu online",

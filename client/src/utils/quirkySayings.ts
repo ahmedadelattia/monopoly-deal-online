@@ -200,10 +200,10 @@ export function getQuirkySaying(
 
   const playerType = getPlayerType(sourceName);
 
-  const sayings: Record<
+  const sayings: Partial<Record<
     PendingAction["type"],
     Record<"socialist" | "capitalist" | "neutral", string[]>
-  > = {
+  >> = {
     rent: {
       socialist: [
         `Comrade ${sourceName} requires a contribution to the state fund!`,
@@ -368,6 +368,7 @@ export function getQuirkySaying(
     },
   };
 
-  const options = sayings[actionType][playerType];
+  const options = sayings[actionType]?.[playerType];
+  if (!options) return null;
   return options[Math.floor(Math.random() * options.length)];
 }

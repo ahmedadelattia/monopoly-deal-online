@@ -5,17 +5,25 @@ import {
   getPropertyColorLabel,
   getPropertyName,
   isRainbowWildcard as isRainbow,
+  isNoMercy,
   type Card,
+  type GameSettings,
 } from "../types/game";
-import { useI18n, type Translations } from "../i18n";
+import { useI18n, type NoMercyCard, type Translations } from "../i18n";
 import { fmt, capitalize } from "../i18n/format";
 import { useGameStore } from "../hooks/useGameStore";
 
 export { isRainbow };
 export const isProperty = (card: Card) =>
   card.type === CardType.Property || card.type === CardType.PropertyWildcard;
+/** Rent that already counts double. Only in No Mercy. */
+export const isDoubleRent = (card: Card) =>
+  card.type === CardType.DoubleRentDual || card.type === CardType.DoubleRentWild;
 export const isRent = (card: Card) =>
-  card.type === CardType.RentDual || card.type === CardType.RentWild;
+  card.type === CardType.RentDual || card.type === CardType.RentWild || isDoubleRent(card);
+/** Rent for the two colours printed on the card, and not for any. */
+export const isDual = (card: Card) =>
+  card.type === CardType.RentDual || card.type === CardType.DoubleRentDual;
 
 /** Every name and sentence about a card, in the current language and theme. */
 export function cardText(t: Translations, soc: boolean) {
@@ -51,12 +59,13 @@ export function cardText(t: Translations, soc: boolean) {
     if (card.type === CardType.PropertyWildcard) {
       return isRainbow(card) ? type(card.type) : colors(card);
     }
-    if (card.type === CardType.RentDual) return `${type(card.type)}: ${colors(card)}`;
+    if (isDual(card)) return `${type(card.type)}: ${colors(card)}`;
     return type(card.type);
   };
 
-  const describe = (card: Card): string => {
+  const describe = (card: Card, settings?: GameSettings): string => {
     const b = t.rulesBody;
+    if (settings && isNoMercy(settings) && card.type === CardType.RentWild) return t.modes.descRentAll;
     switch (card.type) {
       case CardType.Money: return t.table.descMoney;
       case CardType.Property:
@@ -75,7 +84,7 @@ export function cardText(t: Translations, soc: boolean) {
       case CardType.DoubleTheRent: return rule(b.cardDoubleRent);
       case CardType.House: return t.table.descHouse;
       case CardType.Hotel: return t.table.descHotel;
-      default: return "";
+      default: return t.modes.desc[card.type as NoMercyCard] ?? "";
     }
   };
 
@@ -94,7 +103,7 @@ export function cardText(t: Translations, soc: boolean) {
       case CardType.House: return "+3M";
       case CardType.Hotel: return "+4M";
       case CardType.DoubleTheRent: return "×2";
-      default: return "";
+      default: return t.modes.faces[card.type as NoMercyCard] ?? "";
     }
   };
   return { t, soc, color, type, colors, words, vars, rule, name, describe, face };

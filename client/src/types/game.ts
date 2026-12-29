@@ -1,4 +1,4 @@
-import type { Translations, CardTypeLabels } from "../i18n";
+import type { Translations, CardTypeLabels, NoMercyCard } from "../i18n";
 
 export const PropertyColor = {
   Brown: "brown",
@@ -32,6 +32,21 @@ export const CardType = {
   DoubleTheRent: "doubleTheRent",
   House: "house",
   Hotel: "hotel",
+  // No Mercy only
+  DoubleRentDual: "doubleRentDual",
+  DoubleRentWild: "doubleRentWild",
+  ForcedDebt: "forcedDebt",
+  GoAgain: "goAgain",
+  Heist: "heist",
+  MarketCrash: "marketCrash",
+  PassGoGoGo: "passGoGoGo",
+  Repossession: "repossession",
+  Shack: "shack",
+  SuperSlyDeal: "superSlyDeal",
+  TaxCollector: "taxCollector",
+  ToughLuck: "toughLuck",
+  UnfairTrade: "unfairTrade",
+  Yoink: "yoink",
 } as const;
 
 export type CardType = (typeof CardType)[keyof typeof CardType];
@@ -44,7 +59,12 @@ export interface Card {
   colors?: PropertyColor[];
 }
 
+/** Which deck and rules a room plays. */
+export type GameMode = "house" | "noMercy";
+
 export interface GameSettings {
+  /** Missing means "house". */
+  mode?: GameMode;
   maxHandSize: number;
   turnTimer: number;
   allowDuplicateSets: boolean;
@@ -57,6 +77,7 @@ export interface GameSettings {
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
+  mode: "house",
   maxHandSize: 7,
   turnTimer: 30,
   allowDuplicateSets: true,
@@ -67,6 +88,25 @@ export const DEFAULT_SETTINGS: GameSettings = {
   requireHouseBeforeHotel: true,
   drawCardsPerTurn: 2,
 };
+
+/** What a Shack adds to the rent, before any doubling. */
+export const SHACK_RENT = 5;
+
+/** The rules No Mercy brings along. The host cannot change these; the turn
+ *  timer, the bots' speed and who can see the room stay free. */
+export const NO_MERCY_SETTINGS = {
+  mode: "noMercy",
+  maxHandSize: 7,
+  allowDuplicateSets: false,
+  wildcardFlipCountsAsMove: false,
+  movesPerTurn: 3,
+  setsToWin: 3,
+  drawCardsPerTurn: 2,
+  requireHouseBeforeHotel: true,
+} as const satisfies Partial<GameSettings>;
+
+export const isNoMercy = (settings: Pick<GameSettings, "mode">) => settings.mode === "noMercy";
+export const maxPlayersFor = (settings: Pick<GameSettings, "mode">) => (isNoMercy(settings) ? 5 : 6);
 
 export interface SettingsRuleSet {
   id: string;
@@ -110,6 +150,7 @@ export const BUILT_IN_RULE_SETS: SettingsRuleSet[] = [
     id: "crazy",
     name: "Crazy",
     settings: {
+      mode: "house",
       maxHandSize: 999,
       turnTimer: 30,
       allowDuplicateSets: false,
@@ -120,6 +161,12 @@ export const BUILT_IN_RULE_SETS: SettingsRuleSet[] = [
       requireHouseBeforeHotel: false,
       drawCardsPerTurn: 5,
     },
+    builtIn: true,
+  },
+  {
+    id: "noMercy",
+    name: "No Mercy",
+    settings: { ...DEFAULT_SETTINGS, ...NO_MERCY_SETTINGS },
     builtIn: true,
   },
 ];
@@ -141,6 +188,10 @@ export function settingsMatchRuleSet(
   settings: GameSettings,
   ruleSet: SettingsRuleSet,
 ): boolean {
+  // No Mercy stays No Mercy at any speed.
+  if (isNoMercy(settings) || isNoMercy(ruleSet.settings)) {
+    return isNoMercy(settings) && isNoMercy(ruleSet.settings);
+  }
   const keys: (keyof GameSettings)[] = [
     "maxHandSize",
     "turnTimer",
@@ -160,6 +211,8 @@ export interface PropertySet {
   cards: Card[];
   house: Card | null;
   hotel: Card | null;
+  /** No Mercy's only building. It may stand on an unfinished group. */
+  shack?: Card | null;
 }
 
 export interface ClientPlayer {
@@ -172,6 +225,9 @@ export interface ClientPlayer {
   hand?: Card[];
   isBot?: boolean;
   isHost: boolean;
+  /** No Mercy: who holds each of this player's own debt chips, or null while
+   *  they still have it themselves. */
+  debtChips?: (string | null)[];
 }
 
 export const GamePhase = {
@@ -200,6 +256,32 @@ export interface JustSayNoChain {
   depth: number;
 }
 
+/** How a rent came about. */
+export interface RentParts {
+  base: number;
+  house?: number;
+  hotel?: number;
+  shack?: number;
+  /** 2 when doubled, 4 when doubled twice. */
+  times?: number;
+}
+
+/** What a card counts as for Tough Luck. */
+export type CardCategory = "property" | "money" | "action";
+export const CATEGORIES: CardCategory[] = ["property", "money", "action"];
+export function cardCategory(card: Card): CardCategory {
+  if (card.type === CardType.Money) return "money";
+  return card.type === CardType.Property || card.type === CardType.PropertyWildcard ? "property" : "action";
+}
+
+/** A card that repaid a debt. Its new owner banks or plays it at once. */
+export interface ReceivedCard {
+  playerId: string;
+  fromPlayerId: string;
+  card: Card;
+  expiresAt?: number | null;
+}
+
 export interface PendingAction {
   type:
     | "rent"
@@ -207,7 +289,19 @@ export interface PendingAction {
     | "birthday"
     | "slyDeal"
     | "forceDeal"
-    | "dealBreaker";
+    | "dealBreaker"
+    // No Mercy only. All of its rents are "rent".
+    | "yoink"
+    | "forcedDebt"
+    | "heist"
+    | "marketCrash"
+    | "repossession"
+    | "superSlyDeal"
+    | "taxCollector"
+    | "toughLuck"
+    | "unfairTrade";
+  /** Usually whoever's turn it is, but a card that repaid a debt is played by
+   *  its new owner. */
   sourcePlayerId: string;
   targetPlayerIds: string[];
   amount?: number;
@@ -228,7 +322,13 @@ export interface PendingAction {
     sourceCardId?: string;
     targetCardId?: string;
     targetSetColor?: PropertyColor;
+    /** Heist and Market Crash: the card picked from each target. */
+    picks?: Record<string, string>;
+    color?: PropertyColor;
+    category?: CardCategory;
   };
+  doubled?: boolean;
+  parts?: RentParts;
 }
 
 export interface PendingWildcardAssignment {
@@ -257,7 +357,16 @@ export interface GameEvent {
     | "discarded"
     | "drew"
     | "turnStarted"
-    | "won";
+    | "won"
+    // No Mercy only
+    | "debtTaken" // actor holds one of target's chips now
+    | "debtRepaid" // actor gave target a card and has the chip back
+    | "heist"
+    | "marketCrash"
+    | "superSlyDeal"
+    | "toughLuck"
+    | "unfairTrade"
+    | "gaveAway"; // actor gave target cards
   actorId: string;
   targetId?: string;
   /** forceDeal: [taken, given]. */
@@ -265,7 +374,18 @@ export interface GameEvent {
   amount?: number;
   owed?: number;
   color?: PropertyColor;
-  reason?: "rent" | "debtCollector" | "birthday";
+  reason?: "rent" | "debtCollector" | "birthday" | "yoink" | "forcedDebt" | "repossession" | "taxCollector";
+  /** unfairTrade: what the target got. */
+  cardsBack?: Card[];
+  category?: CardCategory;
+  /** On a payment: it fell short and cost a debt chip. */
+  debt?: boolean;
+  /** On a payment: Shacks that went along with a property, not counted. */
+  along?: Card[];
+  doubled?: boolean;
+  parts?: RentParts;
+  /** The card came from a repaid debt. */
+  received?: boolean;
 }
 
 export interface TurnState {
@@ -278,6 +398,10 @@ export interface TurnState {
   rentMultiplier: number;
   expiresAt: number | null;
   pausedTimeLeft: number | null;
+  receivedCard?: ReceivedCard | null;
+  /** Which of the player's own chips fell due this turn. */
+  debtsDue?: number[];
+  goAgain?: boolean;
 }
 
 export interface ClientGameState {
@@ -315,6 +439,7 @@ export interface PublicRoomSummary {
   joinable: boolean;
   settings: Pick<
     GameSettings,
+    | "mode"
     | "turnTimer"
     | "movesPerTurn"
     | "setsToWin"
@@ -470,6 +595,20 @@ export const CARD_TYPE_LABEL: Record<CardType, string> = {
   [CardType.DoubleTheRent]: "Double Rent",
   [CardType.House]: "House",
   [CardType.Hotel]: "Hotel",
+  [CardType.DoubleRentDual]: "Double Rent",
+  [CardType.DoubleRentWild]: "Wild Double Rent",
+  [CardType.ForcedDebt]: "Forced Debt",
+  [CardType.GoAgain]: "Go Again",
+  [CardType.Heist]: "Heist",
+  [CardType.MarketCrash]: "Market Crash",
+  [CardType.PassGoGoGo]: "Pass Go, Go, Go!",
+  [CardType.Repossession]: "Repossession",
+  [CardType.Shack]: "Shack",
+  [CardType.SuperSlyDeal]: "Super Sly Deal",
+  [CardType.TaxCollector]: "Tax Collector",
+  [CardType.ToughLuck]: "Tough Luck",
+  [CardType.UnfairTrade]: "Unfair Trade",
+  [CardType.Yoink]: "Yoink!",
 };
 
 export const SOCIALIST_CARD_TYPE_LABEL: Record<CardType, string> = {
@@ -488,10 +627,24 @@ export const SOCIALIST_CARD_TYPE_LABEL: Record<CardType, string> = {
   [CardType.DoubleTheRent]: "State Surplus",
   [CardType.House]: "Marx Monument",
   [CardType.Hotel]: "Lenin Mausoleum",
+  [CardType.DoubleRentDual]: "Double Levy",
+  [CardType.DoubleRentWild]: "General Double Levy",
+  [CardType.ForcedDebt]: "Forced Loan",
+  [CardType.GoAgain]: "Extra Shift",
+  [CardType.Heist]: "Bank Raid",
+  [CardType.MarketCrash]: "Crisis of Capital",
+  [CardType.PassGoGoGo]: "Record Harvest",
+  [CardType.Repossession]: "Land Reform",
+  [CardType.Shack]: "Communal Hut",
+  [CardType.SuperSlyDeal]: "Mass Requisition",
+  [CardType.TaxCollector]: "Redistribution",
+  [CardType.ToughLuck]: "House Search",
+  [CardType.UnfairTrade]: "Treasury Swap",
+  [CardType.Yoink]: "Emergency Levy",
 };
 
 /** Card-type key → the key used in `Translations["cardTypes"]`. */
-const CARD_TYPE_KEY: Record<CardType, keyof CardTypeLabels> = {
+const CARD_TYPE_KEY: Partial<Record<CardType, keyof CardTypeLabels>> = {
   [CardType.Money]: "money",
   [CardType.Property]: "property",
   [CardType.PropertyWildcard]: "wildProperty",
@@ -516,6 +669,7 @@ export function getCardTypeLabel(
   useSocialistTheme: boolean,
 ): string {
   const key = CARD_TYPE_KEY[type];
+  if (!key) return t.modes[useSocialistTheme ? "socialistCards" : "cards"][type as NoMercyCard];
   return useSocialistTheme ? t.socialist.cardTypes[key] : t.cardTypes[key];
 }
 
@@ -558,6 +712,7 @@ export function isPlayerWaitingForAction(
   if (gameState.turn?.pendingWildcardAssignment?.playerId === playerId) {
     return true;
   }
+  if (gameState.turn?.receivedCard?.playerId === playerId) return true;
 
   const pendingAction = gameState.turn?.pendingAction;
   if (!pendingAction) return false;
@@ -619,6 +774,7 @@ export function calculateRent(set: PropertySet): number {
     if (set.house) rent += 3;
     if (set.hotel) rent += 4;
   }
+  if (set.shack) rent += SHACK_RENT;
 
   return rent;
 }

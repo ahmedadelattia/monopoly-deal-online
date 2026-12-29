@@ -1,9 +1,9 @@
-import type { Translations } from "./index";
+import type { BaseTranslations } from "./index";
 
 // Arabic (right-to-left). Modern Standard Arabic, kept plain enough to read
 // naturally across dialects. Card names describe what the card does rather
 // than transliterating the English.
-export const ar: Translations = {
+export const ar: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
     subtitle: "لعبة الورق على الإنترنت",

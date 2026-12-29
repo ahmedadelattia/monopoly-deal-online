@@ -1,9 +1,9 @@
-import type { Translations } from "./index";
+import type { BaseTranslations } from "./index";
 
 // Filipino. Written the way Filipino players actually talk about card games —
 // Taglish where that is the natural register (kard, bangko, diskarte), full
 // Filipino for the game concepts (upa, ari-arian, buong set).
-export const fil: Translations = {
+export const fil: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
     subtitle: "Ang online card game",

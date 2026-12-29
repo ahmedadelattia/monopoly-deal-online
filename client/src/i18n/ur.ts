@@ -1,10 +1,10 @@
-import type { Translations } from "./index";
+import type { BaseTranslations } from "./index";
 
 // Urdu (right-to-left). Everyday spoken Urdu with the English loanwords
 // Pakistani players already use for card-game nouns (کارڈ, بینک, ڈیل);
 // action cards are named for what they do. "Pass Go" stays transliterated —
 // GO is a square on the Monopoly board, not a translatable word.
-export const ur: Translations = {
+export const ur: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
     subtitle: "آن لائن کارڈ گیم",

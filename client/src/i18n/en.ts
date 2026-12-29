@@ -1,6 +1,6 @@
-import type { Translations } from "./index";
+import type { BaseTranslations } from "./index";
 
-export const en: Translations = {
+export const en: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
     subtitle: "The online card game",

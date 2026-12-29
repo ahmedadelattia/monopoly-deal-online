@@ -1,9 +1,9 @@
-import type { Translations } from "./index";
+import type { BaseTranslations } from "./index";
 
 // Tamil. Game concepts use the standard Tamil terms (வாடகை, சொத்து,
 // முழு தொகுப்பு, வங்கி); transliteration is reserved for words Tamil
 // speakers actually say in English — கார்டு, வைல்டு கார்டு, ரெயின்போ.
-export const ta: Translations = {
+export const ta: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
     subtitle: "ஆன்லைன் சீட்டு விளையாட்டு",

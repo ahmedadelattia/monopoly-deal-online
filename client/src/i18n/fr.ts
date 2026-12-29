@@ -1,9 +1,9 @@
-import type { Translations } from "./index";
+import type { BaseTranslations } from "./index";
 
 // French. Card names follow the French Monopoly Deal edition's habits:
 // "Passez par la case Départ" is shortened to "Case Départ", and the
 // familiar cards keep names players recognize at the table.
-export const fr: Translations = {
+export const fr: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
     subtitle: "Le jeu de cartes en ligne",

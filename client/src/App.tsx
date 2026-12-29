@@ -709,6 +709,18 @@ function AppMain() {
                   send({ type: "JUST_SAY_NO" });
                 }}
                 onAcceptAction={() => send({ type: "ACCEPT_ACTION" })}
+                onRepayDebt={(holderId, cardId) => {
+                  play("payment");
+                  send({ type: "REPAY_DEBT", payload: { holderId, cardId } });
+                }}
+                onUseReceived={(payload) => {
+                  play(payload ? "actionPlayed" : "cardPlay");
+                  send({ type: "USE_RECEIVED_CARD", payload: payload ? { play: payload } : {} });
+                }}
+                onGiveAway={(payload) => {
+                  play("payment");
+                  send({ type: "GIVE_AWAY", payload });
+                }}
                 onRematch={isHost ? handleRematch : undefined}
                 onReturnToLobby={isHost ? handleReturnToLobby : undefined}
                 onGoHome={handleGoHome}

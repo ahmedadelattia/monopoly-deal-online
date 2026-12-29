@@ -1,10 +1,14 @@
 // What a card still needs before it can be played, and what may be chosen for
 // it. Kept apart from every view, so a sheet, a house or a pile can all ask.
-import { CardType, PropertyColor, type Card, type ClientGameState, type ClientPlayer, type PropertySet } from "../../types/game";
+import { CardType, PropertyColor, isNoMercy, type Card, type CardCategory, type ClientGameState, type ClientPlayer, type PropertySet } from "../../types/game";
 import { calculateRent } from "../../utils/rent-calculator";
+import { isDoubleRent, isDual, isRent } from "../../utils/card-text";
 import { COLORS, buildableSets, fullSets, looseCards, setCards } from "./rules";
+import { shackSets, tableCards, targetsIn } from "./no-mercy";
 
-export type Need = "mine" | "theirs" | "player" | "theirSet" | "mySet" | "rentColor" | "cardColor";
+export type Need = "mine" | "theirs" | "player" | "theirSet" | "mySet" | "rentColor" | "cardColor"
+  /** One card from each of several players, a colour to take from everyone, or a kind of card. */
+  | "picks" | "anyColor" | "category";
 
 export interface Aim {
   /** My card to hand over. */
@@ -13,6 +17,8 @@ export interface Aim {
   theirs?: string;
   player?: string;
   color?: PropertyColor;
+  picks?: Record<string, string>;
+  category?: CardCategory;
 }
 
 const NEEDS: Partial<Record<CardType, Need[]>> = {
@@ -25,8 +31,22 @@ const NEEDS: Partial<Record<CardType, Need[]>> = {
   [CardType.House]: ["mySet"],
   [CardType.Hotel]: ["mySet"],
   [CardType.PropertyWildcard]: ["cardColor"],
+  [CardType.DoubleRentDual]: ["rentColor"],
+  [CardType.DoubleRentWild]: ["rentColor"],
+  [CardType.ForcedDebt]: ["player"],
+  [CardType.Yoink]: ["player"],
+  [CardType.Repossession]: ["player"],
+  [CardType.TaxCollector]: ["player"],
+  [CardType.UnfairTrade]: ["player"],
+  [CardType.ToughLuck]: ["player", "category"],
+  [CardType.Shack]: ["mySet"],
+  [CardType.Heist]: ["picks"],
+  [CardType.MarketCrash]: ["picks"],
+  [CardType.SuperSlyDeal]: ["anyColor"],
 };
-export const needsOf = (card: Card): Need[] => NEEDS[card.type] ?? [];
+/** In No Mercy every rent card charges everybody. */
+export const needsOf = (card: Card, state: ClientGameState): Need[] =>
+  card.type === CardType.RentWild && isNoMercy(state.settings) ? ["rentColor"] : (NEEDS[card.type] ?? []);
 
 export interface Targets {
   players: ClientPlayer[];
@@ -35,28 +55,34 @@ export interface Targets {
   myCards: Card[];
   sets: { player: ClientPlayer; sets: PropertySet[] }[];
   mySets: PropertySet[];
+  /** Cards to pick one of, by owner. */
+  piles: { player: ClientPlayer; cards: Card[] }[];
   /** Colours rent can be asked for, dearest first. */
   rents: { color: PropertyColor; rent: number }[];
 }
 
 export function targetsFor(card: Card, state: ClientGameState, me: ClientPlayer): Targets {
-  const players = state.players.filter((p) => p.id !== me.id && p.connected !== false);
+  const house = !isNoMercy(state.settings);
+  const everyone = state.players.filter((p) => p.id !== me.id && p.connected !== false);
+  const players = house ? everyone : targetsIn(card, state, me).filter((p) => p !== me);
+  const factor = isDoubleRent(card) ? 2 : 1;
   return {
     players,
     cards: players.map((player) => ({ player, cards: looseCards(player) })).filter((x) => x.cards.length > 0),
     myCards: looseCards(me),
     sets: players.map((player) => ({ player, sets: fullSets(player) })).filter((x) => x.sets.length > 0),
-    mySets: buildableSets(me, card.type, state.settings),
-    rents: (card.type === CardType.RentWild ? COLORS : (card.colors ?? []))
-      .map((color) => ({ color, rent: calculateRent(me, color) }))
+    mySets: card.type === CardType.Shack ? shackSets(me) : buildableSets(me, card.type, state.settings),
+    piles: players.map((player) => ({ player, cards: card.type === CardType.Heist ? [...player.bank].sort((a, b) => b.value - a.value) : tableCards(player) })),
+    rents: (isRent(card) && !isDual(card) ? COLORS : (card.colors ?? []))
+      .map((color) => ({ color, rent: calculateRent(me, color) * factor }))
       .filter((o) => o.rent > 0)
       .sort((a, b) => b.rent - a.rent),
   };
 }
 
 /** The only possible answers, filled in so nobody has to tap them. */
-export function presetAim(card: Card, t: Targets): Aim {
-  const needs = needsOf(card);
+export function presetAim(card: Card, t: Targets, state: ClientGameState): Aim {
+  const needs = needsOf(card, state);
   return {
     player: needs.includes("player") && t.players.length === 1 ? t.players[0].id : undefined,
     color: needs.includes("rentColor") && t.rents.length === 1 ? t.rents[0].color
@@ -65,8 +91,12 @@ export function presetAim(card: Card, t: Targets): Aim {
 }
 
 /** The message for the server, or null while something is still missing. */
-export function aimPayload(card: Card, aim: Aim, t: Targets): Record<string, unknown> | null {
+export function aimPayload(card: Card, aim: Aim, t: Targets, state: ClientGameState): Record<string, unknown> | null {
   const cardId = card.id;
+  if (isRent(card) && isNoMercy(state.settings)) {
+    return t.rents.some((r) => r.color === aim.color) ? { action: "rent", cardId, color: aim.color } : null;
+  }
+  const target = t.players.some((p) => p.id === aim.player) ? aim.player : null;
   const owner = t.cards.find((x) => x.cards.some((c) => c.id === aim.theirs))?.player.id;
   switch (card.type) {
     case CardType.SlyDeal:
@@ -88,6 +118,23 @@ export function aimPayload(card: Card, aim: Aim, t: Targets): Record<string, unk
     case CardType.Hotel:
       return t.mySets.some((s) => s.color === aim.color)
         ? { action: card.type === CardType.House ? "house" : "hotel", cardId, setColor: aim.color } : null;
+    case CardType.ForcedDebt:
+    case CardType.Yoink:
+    case CardType.Repossession:
+    case CardType.TaxCollector:
+    case CardType.UnfairTrade:
+      return target ? { action: card.type, cardId, targetPlayerId: target } : null;
+    case CardType.ToughLuck:
+      return target && aim.category ? { action: card.type, cardId, targetPlayerId: target, category: aim.category } : null;
+    case CardType.Shack:
+      return t.mySets.some((s) => s.color === aim.color) ? { action: "shack", cardId, setColor: aim.color } : null;
+    case CardType.Heist:
+    case CardType.MarketCrash: {
+      const picks = Object.fromEntries(t.piles.flatMap(({ player, cards }) => cards.filter((c) => c.id === aim.picks?.[player.id]).map((c) => [player.id, c.id])));
+      return t.piles.length && Object.keys(picks).length === t.piles.length ? { action: card.type, cardId, picks } : null;
+    }
+    case CardType.SuperSlyDeal:
+      return aim.color && t.piles.some((p) => p.cards.some((c) => c.colors?.includes(aim.color!))) ? { action: "superSlyDeal", cardId, color: aim.color } : null;
     default: return null;
   }
 }
@@ -122,7 +169,8 @@ export function payment(me: ClientPlayer, due: number, picked: string[]): Paymen
 export interface Play {
   key: string;
   id: string;
-  stage: "look" | "aim";
+  /** `repay`: it is about to be given away for a debt. */
+  stage: "look" | "aim" | "repay";
   aim: Aim;
   doublers: string[];
 }

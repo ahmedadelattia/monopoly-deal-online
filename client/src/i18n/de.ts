@@ -1,10 +1,10 @@
-import type { Translations } from "./index";
+import type { BaseTranslations } from "./index";
 
 // German. Card names use the German Monopoly Deal wording where it exists
 // ("Zieh ein!", "Nein danke!"), and du-form throughout to match the casual
 // tone of the English copy. Compound nouns are kept short — the compact
 // mobile layout has little room for "Grundstückskartenstapel".
-export const de: Translations = {
+export const de: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
     subtitle: "Das Online-Kartenspiel",

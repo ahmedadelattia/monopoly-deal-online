@@ -1,9 +1,9 @@
-import type { Translations } from "./index";
+import type { BaseTranslations } from "./index";
 
 // Marathi. Same approach as Hindi — everyday spoken Marathi with the
 // English loanwords players already use for card-game nouns, and action
 // cards named for what they do.
-export const mr: Translations = {
+export const mr: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
     subtitle: "ऑनलाइन कार्ड गेम",

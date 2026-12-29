@@ -15,6 +15,10 @@ import { ta } from "./ta";
 import { te } from "./te";
 import { ur } from "./ur";
 import { vi } from "./vi";
+import { modes } from "./modes";
+import type { ModeText, NoMercyCard } from "./modes/types";
+
+export type { ModeText, NoMercyCard };
 
 export type Locale =
   | "en"
@@ -33,7 +37,12 @@ export type Locale =
   | "vi"
   | "id";
 
-export interface Translations {
+export type Translations = BaseTranslations & {
+  /** Game modes, and everything only No Mercy has. */
+  modes: ModeText;
+};
+
+export interface BaseTranslations {
   /** Table states, cards in the tray, and the event log. */
   table: {
     playsLeft: string;
@@ -656,7 +665,7 @@ export interface CardTypeLabels {
   hotel: string;
 }
 
-const translations: Record<Locale, Translations> = {
+const base: Record<Locale, BaseTranslations> = {
   en,
   es,
   hi,
@@ -673,6 +682,10 @@ const translations: Record<Locale, Translations> = {
   vi,
   id,
 };
+
+const translations = Object.fromEntries(
+  Object.entries(base).map(([locale, words]) => [locale, { ...words, modes: modes[locale as Locale] }]),
+) as Record<Locale, Translations>;
 
 /**
  * Picker metadata. Labels are endonyms so a speaker recognizes their own

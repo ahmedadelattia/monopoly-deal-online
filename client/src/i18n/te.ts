@@ -1,9 +1,9 @@
-import type { Translations } from "./index";
+import type { BaseTranslations } from "./index";
 
 // Telugu. Standard Telugu for the game concepts (అద్దె, ఆస్తి, పూర్తి సెట్,
 // బ్యాంకు) with transliteration only for the words Telugu speakers say in
 // English anyway — కార్డు, వైల్డ్ కార్డు, రెయిన్‌బో, డీల్.
-export const te: Translations = {
+export const te: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
     subtitle: "ఆన్‌లైన్ కార్డు ఆట",

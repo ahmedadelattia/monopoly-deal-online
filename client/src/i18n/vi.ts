@@ -1,9 +1,9 @@
-import type { Translations } from "./index";
+import type { BaseTranslations } from "./index";
 
 // Vietnamese. Game concepts use standard Vietnamese (tiền thuê, tài sản,
 // bộ hoàn chỉnh); card names describe the effect so a new player can tell
 // what each one does.
-export const vi: Translations = {
+export const vi: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
     subtitle: "Trò chơi bài trực tuyến",

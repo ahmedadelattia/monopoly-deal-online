@@ -1,11 +1,11 @@
-import type { Translations } from "./index";
+import type { BaseTranslations } from "./index";
 
 // Hindi. Card names use the wording Indian players actually say at the
 // table: common English loanwords stay ("कार्ड", "बैंक", "होटल", "डील"),
 // while the action cards get meaning-first names so a new player can tell
 // what the card does. "Pass Go" stays transliterated — GO is a square on
 // the Monopoly board, not a translatable word.
-export const hi: Translations = {
+export const hi: BaseTranslations = {
   lobby: {
     title: "Monopoly Deal",
     subtitle: "ऑनलाइन कार्ड गेम",
