@@ -13,6 +13,7 @@ import {
   type ClientPlayer,
   type GameEvent,
 } from "../../types/game";
+import { History } from "lucide-react";
 import { useSoundManager, useSoundSettings } from "../../hooks/useSoundManager";
 import { useTurnTimer } from "../../hooks/useTurnTimer";
 import { useGameStore } from "../../hooks/useGameStore";
@@ -28,6 +29,7 @@ import type { TouchDropSpec } from "../../utils/drop-zone";
 import { HouseView } from "../../utils/house-view";
 import { isProperty, isRainbow, isRent, useCardText } from "../../utils/card-text";
 import { fmt } from "../../i18n/format";
+import { textWidth } from "../../utils/fit-text";
 import { DevTools } from "../dev/DevTools";
 import { CreditsModal } from "../common/CreditsModal";
 import { GameRulesModal } from "../common/GameRulesModal";
@@ -35,6 +37,8 @@ import { Sheet } from "../common/Sheet";
 import { GameCard } from "../cards/GameCard";
 import { FitText } from "../cards/FitText";
 import { DeliveryScene } from "./DeliveryScene";
+import { EventLog } from "./EventLog";
+import { ReceiptStrip } from "./ReceiptStrip";
 import { RequestBoard } from "./RequestBoard";
 import { ColorPicker } from "./ColorPicker";
 import { EndGameSummary } from "./EndGameSummary";
@@ -172,6 +176,7 @@ function LiveTable({
   const [nope, setNope] = useState<string | null>(null);
   const [showMenu, setShowMenu] = useState(false);
   const [showDev, setShowDev] = useState(false);
+  const [showLog, setShowLog] = useState(false);
 
   const discarding = canAct && handLimit.isDiscarding;
   // While plays remain, discarding can be called off to play more cards.
@@ -332,13 +337,13 @@ function LiveTable({
   else view = { kind: "mine", left, total: settings.movesPerTurn };
 
   const mySets = me?.properties.filter((s) => s.cards.length > 0) ?? [];
-  const delivery = useDeliveries(state, iMustAnswer);
+  const { delivery, receipt } = useDeliveries(state, iMustAnswer, playerId);
   const resigned = me?.connected === false;
   const answerKey = pending ? `${pending.type}${pending.sourcePlayerId}${openChains(pending).map((c) => c.depth).join()}` : "";
 
   // The house in front goes to whoever is playing, but never while this
   // player is touching, choosing or paying, nor after they chose a house.
-  const occupied = !!picked || !!sheetCard || !!looking || iMustAnswer || !!myAssignment || showMenu || !!modal;
+  const occupied = !!picked || !!sheetCard || !!looking || iMustAnswer || !!myAssignment || showMenu || showLog || !!modal;
   const actor = others.findIndex((p) => p.id === (pending && pending.sourcePlayerId !== playerId ? pending.sourcePlayerId : turn?.playerId));
   const turnMark = `${turn?.playerId}:${state.events.filter((e) => e.kind === "turnStarted").at(-1)?.id ?? 0}`;
   useEffect(() => {
@@ -352,13 +357,16 @@ function LiveTable({
   const handWidth = handSpan - 20;
   const lotWidth = lotSpan - 20;
   const lotTrim = LOT_HEAD + LOT_PAD;
-  const road = ROAD + (wide ? 0 : view.kind === "over" ? (low ? (side ? 26 : 34) : ROAD_MORE) : view.kind === "discard" ? ROAD_MORE : 0);
+  const steadyRoad = ROAD + (wide ? 0 : view.kind === "over" ? (low ? (side ? 26 : 34) : ROAD_MORE) : view.kind === "discard" ? ROAD_MORE : 0);
+  // A receipt gets its row from the hand alone, so for those few seconds
+  // nobody's cards move or fold.
+  const road = wide || !receipt || view.kind === "discard" ? steadyRoad : Math.max(steadyRoad, ROAD + (side && low ? 40 : ROAD_MORE));
   const street = root.width - (side ? nearWidth : 0);
   const fits = (measure: typeof wholeHeight, p: ClientPlayer, width: number, trim: number) =>
     measure(p.properties, p.bank, width, text.name, `${t.common.bank} 10M`) + trim;
   const inHouse = (measure: typeof wholeHeight) => others.map((p) => fits(measure, p, houseRoom(street, others.length, across), houseTrim(low, rich)));
   const onLot = (measure: typeof wholeHeight) => (me ? fits(measure, me, lotWidth, lotTrim) : 0);
-  const above = root.height - road - (side || rich ? 0 : TABS);
+  const above = root.height - (me ? steadyRoad : road) - (side || rich ? 0 : TABS);
   const maxCard = side || wide ? (root.height > 900 ? 176 : 140) : root.width > 600 ? 124 : 100;
   const rackAt = (share: number, tops = false) => rackLayout(hand, handWidth, root.height * share, maxCard, text.name, tops);
   const freeWith = (r: Rack) => above - (me ? r.height + HAND_PAD : 0);
@@ -367,7 +375,7 @@ function LiveTable({
   const tops = inHouse(topsHeight);
   const lotWhole = onLot(wholeHeight);
   const lotTops = onLot(topsHeight);
-  let rack = rackAt(!side ? 0.235 : low && road > ROAD ? 0.29 : 0.36);
+  let rack = rackAt(!side ? 0.235 : low && steadyRoad > ROAD ? 0.29 : 0.36);
   if (wide && me) {
     // Beside each other, my lot and my hand share the height they need.
     const wanted = Math.max(0, ...wholes.filter((h) => h <= above - Math.min(lotWhole, lotTops)), ...tops.filter((h) => h <= above * 0.68));
@@ -380,8 +388,12 @@ function LiveTable({
     // below a full hand, the hand steps back to its tops.
     else if (Math.max(...tops) > freeWith(rack) * 0.57 || lotTops > freeWith(rack) * 0.56) rack = rackAt(0.146, true);
   }
-  const handHeight = me ? rack.height + HAND_PAD : 0;
   const free = wide ? above : freeWith(rack);
+  if (me && road > steadyRoad) {
+    const rest = rack.height - (road - steadyRoad);
+    rack = rackLayout(hand, handWidth, rest, maxCard, text.name, rest < root.height * 0.16);
+  }
+  const handHeight = me ? rack.height + HAND_PAD : 0;
   const lotLeast = Math.min(lotWhole, lotTops);
   const keep = Math.min(free * 0.72, Math.max(...tops, ...wholes.filter((h) => h <= free - lotLeast)));
   const lotRoom = side ? free : Math.max(free * 0.3, Math.min(free - keep, Math.max(free * (wide ? 0.36 : 0.43), lotWhole)));
@@ -454,6 +466,12 @@ function LiveTable({
   const owner = state.players.find((p) => p.id === looking?.owner);
   const inspected = owner ? [...owner.bank, ...owner.properties.flatMap(setCards)].filter((c) => looking?.ids.includes(c.id)) : [];
 
+  const logButton = (width: number) => (
+    <button type="button" className="log-btn" onClick={() => setShowLog(true)}>
+      <History size={16} aria-hidden="true" /><FitText font="--font-ui" weight={600} width={Math.min(width - 24, textWidth(x.log, 14) + 6)} height={LOT_HEAD - 3} max={14} min={10} maxLines={1}>{x.log}</FitText>
+    </button>
+  );
+
   return (
     <main
       ref={rootRef} className="table-root h-dynamic-screen no-text-select" data-arrange={mode} data-watching={!me || undefined}
@@ -467,7 +485,8 @@ function LiveTable({
 
       <div className="t-road on-lot" style={{ height: road, "--road-h": `${road}px` } as React.CSSProperties} data-low={(side && low) || undefined}><div className="road-in">
         <StatusStrip
-          more={road - ROAD} inline={wide} width={nearWidth} view={view} seconds={seconds} multiplier={turn?.rentMultiplier ?? 1} badge={isSpectating ? t.spectate.badge : undefined}
+          more={road - ROAD} inline={wide} aside={me ? undefined : logButton(130)} width={nearWidth} view={view} seconds={seconds} multiplier={turn?.rentMultiplier ?? 1} badge={isSpectating ? t.spectate.badge : undefined}
+          receipt={receipt && <ReceiptStrip receipt={receipt} state={state} playerId={playerId} width={wide ? root.width * 0.7 - 210 : nearWidth - 16} height={wide ? 46 : road - ROAD - 4} />}
           onEndTurn={endTurn} onDiscard={discard} onBack={onCancelDiscard} onMenu={() => setShowMenu(true)}
         />
         {!iMustAnswer && <RequestBoard state={state} playerId={playerId} />}
@@ -477,8 +496,9 @@ function LiveTable({
       {me && (
         <section className="t-lot on-lot" aria-label={x.yourSide} style={{ height: lotHeight }}>
           <h2 className="lot-head" style={{ height: LOT_HEAD }}>
-            <FitText font="--font-sign" align="start" width={lotWidth / 2 - 4} height={LOT_HEAD - 3} max={18} maxLines={1}>{x.yourSide}</FitText>
-            <FitText font="--font-ui" align="end" width={lotWidth / 2 - 4} height={LOT_HEAD - 3} max={14} maxLines={1}>{fmt(x.setsProgress, { n: completeSetCount(me, settings.allowDuplicateSets), max: settings.setsToWin })}</FitText>
+            <FitText font="--font-sign" align="start" width={lotWidth * 0.28} height={LOT_HEAD - 3} max={18} maxLines={1}>{x.yourSide}</FitText>
+            {logButton(lotWidth * 0.4)}
+            <FitText font="--font-ui" align="end" width={lotWidth * 0.28} height={LOT_HEAD - 3} max={14} maxLines={1}>{fmt(x.setsProgress, { n: completeSetCount(me, settings.allowDuplicateSets), max: settings.setsToWin })}</FitText>
           </h2>
           <div className="lot-cards">
             <Holdings
@@ -550,6 +570,7 @@ function LiveTable({
           </div>
         </Sheet>
       )}
+      {showLog && <Sheet title={x.log} onClose={() => setShowLog(false)}><EventLog state={state} playerId={playerId} /></Sheet>}
       {showMenu && (
         <GameMenu
           state={state} onClose={() => setShowMenu(false)}

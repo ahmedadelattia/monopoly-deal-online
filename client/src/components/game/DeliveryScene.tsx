@@ -8,7 +8,7 @@ import { ColorTag } from "../cards/ColorTag";
 import { NoteCard } from "./Holdings";
 import { Van } from "../town/Van";
 import { lookOf } from "../town/looks";
-import { ACTION_CARD } from "./rules";
+import { ACTION_CARD, youSay } from "./rules";
 
 function sentence(d: Delivery, me: string, nameOf: (id?: string) => string, text: CardText): string {
   const x = text.t.table;
@@ -114,7 +114,7 @@ export function DeliveryScene({ delivery: d, state, playerId, big = 62, low, sty
         <div className="road-lane many">
           {d.parcels.map((p) => (
             <span key={p.playerId} className="parcel">
-              <span className="parcel-from" style={{ background: colorOf(p.playerId) }}>{nameOf(p.playerId)} <b dir="ltr">{p.amount}M</b></span>
+              <span className="parcel-from" style={{ background: colorOf(p.playerId) }}>{p.playerId === playerId ? youSay(text.t.common.you) : nameOf(p.playerId)} <b dir="ltr">{p.amount}M</b></span>
               <SmallLoad cards={p.cards} room={Math.max(104, Math.floor(inside / Math.min(d.parcels.length, Math.max(2, Math.floor(inside / 112)))) - 8)} />
             </span>
           ))}

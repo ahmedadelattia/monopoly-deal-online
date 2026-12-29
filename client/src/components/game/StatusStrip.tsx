@@ -30,7 +30,7 @@ export type TurnView =
 /** The one place that says whose move it is and what they may do. While this
  *  person holds too many cards it has a second row, for the rule and then for
  *  the buttons. */
-export function StatusStrip({ view, width, seconds, multiplier, badge, more, inline, onEndTurn, onDiscard, onBack, onMenu }: {
+export function StatusStrip({ view, width, seconds, multiplier, badge, more, inline, receipt, aside, onEndTurn, onDiscard, onBack, onMenu }: {
   view: TurnView;
   width: number;
   seconds: number | null;
@@ -41,6 +41,11 @@ export function StatusStrip({ view, width, seconds, multiplier, badge, more, inl
   more: number;
   /** A road as wide as the screen has room for everything in one row. */
   inline?: boolean;
+  /** What the last charge came to. For as long as it is there it has the
+   *  second row. */
+  receipt?: ReactNode;
+  /** Something to press before the clock. */
+  aside?: ReactNode;
   onEndTurn: () => void;
   onDiscard: () => void;
   /** Absent when discarding can no longer be put off. */
@@ -78,16 +83,17 @@ export function StatusStrip({ view, width, seconds, multiplier, badge, more, inl
   const small = width < 400;
   const button = main && !twoRows ? Math.min(width * 0.36, textWidth(main.label, small ? 16 : 17) + 32) : 0;
   const pipRoom = pips ? 15 * (view as { total: number }).total + 4 : 0;
-  const room = inline ? width * 0.3 : Math.max(56, width - 64 - (seconds !== null ? 48 : 0) - (button ? button + 8 : 0) - (multiplier > 1 ? 44 : 0));
+  const room = inline ? width * 0.3 : Math.max(56, width - 64 - (seconds !== null ? 48 : 0) - (button ? button + 8 : 0) - (multiplier > 1 ? 44 : 0) - (aside ? 130 : 0));
   return (
-    <div className="status" data-view={view.kind} data-inline={inline || undefined}>
+    <div className="status" data-view={view.kind} data-inline={inline || undefined} data-receipt={(!!receipt && view.kind !== "discard") || undefined}>
       <button type="button" className="icon-btn" onClick={onMenu} aria-label={x.menu} title={x.menu}><Menu size={24} /></button>
       <div className="status-text" role="status">
         <strong><FitText font="--font-sign" align="start" width={room} height={detail ? 27 : 46} max={25} min={12} maxLines={detail ? 1 : 2}>{title}</FitText></strong>
         {detail && <span>{pips}<FitText font="--font-ui" align="start" weight={600} width={room - pipRoom} height={pips ? 19 : 30} max={15} min={10.5} maxLines={pips ? 1 : 2}>{detail}</FitText></span>}
-        {hint && <span className="status-hint"><FitText font="--font-ui" weight={600} width={inline ? width * 0.32 : width - 20} height={inline ? 44 : more - 5} max={16} min={10.5} maxLines={2}>{hint}</FitText></span>}
+        {receipt && view.kind !== "discard" ? <span className="status-hint status-receipt">{receipt}</span> : hint && <span className="status-hint"><FitText font="--font-ui" weight={600} width={inline ? width * 0.32 : width - 20} height={inline ? 44 : more - 5} max={16} min={10.5} maxLines={2}>{hint}</FitText></span>}
       </div>
       {multiplier > 1 && <span className="tag tag-warn">x{multiplier}</span>}
+      {aside}
       {seconds !== null && <Clock seconds={seconds} />}
       {main && (
         <div className="status-actions">

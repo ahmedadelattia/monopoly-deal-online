@@ -154,6 +154,16 @@ export interface Translations {
     tapCard: string;
     tapSet: string;
     tapPlayer: string;
+    got: string;
+    gotCard: string;
+    lostCard: string;
+    swapped: string;
+    gotSet: string;
+    lostSet: string;
+    sinceLast: string;
+    earlier: string;
+    noPlaysWhy: string;
+    overDone: string;
     takeIt: string;
     swapIt: string;
     chargeWho: string;

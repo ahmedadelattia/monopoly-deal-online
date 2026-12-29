@@ -9,7 +9,6 @@ import {
   type ClientPlayer,
 } from "../../types/game";
 import { useCardText } from "../../utils/card-text";
-import { rentGainFor } from "./rules";
 
 export function Choice({ on, disabled, onClick, children }: { on?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   return (
@@ -19,7 +18,8 @@ export function Choice({ on, disabled, onClick, children }: { on?: boolean; disa
   );
 }
 
-/** Colour tiles that show what each choice does to your rent. */
+/** Colour tiles with the rent of each colour. The step this card brings you to
+ *  is marked, and a colour stands out only when the card completes its set. */
 export function ColorPicker({ colors, player, current, onPick }: {
   colors: PropertyColor[];
   player: ClientPlayer;
@@ -28,11 +28,6 @@ export function ColorPicker({ colors, player, current, onPick }: {
 }) {
   const text = useCardText();
   const { t } = text;
-  const gains = colors
-    .filter((c) => c !== PropertyColor.Unassigned && c !== current)
-    .map((color) => ({ color, gain: rentGainFor(color, player) }))
-    .sort((a, b) => b.gain - a.gain);
-  const best = gains.length > 1 && gains[0].gain > 0 ? gains[0].color : undefined;
 
   return (
     <div className="picker">
@@ -57,9 +52,9 @@ export function ColorPicker({ colors, player, current, onPick }: {
             <span className="choice-flags">
               {color === current && <span className="tag">{t.common.current}</span>}
               {completes && color !== current && <span className="tag">{t.common.completesSet}</span>}
-              {color === best && <span className="tag">{t.common.best}</span>}
             </span>
-            <span style={{ display: "flex", padding: "0 10px 10px", gap: 4 }}>
+            <span className="choice-rent">
+              <span>{t.actions.rent}</span>
               {RENT_VALUES[color].map((rent, i) => (
                 <span key={i} className="rung" data-on={(i === lands && color !== current) || undefined} dir="ltr">{rent}M</span>
               ))}

@@ -2,8 +2,6 @@
 import {
   CardType,
   PropertyColor,
-  RENT_VALUES,
-  SET_SIZE,
   completeSetCount,
   isSetComplete,
   mustAnswer,
@@ -64,13 +62,6 @@ export function whyNot(card: Card, state: ClientGameState, playerId: string, t: 
   return validateActionCard(card, state, playerId, false).valid ? null : reason;
 }
 
-/** How much a set's rent grows with one more card of this colour. */
-export function rentGainFor(color: PropertyColor, player: ClientPlayer): number {
-  const count = player.properties.find((s) => s.color === color && !isSetComplete(s))?.cards.length ?? 0;
-  if (count >= SET_SIZE[color]) return 0;
-  return RENT_VALUES[color][count] - (count > 0 ? RENT_VALUES[color][count - 1] : 0);
-}
-
 /** Colours a rainbow wildcard may take. */
 export function rainbowColors(card: Card, player: ClientPlayer, settings: GameSettings): PropertyColor[] {
   const all = (card.colors ?? []).filter((c) => c !== PropertyColor.Unassigned);
@@ -90,6 +81,9 @@ export const ACTION_CARD: Record<PendingAction["type"], CardType> = {
 
 export const isCharge = (a: PendingAction) =>
   a.type === "rent" || a.type === "debtCollector" || a.type === "birthday";
+
+/** "you" as it stands at the start of a label. */
+export const youSay = (you: string) => you.charAt(0).toUpperCase() + you.slice(1);
 
 /** One event as a sentence. */
 export function eventText(e: GameEvent, players: ClientPlayer[], text: CardText): string {

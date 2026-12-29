@@ -1,6 +1,8 @@
 // Turns the server's events into short scenes and plays them one at a time.
 // No React and no drawing in here, so the rules can be tested on their own.
-import type { Card, GameEvent, PropertyColor } from "../types/game";
+import type { Card, ClientGameState, GameEvent, PropertyColor } from "../types/game";
+import { mustAnswer } from "../types/game";
+import { payerRows, type PayerStatus } from "./events";
 
 export interface Parcel {
   playerId: string;
@@ -22,11 +24,42 @@ export interface Delivery {
   ms: number;
 }
 
+/** What a charge to several people came to, once everyone has answered. */
+export interface Receipt {
+  /** The event that started it. */
+  id: number;
+  toId: string;
+  kind: "rent" | "birthday";
+  color?: PropertyColor;
+  rows: PayerStatus[];
+  total: number;
+}
+
+/** The latest charge to several people, when it is settled. */
+export function receiptOf(state: ClientGameState): Receipt | null {
+  const events = state.events ?? [];
+  const charge = events.filter((e) => e.kind === "rentCharged" || e.kind === "birthday" || e.kind === "debtCharged").at(-1);
+  if (!charge || charge.kind === "debtCharged" || charge.targetId) return null;
+  const pending = state.turn?.pendingAction;
+  if (pending?.sourcePlayerId === charge.actorId && state.players.some((p) => mustAnswer(pending, p.id))) return null;
+  const rows = payerRows(state, charge.actorId, events.slice(events.indexOf(charge) + 1), charge);
+  if (rows.length < 2) return null;
+  return {
+    id: charge.id, toId: charge.actorId, kind: charge.kind === "birthday" ? "birthday" : "rent", color: charge.color, rows,
+    total: rows.reduce((sum, r) => sum + (r.amount ?? 0), 0),
+  };
+}
+
 const SHOWN: GameEvent["kind"][] = ["payment", "slyDeal", "forceDeal", "dealBreaker", "justSayNo"];
 /** Older than this when it reaches us, it is history and only in the log. */
 const FRESH_MS = 6000;
 /** Held back by a question the player had to answer, it may be a little older. */
 const HELD_MS = 20000;
+
+/** How long the receipt of a charge stays, for reading it line by line. */
+const receiptMs = (r: Receipt) => 5000 + 1500 * r.rows.length;
+/** A tap this soon was meant for something else. */
+const TOO_SOON = 900;
 
 const TIME = { one: 1700, many: 2000, brief: 1200, hurry: 1200 };
 
@@ -78,25 +111,42 @@ export class DeliveryQueue {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private listeners = new Set<() => void>();
   private scene: Delivery | null = null;
+  private next: Receipt | null = null;
+  private shown: Receipt | null = null;
+  private shownAt = 0;
+  private known = 0;
+  private mine = false;
+  private receiptTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Extra time per scene, for people who get a still picture instead. */
   private readonly extra: number;
   constructor(extra = 0) { this.extra = extra; }
 
   current = () => this.scene;
+  receipt = () => this.shown;
   subscribe = (fn: () => void) => {
     this.listeners.add(fn);
     return () => { this.listeners.delete(fn); };
   };
 
   /** Whatever is in the first list was there before we were, so it is skipped. */
-  push(room: string, events: GameEvent[], serverNow: number) {
+  push(room: string, events: GameEvent[], serverNow: number, receipt: Receipt | null = null, mine = false) {
     const latest = events.at(-1)?.id ?? 0;
     this.clock = serverNow;
     if (this.seen === null || this.room !== room) {
       this.room = room;
       this.seen = latest;
+      this.known = receipt?.id ?? 0;
       return;
+    }
+    if (receipt && receipt.id !== this.known) {
+      this.known = receipt.id;
+      this.next = receipt;
+    }
+    // Whoever collected keeps it until their next tap, or their turn is over.
+    if (mine !== this.mine) {
+      this.mine = mine;
+      if (this.shown) this.expire(this.shown);
     }
     const since = this.seen;
     this.seen = Math.max(since, latest);
@@ -113,8 +163,26 @@ export class DeliveryQueue {
     }
   }
 
+  /** The next tap after it was read puts it away. */
+  tapped() {
+    if (this.shown && Date.now() - this.shownAt > TOO_SOON) this.putAway();
+  }
+
+  private expire(receipt: Receipt) {
+    clearTimeout(this.receiptTimer);
+    if (!this.mine) this.receiptTimer = setTimeout(() => this.putAway(), receiptMs(receipt));
+  }
+
+  private putAway() {
+    clearTimeout(this.receiptTimer);
+    this.shown = null;
+    this.listeners.forEach((l) => l());
+  }
+
   stop() {
     clearTimeout(this.timer);
+    clearTimeout(this.receiptTimer);
+    this.shown = this.next = null;
     this.timer = undefined;
     this.scene = null;
     this.queue = [];
@@ -124,7 +192,17 @@ export class DeliveryQueue {
   private play() {
     if (this.scene || this.held) return;
     const next = nextDelivery(this.queue);
-    if (!next) return;
+    if (!next) {
+      // After the last van, what it all came to.
+      if (this.next) {
+        this.shown = this.next;
+        this.next = null;
+        this.shownAt = Date.now();
+        this.expire(this.shown);
+        this.listeners.forEach((l) => l());
+      }
+      return;
+    }
     this.queue = next.rest;
     this.show({ ...next.scene, ms: next.scene.ms + this.extra });
     this.timer = setTimeout(() => {

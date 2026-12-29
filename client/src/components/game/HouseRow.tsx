@@ -81,7 +81,7 @@ export function HouseRow({ state, players, shown, joined, delivery, onGo }: {
               <FitText font="--font-ui" width={each - (near ? 24 : 10)} height={16} max={wide ? 14.5 : 13} min={9} maxLines={1}>{count}</FitText>
             </span>
             <Marks sets={p.properties} />
-            <DeliveryMark delivery={delivery} playerId={p.id} />
+            <DeliveryMark delivery={delivery} playerId={p.id} width={each - 10} />
           </button>
         );
       })}
