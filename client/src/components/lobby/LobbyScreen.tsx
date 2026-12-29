@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { Globe, ScanLine } from "lucide-react";
+import { COFFEE_URL } from "../common/links";
+import { Coffee, Globe, ScanLine } from "lucide-react";
 import { CardType, PropertyColor, type Card } from "../../types/game";
 import { useModalParam } from "../../hooks/useModalParam";
 import { useGameStore } from "../../hooks/useGameStore";
@@ -70,6 +71,7 @@ export function LobbyScreen({ onCreateRoom, onJoinRoom, musicControls, onlineCou
       <Town van={trimmed}>{SHOW.map((c) => <GameCard key={c.id} card={c} width={52} />)}</Town>
       <footer className="lobby-foot grass">
         {!!onlineCount && <span>{onlineCount} {onlineCount === 1 ? t.common.player : t.common.players} {t.common.online}</span>}
+        <a className="link" href={COFFEE_URL} target="_blank" rel="noopener noreferrer"><Coffee size={16} aria-hidden="true" style={{ display: "inline", verticalAlign: "-3px" }} /> {t.lobby.buyMeACoffee}</a>
         <button type="button" className="link" onClick={() => open("credits")}>{t.lobby.credits}</button>
         <span>v{__APP_VERSION__}</span>
       </footer>

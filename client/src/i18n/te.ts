@@ -15,6 +15,7 @@ export const te: Translations = {
     back: "వెనక్కి",
     orJoin: "లేదా చేరు",
     roomCodePlaceholder: "గేమ్ కోడ్ · 6 అంకెలు",
+    buyMeACoffee: "నాకు ఒక కాఫీ కొనండి",
     credits: "కృతజ్ఞతలు",
     scanQrTitle: "QR కోడ్ స్కాన్ చేయండి",
     scanQrHint: "గేమ్ QR కోడ్ వైపు మీ కెమెరా చూపండి",

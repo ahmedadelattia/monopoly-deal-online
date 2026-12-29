@@ -15,6 +15,7 @@ export const ta: Translations = {
     back: "பின்",
     orJoin: "அல்லது சேர்",
     roomCodePlaceholder: "ஆட்டக் குறியீடு · 6 இலக்கம்",
+    buyMeACoffee: "எனக்கு ஒரு காபி வாங்கு",
     credits: "நன்றி",
     scanQrTitle: "QR குறியீட்டை ஸ்கேன் செய்",
     scanQrHint: "ஆட்டத்தின் QR குறியீட்டின் மீது கேமராவை காட்டுங்கள்",

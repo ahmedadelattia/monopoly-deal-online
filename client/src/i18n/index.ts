@@ -184,6 +184,7 @@ export interface Translations {
     back: string;
     orJoin: string;
     roomCodePlaceholder: string;
+    buyMeACoffee: string;
     credits: string;
     scanQrTitle: string;
     scanQrHint: string;

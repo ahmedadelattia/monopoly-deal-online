@@ -15,6 +15,7 @@ export const ar: Translations = {
     back: "رجوع",
     orJoin: "أو انضم",
     roomCodePlaceholder: "رمز اللعبة · 6 أرقام",
+    buyMeACoffee: "ادعمني بفنجان قهوة",
     credits: "شكر وتقدير",
     scanQrTitle: "مسح رمز QR",
     scanQrHint: "وجّه الكاميرا نحو رمز QR الخاص باللعبة",
