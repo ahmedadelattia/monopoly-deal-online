@@ -74,7 +74,22 @@ function check(state: GameState): void {
   }
 }
 
-function play(players: number, n: number) {
+/** Now and then somebody drops out, comes back, resigns or leaves for good. */
+function comeAndGo(engine: GameEngine, state: GameState): void {
+  if (Math.random() > 0.08) return;
+  const here = state.players.filter((p) => p.connected);
+  const away = state.players.filter((p) => !p.connected && p.hand.length > 0);
+  const luck = Math.random();
+  if (away.length > 0 && luck < 0.5) away[0]!.connected = true;
+  else if (here.length > 2) {
+    const who = here[Math.floor(Math.random() * here.length)]!;
+    if (luck < 0.8) who.connected = false;
+    else if (luck < 0.9) engine.resignPlayer(state, who.id);
+    else engine.removePlayer(state, who.id);
+  }
+}
+
+function play(players: number, n: number, restless = false) {
   seed(n);
   const engine = new GameEngine();
   const bots = new BotPlayer(engine);
@@ -110,6 +125,10 @@ function play(players: number, n: number) {
       if (e.kind === "played") used.add(e.cards![0]!.type);
     }
     check(state);
+    if (restless && state.phase === GamePhase.Playing) {
+      comeAndGo(engine, state);
+      check(state);
+    }
     if (state.phase === GamePhase.Finished) {
       seen.otherTurnWin = state.winner !== state.turn?.playerId;
       return { state, turns, ...seen };
@@ -167,6 +186,13 @@ describe("No Mercy: whole games between bots", () => {
       );
     }, 120_000);
   }
+
+  test("games in which people come and go all end too", () => {
+    for (let n = 1; n <= GAMES * 2; n++) {
+      expect(play(3 + (n % 3), 900_000 + n, true).state.winner).toBeTruthy();
+    }
+    expect(complaints).not.toHaveBeenCalled();
+  }, 120_000);
 
   test("the games between them used every card and every kind of step", () => {
     const effects = Object.values(CardType).filter((t) =>
