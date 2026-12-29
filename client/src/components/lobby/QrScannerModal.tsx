@@ -12,7 +12,7 @@ interface QrScannerModalProps {
 /**
  * Extract a 6-digit room code from a scanned QR value.
  * Accepts:
- *   - Full URLs like https://coopoly.deal/join/123456
+ *   - Full URLs like https://example.com/join/123456
  *   - Bare 6-digit codes like "123456"
  */
 function extractRoomCode(value: string): string | null {

@@ -7,18 +7,6 @@ import {
 } from "../types/game";
 import { themes, type ThemeName } from "../theme/colors";
 
-/** Default to dialectical mode on the coopoly.deal domain. */
-const isCoopolyDomain =
-  typeof window !== "undefined" &&
-  (window.location.hostname === "coopoly.deal" ||
-    window.location.hostname.endsWith(".coopoly.deal"));
-
-/** Hide the socialist theme toggle on the canonical Monopoly Deal domain. */
-export const isMonopolyDealDomain =
-  typeof window !== "undefined" &&
-  (window.location.hostname === "monopolydeal.online" ||
-    window.location.hostname.endsWith(".monopolydeal.online"));
-
 interface GameStore {
   playerId: string | null;
   playerName: string | null;
@@ -79,8 +67,8 @@ export const useGameStore = create<GameStore>()(
         streak: 0,
         gamesPlayed: 0,
       },
-      theme: isCoopolyDomain ? ("soviet" as ThemeName) : ("emerald" as ThemeName),
-      useSocialistTheme: isCoopolyDomain,
+      theme: "emerald" as ThemeName,
+      useSocialistTheme: false,
       preferredSettings: DEFAULT_GAME_SETTINGS,
       preferredIsPublic: false,
       tapToConfirm: false,
@@ -97,12 +85,9 @@ export const useGameStore = create<GameStore>()(
       setTheme: (theme) => set({ theme }),
       setUseSocialistTheme: (enabled) =>
         set({
-          // On monopolydeal.online the socialist theme is always off
-          useSocialistTheme: isMonopolyDealDomain ? false : enabled,
+          useSocialistTheme: enabled,
           // Auto-switch to the soviet theme when turning on
-          ...(enabled && !isMonopolyDealDomain
-            ? { theme: "soviet" as ThemeName }
-            : {}),
+          ...(enabled ? { theme: "soviet" as ThemeName } : {}),
         }),
       setPreferredSettings: (settings) => set({ preferredSettings: settings }),
       setTapToConfirm: (enabled) => set({ tapToConfirm: enabled }),
@@ -139,16 +124,11 @@ export const useGameStore = create<GameStore>()(
     {
       name: "coopoly-settings",
       // Migrate removed themes (e.g. "burgundy") → default on rehydrate.
-      // Force socialist theme off on monopolydeal.online even if persisted.
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<GameStore>;
         const theme =
           p.theme && p.theme in themes ? p.theme : current.theme;
-        const merged = { ...current, ...p, theme } as GameStore;
-        if (isMonopolyDealDomain) {
-          merged.useSocialistTheme = false;
-        }
-        return merged;
+        return { ...current, ...p, theme } as GameStore;
       },
       partialize: (state) => ({
         theme: state.theme,

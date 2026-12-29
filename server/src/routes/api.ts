@@ -4,7 +4,6 @@ import { timingSafeEqual } from "node:crypto";
 import { RoomManager } from "../rooms/room-manager.ts";
 import { sanitizeSettings, toClientState, type ServerNotice } from "../models/types.ts";
 import { MAX_MESSAGE_LENGTH, NoticeService } from "../notice.ts";
-import { track } from "../analytics.ts";
 
 /** A notice can be announced at most this far ahead — a typo guard, mostly. */
 const MAX_LEAD_MS = 7 * 24 * 60 * 60 * 1000;
@@ -27,7 +26,6 @@ export function createApiRoutes(roomManager: RoomManager, notices: NoticeService
       settings: sanitizeSettings(prefs.settings),
       isPublic: prefs.isPublic === true,
     });
-    track("room_created");
     return c.json({ roomCode: game.id });
   });
 

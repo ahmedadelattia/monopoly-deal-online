@@ -15,7 +15,6 @@ import { BotPlayer } from "../engine/bot.ts";
 import { getRandomBotName } from "../utils/bot-names.ts";
 import { devTools } from "../dev-tools.ts";
 import { NoticeService } from "../notice.ts";
-import { track } from "../analytics.ts";
 
 interface WSData {
   playerId: string | null;
@@ -241,7 +240,7 @@ export function createWebSocketHandlers(
     sendStateToAll(roomCode);
     // A game can end without anyone sending a message — a turn timing out, or
     // seats being swept after a restart leaving too few players to carry on.
-    checkGameEnd(roomCode, "resign");
+    checkGameEnd(roomCode);
     checkBotTurn(roomCode);
   });
 
@@ -560,7 +559,6 @@ export function createWebSocketHandlers(
     broadcastToRoom(roomCode, { type: "GAME_STARTED" });
     sendStateToAll(roomCode);
 
-    track("game_started");
     checkBotTurn(roomCode);
   }
 
@@ -914,7 +912,6 @@ export function createWebSocketHandlers(
     const { roomCode } = requireHost(ws);
 
     roomManager.setRoomVisibility(roomCode, isPublic === true);
-    if (isPublic) track("room_made_public");
     sendStateToAll(roomCode);
   }
 
@@ -945,7 +942,6 @@ export function createWebSocketHandlers(
       type: "SPECTATING",
       payload: { roomCode, state: toClientState(game, "") },
     });
-    track("room_spectated");
     broadcastPublicRoomsIfChanged();
   }
 
@@ -972,7 +968,6 @@ export function createWebSocketHandlers(
     requireTwoPresent(game);
 
     roomManager.getEngine().rematchGame(game);
-    track("rematch");
 
     broadcastToRoom(roomCode, { type: "GAME_STARTED" });
     sendStateToAll(roomCode);
@@ -999,11 +994,11 @@ export function createWebSocketHandlers(
 
     roomManager.getEngine().resignPlayer(game, playerId);
     sendStateToAll(roomCode);
-    checkGameEnd(roomCode, "resign");
+    checkGameEnd(roomCode);
     checkBotTurn(roomCode);
   }
 
-  function checkGameEnd(roomCode: string, endedBy: "win" | "resign" = "win"): void {
+  function checkGameEnd(roomCode: string): void {
     const game = roomManager.getRoom(roomCode);
     if (!game) return;
     if (
@@ -1019,14 +1014,6 @@ export function createWebSocketHandlers(
           winnerId: game.winner,
           winnerName: winner?.name ?? "Unknown",
         },
-      });
-
-      const duration = game.startedAt
-        ? Math.round((Date.now() - game.startedAt) / 1000)
-        : 0;
-      track("game_ended", {
-        duration_seconds: duration,
-        ended_by: endedBy,
       });
     }
   }
@@ -1113,7 +1100,7 @@ export function createWebSocketHandlers(
     sendStateToAll(roomCode);
     // Leaving can hand the turn to someone else (or to a bot), and with
     // one player left it ends the game outright.
-    checkGameEnd(roomCode, "resign");
+    checkGameEnd(roomCode);
     checkBotTurn(roomCode);
 
     // End game if only bots remain (with grace period for reconnection)
@@ -1134,7 +1121,7 @@ export function createWebSocketHandlers(
               .getEngine()
               .finishGame(g, g.players.find((p) => p.connected)?.id ?? null);
             sendStateToAll(roomCode);
-            checkGameEnd(roomCode, "resign");
+            checkGameEnd(roomCode);
           }
         }, 5000);
         autoEndTimers.set(roomCode, timer);

@@ -2,7 +2,7 @@ import { COFFEE_URL } from "../common/links";
 import { MadeBy } from "../common/MadeBy";
 import { Check, Coffee, SkipForward } from "lucide-react";
 import { useI18n, LOCALES, type Locale } from "../../i18n";
-import { useGameStore, isMonopolyDealDomain } from "../../hooks/useGameStore";
+import { useGameStore } from "../../hooks/useGameStore";
 import { THEME_IDS, themes } from "../../theme/colors";
 import {
   SOUND_THEMES, SOUND_THEME_HINT, SOUND_THEME_LABEL, previewSound, useSoundSettings, type SoundTheme,
@@ -41,7 +41,7 @@ export function SettingsPanel({ isOpen, onClose, sfxEnabled, onToggleSfx, musicC
           ))}
         </div>
       </fieldset>
-      {!isMonopolyDealDomain && <ToggleRow label={t.socialist.title} hint={t.socialist.subtitle} checked={useSocialistTheme} onChange={setUseSocialistTheme} />}
+      <ToggleRow label={t.socialist.title} hint={t.socialist.subtitle} checked={useSocialistTheme} onChange={setUseSocialistTheme} />
       <label className="setting-block">
         <span className="field-label">{t.settings.language}</span>
         <select className="field" value={locale} onChange={(e) => setLocale(e.target.value as Locale)}>

@@ -4,7 +4,7 @@ import { useCardText } from "../../utils/card-text";
 import { fmt, type Vars } from "../../i18n/format";
 import type { NoMercyCard } from "../../i18n";
 import { RichText } from "../../i18n/RichText";
-import { useGameStore, isMonopolyDealDomain } from "../../hooks/useGameStore";
+import { useGameStore } from "../../hooks/useGameStore";
 import { ToggleRow } from "../ui/Toggle";
 import { ColorTag } from "../cards/ColorTag";
 import { Sheet } from "./Sheet";
@@ -51,7 +51,7 @@ export function GameRulesModal({ isOpen, onClose, settings }: { isOpen: boolean;
   return (
     <Sheet wide title={soc ? t.socialist.rulesTitle : r.title} onClose={onClose} footer={<button type="button" className="btn btn-lg btn-block btn-primary" onClick={onClose}>{r.gotIt}</button>}>
       <div className="prose">
-        {!isMonopolyDealDomain && <ToggleRow label={t.socialist.title} checked={soc} onChange={setSoc} />}
+        <ToggleRow label={t.socialist.title} checked={soc} onChange={setSoc} />
         <h3>{r.overview}</h3>
         <p>{rich(mercy ? m.overview : soc ? t.socialist.overview : b.overview)}</p>
         <h3>{r.setup}</h3>
