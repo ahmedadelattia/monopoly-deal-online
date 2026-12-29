@@ -187,20 +187,9 @@ export const ta: Translations = {
   },
   credits: {
     title: "நன்றி",
-    dedicatedTo: "சமர்ப்பணம்",
-    dedicatedToName: "Shobita Suresh",
-    dedicatedToBody: "இந்த ஆட்டத்தை என் மிகவும் பிரியமான பொழுதுபோக்காக மாற்றியதற்காக",
     forkOf: "இந்த விளையாட்டு Alex Wohlbruck உருவாக்கிய Coopoly Deal-இன் ஃபோர்க்கை அடிப்படையாகக் கொண்டது.",
-    originalGame: "மூல ஆட்டம்",
-    originalGameBody:
-      "Katharine Chapman வடிவமைத்து Hasbro வெளியிட்ட Monopoly Deal-ஐ அடிப்படையாகக் கொண்டது. இது அதிகாரப்பூர்வமற்ற, வணிக நோக்கமற்ற ரசிகர் பதிப்பு.",
     music: "இசை",
     musicBody: "பின்னணி இசைத் தடங்கள் Casino VIP Music, Pixabay வழியாக (ராயல்டி இல்லாதவை).",
-    openSource: "திறந்த மூல மென்பொருள்",
-    frontend: "முன்பக்கம்",
-    backend: "பின்பக்கம்",
-    analytics: "பகுப்பாய்வு",
-    iconsBy: "சின்னங்கள்",
   },
   rules: {
     eyebrow: "எப்படி விளையாடுவது",

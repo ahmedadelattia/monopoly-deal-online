@@ -186,20 +186,9 @@ export const te: Translations = {
   },
   credits: {
     title: "కృతజ్ఞతలు",
-    dedicatedTo: "అంకితం",
-    dedicatedToName: "Shobita Suresh",
-    dedicatedToBody: "ఈ ఆటను నా అత్యంత ఇష్టమైన కాలక్షేపాల్లో ఒకటిగా మార్చినందుకు",
     forkOf: "ఈ గేమ్ Alex Wohlbruck రూపొందించిన Coopoly Deal యొక్క ఫోర్క్ ఆధారంగా తయారైంది.",
-    originalGame: "అసలు ఆట",
-    originalGameBody:
-      "Katharine Chapman రూపొందించి Hasbro ప్రచురించిన Monopoly Deal ఆధారంగా. ఇది అనధికారిక, వాణిజ్యేతర అభిమాన రూపాంతరం.",
     music: "సంగీతం",
     musicBody: "నేపథ్య ట్రాక్‌లు Casino VIP Music వి, Pixabay ద్వారా (రాయల్టీ రహితం).",
-    openSource: "ఓపెన్ సోర్స్ సాఫ్ట్‌వేర్",
-    frontend: "ఫ్రంటెండ్",
-    backend: "బ్యాకెండ్",
-    analytics: "అనలిటిక్స్",
-    iconsBy: "ఐకాన్‌లు",
   },
   rules: {
     eyebrow: "ఎలా ఆడాలి",

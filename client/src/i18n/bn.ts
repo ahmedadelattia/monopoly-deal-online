@@ -185,20 +185,9 @@ export const bn: Translations = {
   },
   credits: {
     title: "কৃতজ্ঞতা",
-    dedicatedTo: "উৎসর্গ",
-    dedicatedToName: "Shobita Suresh",
-    dedicatedToBody: "যাঁর জন্য এই খেলা আমার সবচেয়ে প্রিয় শখগুলোর একটি হয়ে উঠেছে",
     forkOf: "এই গেমটি Alex Wohlbruck-এর Coopoly Deal-এর একটি ফর্কের উপর ভিত্তি করে তৈরি।",
-    originalGame: "মূল গেম",
-    originalGameBody:
-      "Monopoly Deal অবলম্বনে, যেটির ডিজাইন Katharine Chapman-এর এবং প্রকাশক Hasbro। এটি একটি অনানুষ্ঠানিক, অবাণিজ্যিক ফ্যান সংস্করণ।",
     music: "সংগীত",
     musicBody: "ব্যাকগ্রাউন্ড ট্র্যাক Casino VIP Music-এর, Pixabay-এর মাধ্যমে (রয়্যালটি-মুক্ত)।",
-    openSource: "ওপেন সোর্স সফটওয়্যার",
-    frontend: "ফ্রন্টএন্ড",
-    backend: "ব্যাকএন্ড",
-    analytics: "অ্যানালিটিক্স",
-    iconsBy: "আইকন",
   },
   rules: {
     eyebrow: "কীভাবে খেলবেন",
