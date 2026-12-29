@@ -189,6 +189,7 @@ export const te: BaseTranslations = {
     dedicatedTo: "అంకితం",
     dedicatedToName: "Shobita Suresh",
     dedicatedToBody: "ఈ ఆటను నా అత్యంత ఇష్టమైన కాలక్షేపాల్లో ఒకటిగా మార్చినందుకు",
+    forkOf: "ఈ గేమ్ Alex Wohlbruck రూపొందించిన Coopoly Deal యొక్క ఫోర్క్ ఆధారంగా తయారైంది.",
     originalGame: "అసలు ఆట",
     originalGameBody:
       "Katharine Chapman రూపొందించి Hasbro ప్రచురించిన Monopoly Deal ఆధారంగా. ఇది అనధికారిక, వాణిజ్యేతర అభిమాన రూపాంతరం.",

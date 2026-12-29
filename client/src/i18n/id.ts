@@ -190,6 +190,7 @@ export const id: BaseTranslations = {
     dedicatedToName: "Shobita Suresh",
     dedicatedToBody:
       "karena telah menjadikan permainan ini salah satu hiburan yang paling saya sayangi",
+    forkOf: "Game ini dibuat berdasarkan fork dari Coopoly Deal karya Alex Wohlbruck.",
     originalGame: "Permainan asli",
     originalGameBody:
       "Berdasarkan Monopoly Deal, dirancang oleh Katharine Chapman, diterbitkan oleh Hasbro. Ini adaptasi penggemar yang tidak resmi dan nonkomersial.",

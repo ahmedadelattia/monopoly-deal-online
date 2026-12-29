@@ -1,5 +1,7 @@
 # Co-Opoly Deal
 
+> Based on a fork of [Coopoly Deal](https://github.com/alexwohlbruck/coopoly-deal) by Alex Wohlbruck.
+
 A multiplayer online card game inspired by Monopoly Deal. Seize the means of property collection.
 
 ## Quick Start

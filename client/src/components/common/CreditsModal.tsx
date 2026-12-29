@@ -24,6 +24,7 @@ export function CreditsModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
   return (
     <Sheet title={c.title} onClose={onClose}>
       <div className="prose">
+        <p>{c.forkOf}</p>
         <h3>{c.dedicatedTo}</h3>
         <p><strong>{c.dedicatedToName}</strong> {c.dedicatedToBody}</p>
         <h3>{c.originalGame}</h3>
@@ -33,7 +34,6 @@ export function CreditsModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
         <h3>{c.openSource}</h3>
         <p>{c.frontend}: {list(FRONTEND)}</p>
         <p>{c.backend}: {list(BACKEND)}</p>
-        <p>Coopoly Deal, Alex Wohlbruck</p>
       </div>
     </Sheet>
   );

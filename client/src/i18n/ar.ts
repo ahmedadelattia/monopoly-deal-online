@@ -188,6 +188,7 @@ export const ar: BaseTranslations = {
     dedicatedTo: "إهداء إلى",
     dedicatedToName: "Shobita Suresh",
     dedicatedToBody: "لأنها جعلت هذه اللعبة من أحب هواياتي إلى قلبي",
+    forkOf: "هذه اللعبة مبنية على نسخة متفرعة (fork) من Coopoly Deal من تطوير Alex Wohlbruck.",
     originalGame: "اللعبة الأصلية",
     originalGameBody:
       "مبنية على Monopoly Deal، من تصميم Katharine Chapman ونشر Hasbro. هذا اقتباس غير رسمي وغير تجاري من أحد المعجبين.",
