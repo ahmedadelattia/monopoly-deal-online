@@ -10,6 +10,7 @@ import {
   toClientState,
 } from "../models/types.ts";
 import { RoomManager } from "../rooms/room-manager.ts";
+import type { GameEngine } from "../engine/game-engine.ts";
 import { BotPlayer } from "../engine/bot.ts";
 import { getRandomBotName } from "../utils/bot-names.ts";
 import { devTools } from "../dev-tools.ts";
@@ -343,6 +344,29 @@ export function createWebSocketHandlers(
           );
           break;
 
+        case "REPAY_DEBT":
+          handleNoMercyMove(ws, (engine, game, playerId) =>
+            engine.noMercy.repayDebt(
+              game,
+              playerId,
+              msg.payload.holderId,
+              msg.payload.cardId,
+            ),
+          );
+          break;
+
+        case "USE_RECEIVED_CARD":
+          handleNoMercyMove(ws, (engine, game, playerId) =>
+            engine.noMercy.useReceivedCard(game, playerId, msg.payload?.play),
+          );
+          break;
+
+        case "GIVE_AWAY":
+          handleNoMercyMove(ws, (engine, game, playerId) =>
+            engine.noMercy.giveAway(game, playerId, msg.payload),
+          );
+          break;
+
         case "UPDATE_SETTINGS":
           handleUpdateSettings(ws, msg.payload.settings);
           break;
@@ -632,6 +656,7 @@ export function createWebSocketHandlers(
     const game = roomManager.getRoom(roomCode)!;
     roomManager.getEngine().respondJustSayNo(game, playerId);
     sendStateToAll(roomCode);
+    checkGameEnd(roomCode);
     checkBotTurn(roomCode);
   }
 
@@ -641,6 +666,20 @@ export function createWebSocketHandlers(
 
     const game = roomManager.getRoom(roomCode)!;
     roomManager.getEngine().respondAcceptAction(game, playerId);
+    sendStateToAll(roomCode);
+    checkGameEnd(roomCode);
+    checkBotTurn(roomCode);
+  }
+
+  function handleNoMercyMove(
+    ws: GameWebSocket,
+    move: (engine: GameEngine, game: GameState, playerId: string) => void,
+  ): void {
+    const { roomCode, playerId } = ws.data;
+    if (!roomCode || !playerId) throw new Error("Not in a game");
+
+    const game = roomManager.getRoom(roomCode)!;
+    move(roomManager.getEngine(), game, playerId);
     sendStateToAll(roomCode);
     checkGameEnd(roomCode);
     checkBotTurn(roomCode);
@@ -677,6 +716,7 @@ export function createWebSocketHandlers(
       .getEngine()
       .assignReceivedWildcard(game, playerId, cardId, color);
     sendStateToAll(roomCode);
+    checkGameEnd(roomCode);
     checkBotTurn(roomCode);
   }
 
@@ -782,6 +822,19 @@ export function createWebSocketHandlers(
         continue;
       }
 
+      const received = game.turn?.receivedCard;
+      if (received) {
+        if (!isBot(received.playerId)) return;
+        await botResponseDelay(game);
+        if (game.phase !== GamePhase.Playing) return;
+        if (game.turn?.receivedCard === received) {
+          botPlayer.useReceivedCard(game, received.playerId);
+          sendStateToAll(roomCode);
+          checkGameEnd(roomCode);
+        }
+        continue;
+      }
+
       const action = game.turn?.pendingAction;
       if (action) {
         // Whoever the table is waiting on, open Just Say No exchanges first.
@@ -853,7 +906,7 @@ export function createWebSocketHandlers(
     if (game.phase !== GamePhase.Waiting)
       throw new Error("Cannot change settings after game started");
 
-    game.settings = { ...game.settings, ...sanitizeSettings(settings) };
+    roomManager.getEngine().updateSettings(game, sanitizeSettings(settings));
     sendStateToAll(roomCode);
   }
 

@@ -9,21 +9,26 @@ import {
   type PendingAction,
   GamePhase,
   getOpenResponses,
+  isNoMercy,
 } from "../models/types.ts";
+import { NoMercyBot } from "./no-mercy-bot.ts";
 import { GameEngine, choosePaymentCards, keepValue } from "./game-engine.ts";
 
 interface BotAction {
-  type: "bank" | "property" | "action";
+  type: "bank" | "property" | "action" | "noMercy";
   card?: Card;
   color?: PropertyColor;
   payload?: Record<string, unknown>;
+  run?: () => void;
 }
 
 export class BotPlayer {
   private engine: GameEngine;
+  private noMercy: NoMercyBot;
 
   constructor(engine: GameEngine) {
     this.engine = engine;
+    this.noMercy = new NoMercyBot(engine);
   }
 
   /**
@@ -91,7 +96,11 @@ export class BotPlayer {
       }
     }
 
+    // Go Again starts a new turn from within the discarding below; that turn
+    // is for the next call to play.
+    const turn = state.turn;
     while (
+      state.turn === turn &&
       player.hand.length > (state.settings?.maxHandSize ?? 7) &&
       state.turn?.playerId === botPlayerId &&
       state.phase === GamePhase.Playing
@@ -115,6 +124,7 @@ export class BotPlayer {
     }
 
     if (
+      state.turn === turn &&
       state.turn?.playerId === botPlayerId &&
       state.turn.phase === "play" &&
       state.phase === GamePhase.Playing
@@ -155,7 +165,11 @@ export class BotPlayer {
       }
     }
 
+    // Go Again starts a new turn from within the discarding below; that turn
+    // is for the next call to play.
+    const turn = state.turn;
     while (
+      state.turn === turn &&
       player.hand.length > (state.settings?.maxHandSize ?? 7) &&
       state.turn?.playerId === botPlayerId &&
       state.phase === GamePhase.Playing
@@ -171,6 +185,7 @@ export class BotPlayer {
     }
 
     if (
+      state.turn === turn &&
       state.turn?.playerId === botPlayerId &&
       state.turn.phase === "play" &&
       state.phase === GamePhase.Playing
@@ -192,6 +207,10 @@ export class BotPlayer {
       (r) => r.responderId === botPlayerId,
     );
     if (!player || !open) return;
+    if (isNoMercy(state.settings)) {
+      this.noMercy.respond(state, player, action, open);
+      return;
+    }
 
     const hasJSN = player.hand.some((c) => c.type === CardType.JustSayNo);
     const saysNo =
@@ -203,7 +222,24 @@ export class BotPlayer {
     else this.engine.settleFor(state, botPlayerId);
   }
 
+  /** No Mercy: a card just repaid to this bot is waiting to be used. */
+  useReceivedCard(state: GameState, botPlayerId: string): void {
+    const player = state.players.find((p) => p.id === botPlayerId);
+    if (!player) return;
+    try {
+      this.noMercy.useReceivedCard(state, player);
+    } catch (e) {
+      console.error("[Bot] could not use a repaid card:", e);
+      this.engine.noMercy.settleReceived(state);
+    }
+  }
+
   private decideBestAction(state: GameState, player: Player): BotAction | null {
+    if (isNoMercy(state.settings)) {
+      const run = this.noMercy.nextStep(state, player);
+      return run && { type: "noMercy", run };
+    }
+
     const hand = player.hand;
     if (hand.length === 0) return null;
 
@@ -473,6 +509,9 @@ export class BotPlayer {
     action: BotAction,
   ): void {
     switch (action.type) {
+      case "noMercy":
+        action.run!();
+        break;
       case "bank":
         this.engine.playCardToBank(state, botPlayerId, action.card!.id);
         break;

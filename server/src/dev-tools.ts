@@ -71,6 +71,20 @@ class DevToolsImpl implements DevTools {
       [CardType.DoubleTheRent]: { value: 1, name: "Double the Rent" },
       [CardType.House]: { value: 3, name: "House" },
       [CardType.Hotel]: { value: 4, name: "Hotel" },
+      [CardType.DoubleRentDual]: { value: 1, name: "Double Rent (Dual)", colors: [PropertyColor.Pink, PropertyColor.Orange] },
+      [CardType.DoubleRentWild]: { value: 3, name: "Double Rent (Wild)", colors: Object.values(PropertyColor) },
+      [CardType.ForcedDebt]: { value: 2, name: "Forced Debt" },
+      [CardType.GoAgain]: { value: 1, name: "Go Again" },
+      [CardType.Heist]: { value: 4, name: "Heist" },
+      [CardType.MarketCrash]: { value: 4, name: "Market Crash" },
+      [CardType.PassGoGoGo]: { value: 1, name: "Pass Go, Go, Go!" },
+      [CardType.Repossession]: { value: 5, name: "Repossession" },
+      [CardType.Shack]: { value: 3, name: "Shack" },
+      [CardType.SuperSlyDeal]: { value: 3, name: "Super Sly Deal" },
+      [CardType.TaxCollector]: { value: 5, name: "Tax Collector" },
+      [CardType.ToughLuck]: { value: 5, name: "Tough Luck" },
+      [CardType.UnfairTrade]: { value: 4, name: "Unfair Trade" },
+      [CardType.Yoink]: { value: 2, name: "Yoink!" },
     };
 
     const defaultCard = defaults[type];

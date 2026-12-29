@@ -40,36 +40,32 @@ function action(type: CardType, value: number, count: number): Card[] {
   }));
 }
 
-function rentDual(color1: PropertyColor, color2: PropertyColor, count: number): Card[] {
+function rentDual(
+  color1: PropertyColor,
+  color2: PropertyColor,
+  count: number,
+  type = CardType.RentDual,
+): Card[] {
   return Array.from({ length: count }, () => ({
     id: makeId(),
-    type: CardType.RentDual,
+    type,
     value: 1,
     colors: [color1, color2],
   }));
 }
 
-function rentWild(count: number): Card[] {
+function rentWild(count: number, type = CardType.RentWild): Card[] {
   return Array.from({ length: count }, () => ({
     id: makeId(),
-    type: CardType.RentWild,
+    type,
     value: 3,
     colors: Object.values(PropertyColor),
   }));
 }
 
-export function createDeck(): Card[] {
-  nextId = 0;
-
-  const cards: Card[] = [
-    // Money cards (20)
-    ...money(1, 6),
-    ...money(2, 5),
-    ...money(3, 3),
-    ...money(4, 3),
-    ...money(5, 2),
-    ...money(10, 1),
-
+/** The properties and wilds, the same in both decks (39). */
+function propertyCards(): Card[] {
+  return [
     // Property cards (28)
     ...property(PropertyColor.Brown, 1, ["Baltic Avenue", "Mediterranean Avenue"]),
     ...property(PropertyColor.LightBlue, 1, ["Connecticut Avenue", "Oriental Avenue", "Vermont Avenue"]),
@@ -92,6 +88,23 @@ export function createDeck(): Card[] {
     ...wildcard([PropertyColor.Red, PropertyColor.Yellow], 3, 2),
     // Multi-color wildcards (all colors) - 2 total
     ...wildcard(Object.values(PropertyColor), 0, 2),
+  ];
+}
+
+/** The house deck. */
+export function createDeck(): Card[] {
+  nextId = 0;
+
+  const cards: Card[] = [
+    // Money cards (20)
+    ...money(1, 6),
+    ...money(2, 5),
+    ...money(3, 3),
+    ...money(4, 3),
+    ...money(5, 2),
+    ...money(10, 1),
+
+    ...propertyCards(),
 
     // Action cards (34)
     ...action(CardType.PassGo, 1, 10),
@@ -115,6 +128,66 @@ export function createDeck(): Card[] {
   ];
 
   return cards;
+}
+
+/**
+ * How many of each money card No Mercy has, by value. The values are on the
+ * cards; the counts come from a single source and may still be corrected here.
+ */
+export const NO_MERCY_MONEY: Record<number, number> = {
+  1: 4,
+  2: 4,
+  3: 3,
+  4: 3,
+  5: 2,
+  10: 1,
+  15: 1,
+};
+
+/** The No Mercy deck: 115 cards. */
+export function createNoMercyDeck(): Card[] {
+  nextId = 0;
+
+  const { Brown, LightBlue, Pink, Orange, Red, Yellow, Green, DarkBlue } =
+    PropertyColor;
+  const pairs: [PropertyColor, PropertyColor][] = [
+    [DarkBlue, Green],
+    [Red, Yellow],
+    [Pink, Orange],
+    [LightBlue, Brown],
+    [PropertyColor.Railroad, PropertyColor.Utility],
+  ];
+
+  return [
+    // Money cards (18)
+    ...Object.entries(NO_MERCY_MONEY).flatMap(([value, count]) =>
+      money(Number(value), count),
+    ),
+
+    ...propertyCards(),
+
+    // Rent and Double Rent cards (16)
+    ...pairs.flatMap(([a, b]) => rentDual(a, b, 1)),
+    ...rentWild(3),
+    ...pairs.flatMap(([a, b]) => rentDual(a, b, 1, CardType.DoubleRentDual)),
+    ...rentWild(3, CardType.DoubleRentWild),
+
+    // Action cards (42)
+    ...action(CardType.DealBreaker, 3, 3),
+    ...action(CardType.ForcedDebt, 2, 3),
+    ...action(CardType.GoAgain, 1, 3),
+    ...action(CardType.Heist, 4, 3),
+    ...action(CardType.JustSayNo, 4, 5),
+    ...action(CardType.MarketCrash, 4, 3),
+    ...action(CardType.PassGoGoGo, 1, 4),
+    ...action(CardType.Repossession, 5, 2),
+    ...action(CardType.Shack, 3, 3),
+    ...action(CardType.SuperSlyDeal, 3, 3),
+    ...action(CardType.TaxCollector, 5, 2),
+    ...action(CardType.ToughLuck, 5, 3),
+    ...action(CardType.UnfairTrade, 4, 2),
+    ...action(CardType.Yoink, 2, 3),
+  ];
 }
 
 export function shuffleDeck(cards: Card[]): Card[] {

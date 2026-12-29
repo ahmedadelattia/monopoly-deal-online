@@ -28,6 +28,21 @@ export enum CardType {
   DoubleTheRent = "doubleTheRent",
   House = "house",
   Hotel = "hotel",
+  // No Mercy only
+  DoubleRentDual = "doubleRentDual",
+  DoubleRentWild = "doubleRentWild",
+  ForcedDebt = "forcedDebt",
+  GoAgain = "goAgain",
+  Heist = "heist",
+  MarketCrash = "marketCrash",
+  PassGoGoGo = "passGoGoGo",
+  Repossession = "repossession",
+  Shack = "shack",
+  SuperSlyDeal = "superSlyDeal",
+  TaxCollector = "taxCollector",
+  ToughLuck = "toughLuck",
+  UnfairTrade = "unfairTrade",
+  Yoink = "yoink",
 }
 
 export interface Card {
@@ -38,7 +53,12 @@ export interface Card {
   colors?: PropertyColor[];
 }
 
+/** Which deck and rules a room plays. "house" is everything before No Mercy. */
+export type GameMode = "house" | "noMercy";
+
 export interface GameSettings {
+  /** Missing in rooms from before there was a choice: those are "house". */
+  mode?: GameMode;
   maxHandSize: number;
   turnTimer: number;
   allowDuplicateSets: boolean;
@@ -51,6 +71,7 @@ export interface GameSettings {
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
+  mode: "house",
   maxHandSize: 7,
   turnTimer: 30,
   allowDuplicateSets: true,
@@ -61,6 +82,34 @@ export const DEFAULT_SETTINGS: GameSettings = {
   requireHouseBeforeHotel: true,
   drawCardsPerTurn: 2,
 };
+
+/** Debt chips each player starts a No Mercy game with. */
+export const DEBT_CHIPS = 3;
+/** What a Shack adds to the rent, before any doubling. */
+export const SHACK_RENT = 5;
+
+/**
+ * No Mercy is a fixed rule set, so these are not up to the host while it is
+ * on. The turn timer, the bots' speed and the room's visibility still are:
+ * they change the pace, not the rules.
+ */
+export const NO_MERCY_SETTINGS = {
+  maxHandSize: 7,
+  allowDuplicateSets: false,
+  wildcardFlipCountsAsMove: false,
+  movesPerTurn: 3,
+  setsToWin: 3,
+  drawCardsPerTurn: 2,
+  requireHouseBeforeHotel: true,
+} as const satisfies Partial<GameSettings>;
+
+export function isNoMercy(settings: GameSettings): boolean {
+  return settings.mode === "noMercy";
+}
+
+export function maxPlayersFor(settings: GameSettings): number {
+  return isNoMercy(settings) ? 5 : 6;
+}
 
 /**
  * Settings handed to us by a client are untrusted — they arrive on the
@@ -103,6 +152,7 @@ export function sanitizeSettings(input: unknown): Partial<GameSettings> {
   bool("allowDuplicateSets");
   bool("wildcardFlipCountsAsMove");
   bool("requireHouseBeforeHotel");
+  if (raw.mode === "house" || raw.mode === "noMercy") out.mode = raw.mode;
   if (
     raw.botSpeed === "slow" ||
     raw.botSpeed === "normal" ||
@@ -148,6 +198,8 @@ export interface PropertySet {
   cards: Card[];
   house: Card | null;
   hotel: Card | null;
+  /** No Mercy's only building. It may stand on an incomplete group. */
+  shack?: Card | null;
 }
 
 /** The ten-colour wildcard: worth nothing, and it cannot stand on its own. */
@@ -168,6 +220,7 @@ export function getSetRent(set: PropertySet): number {
   let rent = rents[idx]!;
   if (isSetComplete(set) && set.house) rent += 3;
   if (isSetComplete(set) && set.hotel) rent += 4;
+  if (set.shack) rent += SHACK_RENT;
   return rent;
 }
 
@@ -179,6 +232,11 @@ export interface Player {
   properties: PropertySet[];
   connected: boolean;
   isBot?: boolean;
+  /**
+   * No Mercy: this player's own debt chips. Each entry is the id of whoever
+   * holds that chip, or null while its owner still has it.
+   */
+  debtChips?: (string | null)[];
   /**
    * Proves a returning client owns this seat. Player ids are public, so they
    * cannot. Sent only to the owner, in ROOM_JOINED; never put it in a client
@@ -214,7 +272,17 @@ export interface PendingAction {
     | "birthday"
     | "slyDeal"
     | "forceDeal"
-    | "dealBreaker";
+    | "dealBreaker"
+    // No Mercy only. Its rent, doubled or not, is plain "rent".
+    | "yoink"
+    | "forcedDebt"
+    | "heist"
+    | "marketCrash"
+    | "repossession"
+    | "superSlyDeal"
+    | "taxCollector"
+    | "toughLuck"
+    | "unfairTrade";
   sourcePlayerId: string;
   targetPlayerIds: string[];
   amount?: number;
@@ -243,7 +311,37 @@ export interface PendingAction {
     sourceCardId?: string;
     targetCardId?: string;
     targetSetColor?: PropertyColor;
+    /** Heist and Market Crash: the card picked from each target, by id. */
+    picks?: Record<string, string>;
+    /** Super Sly Deal */
+    color?: PropertyColor;
+    /** Tough Luck */
+    category?: CardCategory;
   };
+  /** The amount already includes a Double Rent. */
+  doubled?: boolean;
+}
+
+export type CardCategory = "property" | "money" | "action";
+
+/** What a card counts as for Tough Luck: wilds are property, rent is action. */
+export function cardCategory(card: Card): CardCategory {
+  if (card.type === CardType.Money) return "money";
+  return card.type === CardType.Property ||
+    card.type === CardType.PropertyWildcard
+    ? "property"
+    : "action";
+}
+
+/**
+ * A card just handed over to repay a debt. Whoever got it decides at once:
+ * bank it, or play it. It is in nobody's hand meanwhile.
+ */
+export interface ReceivedCard {
+  playerId: string; // who got it and has to decide
+  fromPlayerId: string;
+  card: Card;
+  expiresAt?: number | null;
 }
 
 export interface PendingWildcardAssignment {
@@ -303,7 +401,16 @@ export type GameEventKind =
   | "discarded"
   | "drew"
   | "turnStarted"
-  | "won";
+  | "won"
+  // No Mercy only
+  | "debtTaken" // actor now holds one of target's chips
+  | "debtRepaid" // actor gave target a card and has the chip back
+  | "heist"
+  | "marketCrash"
+  | "superSlyDeal"
+  | "toughLuck"
+  | "unfairTrade" // cards: what actor got, cardsBack: what target got
+  | "gaveAway"; // Repossession, Tax Collector: actor gave target cards
 
 /** Something that happened at the table. Everyone sees these: no hidden cards. */
 export interface GameEvent {
@@ -316,7 +423,28 @@ export interface GameEvent {
   amount?: number;
   owed?: number;
   color?: PropertyColor;
-  reason?: "rent" | "debtCollector" | "birthday";
+  reason?:
+    | "rent"
+    | "debtCollector"
+    | "birthday"
+    | "yoink"
+    | "forcedDebt"
+    | "repossession"
+    | "taxCollector";
+  cardsBack?: Card[];
+  category?: CardCategory;
+  /** On a payment: it fell short, and a debt chip went along with it. */
+  debt?: boolean;
+  /** On a payment: Shacks that went along with a property, not counted. */
+  along?: Card[];
+  doubled?: boolean;
+  /** On "played": the card came from a repaid debt. */
+  received?: boolean;
+  /**
+   * Hidden cards, for these players' eyes only. Server only: toClientState
+   * turns them into `cards` for those players and drops them for the rest.
+   */
+  secret?: { cards: Card[]; for: string[] };
 }
 
 export interface TurnState {
@@ -329,6 +457,12 @@ export interface TurnState {
   rentMultiplier: number; // Tracks active "Double the Rent" multiplier (1 = normal, 2 = doubled, 4 = double-doubled)
   expiresAt: number | null; // Timestamp when the current turn/action expires
   pausedTimeLeft: number | null; // How much time was left when paused
+  /** No Mercy: a repaid card waiting for its new owner to use it. */
+  receivedCard?: ReceivedCard | null;
+  /** No Mercy: which of the player's own chips fell due this turn (indexes). */
+  debtsDue?: number[];
+  /** No Mercy: Go Again was played, so this player's next turn follows. */
+  goAgain?: boolean;
 }
 
 export interface GameState {
@@ -344,6 +478,8 @@ export interface GameState {
   lastActivityAt: number;
   startedAt?: number;
   settings: GameSettings;
+  /** The host's own rules, put aside while No Mercy overrules them. */
+  houseRules?: Partial<GameSettings>;
   gameEndedBroadcasted?: boolean;
   /** Public rooms are listed in the lobby browser and can be spectated. */
   isPublic: boolean;
@@ -368,6 +504,7 @@ export interface PublicRoomSummary {
   joinable: boolean;
   settings: Pick<
     GameSettings,
+    | "mode"
     | "turnTimer"
     | "movesPerTurn"
     | "setsToWin"
@@ -378,7 +515,7 @@ export interface PublicRoomSummary {
 
 export type ClientGameState = Omit<
   GameState,
-  "deck" | "players" | "events" | "lastEventId" | "hostId"
+  "deck" | "players" | "events" | "lastEventId" | "hostId" | "houseRules"
 > & {
   deckCount: number;
   events: GameEvent[];
@@ -400,6 +537,7 @@ export interface ClientPlayer {
   hand?: Card[];
   isBot?: boolean;
   isHost: boolean;
+  debtChips?: (string | null)[];
 }
 
 /** A pending action as one player should see it. */
@@ -431,11 +569,20 @@ export function toClientAction(
   };
 }
 
+function toClientEvent(event: GameEvent, forPlayerId: string): GameEvent {
+  if (!event.secret) return event;
+  const { secret, ...open } = event;
+  return secret.for.includes(forPlayerId)
+    ? { ...open, cards: secret.cards }
+    : open;
+}
+
 export function toClientState(
   state: GameState,
   forPlayerId: string,
 ): ClientGameState {
-  const { deck, players, events, lastEventId, hostId, ...rest } = state;
+  const { deck, players, events, lastEventId, hostId, houseRules, ...rest } =
+    state;
   const action = state.turn?.pendingAction;
   return {
     ...rest,
@@ -443,7 +590,7 @@ export function toClientState(
       state.turn && action
         ? { ...state.turn, pendingAction: toClientAction(action, forPlayerId) }
         : state.turn,
-    events: events ?? [],
+    events: (events ?? []).map((e) => toClientEvent(e, forPlayerId)),
     deckCount: deck.length,
     serverNow: Date.now(),
     players: players.map((p) => ({
@@ -456,6 +603,7 @@ export function toClientState(
       hand: p.id === forPlayerId ? p.hand : undefined,
       isBot: p.isBot,
       isHost: p.id === hostId,
+      debtChips: p.debtChips,
     })),
   };
 }
@@ -505,6 +653,12 @@ export type ClientMessage =
       type: "ASSIGN_RECEIVED_WILDCARD";
       payload: { cardId: string; color: PropertyColor };
     }
+  // No Mercy: give one hand card to whoever holds one of my chips
+  | { type: "REPAY_DEBT"; payload: { holderId: string; cardId: string } }
+  // No Mercy: what to do with a card just repaid to me. No play means bank it.
+  | { type: "USE_RECEIVED_CARD"; payload: { play?: PlayActionPayload } }
+  // No Mercy: answer a Repossession or a Tax Collector
+  | { type: "GIVE_AWAY"; payload: GiveAwayPayload }
   | { type: "UPDATE_SETTINGS"; payload: { settings: Partial<GameSettings> } }
   | {
       type: "SET_ROOM_VISIBILITY";
@@ -568,7 +722,49 @@ export type PlayActionPayload =
     }
   | { action: "doubleTheRent"; cardId: string }
   | { action: "house"; cardId: string; setColor: PropertyColor }
-  | { action: "hotel"; cardId: string; setColor: PropertyColor };
+  | { action: "hotel"; cardId: string; setColor: PropertyColor }
+  | NoMercyPayload;
+
+/** The cards only No Mercy has. It shares "dealBreaker" with the house deck. */
+export type NoMercyPayload =
+  // All four rent cards: everybody pays
+  | { action: "rent"; cardId: string; color: PropertyColor }
+  | { action: "goAgain" | "passGoGoGo"; cardId: string }
+  | {
+      action:
+        | "forcedDebt"
+        | "yoink"
+        | "unfairTrade"
+        | "repossession"
+        | "taxCollector";
+      cardId: string;
+      targetPlayerId: string;
+    }
+  | {
+      action: "toughLuck";
+      cardId: string;
+      targetPlayerId: string;
+      category: CardCategory;
+    }
+  // One card id per player who has something to take
+  | {
+      action: "heist" | "marketCrash";
+      cardId: string;
+      picks: Record<string, string>;
+    }
+  | { action: "superSlyDeal"; cardId: string; color: PropertyColor }
+  | { action: "shack"; cardId: string; setColor: PropertyColor };
+
+export interface GiveAwayPayload {
+  /** The one card that stays. */
+  keepCardId: string;
+  /**
+   * Who gets each of the others: card id to player id. A Shack from a group
+   * that is broken up goes to somebody who gets a property of that group. It
+   * can be left out when that is only one player.
+   */
+  gifts: Record<string, string>;
+}
 
 /**
  * A banner shown to every connected client — a scheduled restart, most often.

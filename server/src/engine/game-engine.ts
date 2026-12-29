@@ -21,12 +21,16 @@ import {
   isSetComplete,
   isRainbowWildcard,
   DEFAULT_SETTINGS,
+  NO_MERCY_SETTINGS,
+  SHACK_RENT,
   type GameSettings,
+  isNoMercy,
+  maxPlayersFor,
 } from "../models/types.ts";
-import { createDeck, shuffleDeck } from "./deck.ts";
+import { createDeck, createNoMercyDeck, shuffleDeck } from "./deck.ts";
+import { NoMercyRules, newDebtChips } from "./no-mercy.ts";
 
 const MIN_PLAYERS = 2;
-export const MAX_PLAYERS = 6;
 
 /** How many events a client state carries. */
 const EVENT_LIMIT = 40;
@@ -71,17 +75,36 @@ export function keepValue(card: Card): number {
   return isRainbowWildcard(card) ? 10 : card.value;
 }
 
-function isPaymentAction(action: PendingAction): boolean {
+export function isPaymentAction(action: PendingAction): boolean {
   return (
     action.type === "rent" ||
+    action.type === "yoink" ||
     action.type === "debtCollector" ||
     action.type === "birthday"
   );
 }
 
+/**
+ * Whether the target has something to choose once nobody says no: what to pay
+ * with, or in No Mercy what to give away. Everything else just happens.
+ */
+function targetChooses(action: PendingAction): boolean {
+  return (
+    isPaymentAction(action) ||
+    action.type === "repossession" ||
+    action.type === "taxCollector"
+  );
+}
+
 export class GameEngine {
-  /** Note something for the whole table to see. Never include hidden cards. */
-  private record(state: GameState, event: Omit<GameEvent, "id" | "at">): void {
+  /** Where a No Mercy room plays by other rules than a house one. */
+  readonly noMercy = new NoMercyRules(this);
+
+  /**
+   * Note something for the whole table to see. Never include hidden cards,
+   * except under `secret`.
+   */
+  record(state: GameState, event: Omit<GameEvent, "id" | "at">): void {
     state.lastEventId = (state.lastEventId ?? 0) + 1;
     state.events = [
       ...(state.events ?? []),
@@ -112,6 +135,34 @@ export class GameEngine {
     };
   }
 
+  /**
+   * Change what a waiting room plays. Choosing No Mercy puts the host's own
+   * rules aside; going back to house rules brings them back.
+   */
+  updateSettings(state: GameState, changes: Partial<GameSettings>): void {
+    const next = { ...state.settings, ...changes };
+    const max = maxPlayersFor(next);
+    if (state.players.length > max) {
+      throw new Error(`No Mercy is for up to ${max} players`);
+    }
+
+    if (isNoMercy(next)) {
+      // While it is on, only its own settings can still be changed.
+      state.houseRules ??= Object.fromEntries(
+        Object.keys(NO_MERCY_SETTINGS).map((key) => [
+          key,
+          (isNoMercy(state.settings) ? DEFAULT_SETTINGS : next)[
+            key as keyof GameSettings
+          ],
+        ]),
+      );
+      state.settings = { ...next, ...NO_MERCY_SETTINGS };
+    } else {
+      state.settings = { ...next, ...state.houseRules };
+      state.houseRules = undefined;
+    }
+  }
+
   addPlayer(
     state: GameState,
     playerName: string,
@@ -123,7 +174,7 @@ export class GameEngine {
     if (state.phase === GamePhase.Playing) {
       throw new Error("Game already started");
     }
-    if (state.players.length >= MAX_PLAYERS) {
+    if (state.players.length >= maxPlayersFor(state.settings)) {
       throw new Error("Game is full");
     }
     const id = crypto.randomUUID();
@@ -233,6 +284,7 @@ export class GameEngine {
       state.discardPile.push(...set.cards);
       if (set.house) state.discardPile.push(set.house);
       if (set.hotel) state.discardPile.push(set.hotel);
+      if (set.shack) state.discardPile.push(set.shack);
     }
     player.hand = [];
     player.bank = [];
@@ -308,6 +360,8 @@ export class GameEngine {
       action &&
       getOpenResponses(action).find((o) => o.targetId === player.id);
     if (action && owed) this.settleResponse(state, action, owed);
+    if (state.phase !== GamePhase.Playing) return;
+    if (isNoMercy(state.settings)) this.noMercy.playerLeft(state, player);
 
     // Their own turn can't end itself — the timeout path only fires for
     // games with a turn timer, so without this an untimed game hangs.
@@ -335,6 +389,10 @@ export class GameEngine {
         return;
       }
       const target = this.getPlayer(state, targetId);
+      if (isNoMercy(state.settings)) {
+        this.noMercy.settle(state, action, target);
+        return;
+      }
       const cards = isPaymentAction(action)
         ? choosePaymentCards(target, action.amount!)
         : [];
@@ -394,7 +452,7 @@ export class GameEngine {
   }
 
   /** The player a chain is waiting on lets the other's Just Say No stand. */
-  private concedeChain(
+  concedeChain(
     state: GameState,
     action: PendingAction,
     chain: JustSayNoChain,
@@ -410,7 +468,7 @@ export class GameEngine {
       action.respondedPlayerIds.push(targetId);
       this.restartSourceClocks(state, action);
       this.tryResolveAction(state);
-    } else if (isPaymentAction(action)) {
+    } else if (targetChooses(action)) {
       // Back to owing the money.
       this.startResponseClock(state, action, targetId);
     } else {
@@ -427,23 +485,41 @@ export class GameEngine {
       throw new Error(`Need at least ${MIN_PLAYERS} players`);
     }
 
-    state.deck = shuffleDeck(createDeck());
+    const max = maxPlayersFor(state.settings);
+    if (state.players.length > max) {
+      throw new Error(`No Mercy is for up to ${max} players`);
+    }
+
+    state.deck = this.newDeck(state);
     state.phase = GamePhase.Playing;
 
     for (const player of state.players) {
       player.hand = state.deck.splice(0, 5);
     }
+    this.dealDebtChips(state);
 
     this.startTurn(state);
     state.startedAt = Date.now();
     state.lastActivityAt = Date.now();
   }
 
+  private newDeck(state: GameState): Card[] {
+    return shuffleDeck(
+      isNoMercy(state.settings) ? createNoMercyDeck() : createDeck(),
+    );
+  }
+
+  private dealDebtChips(state: GameState): void {
+    for (const player of state.players) {
+      player.debtChips = isNoMercy(state.settings) ? newDebtChips() : undefined;
+    }
+  }
+
   rematchGame(state: GameState): void {
     // Remember the winner to make them go first
     const previousWinner = state.winner;
 
-    state.deck = shuffleDeck(createDeck());
+    state.deck = this.newDeck(state);
     state.discardPile = [];
 
     // Set the starting player to the previous winner
@@ -475,6 +551,7 @@ export class GameEngine {
     for (const player of state.players) {
       player.hand = state.deck.splice(0, 5);
     }
+    this.dealDebtChips(state);
 
     this.startTurn(state);
     state.startedAt = Date.now();
@@ -502,6 +579,7 @@ export class GameEngine {
       player.hand = [];
       player.bank = [];
       player.properties = [];
+      player.debtChips = undefined;
     }
 
     state.lastActivityAt = Date.now();
@@ -544,10 +622,11 @@ export class GameEngine {
           : null,
       pausedTimeLeft: null,
     };
+    if (isNoMercy(state.settings)) this.noMercy.startTurn(state);
     state.lastActivityAt = Date.now();
   }
 
-  private drawCards(state: GameState, player: Player, count: number): void {
+  drawCards(state: GameState, player: Player, count: number): void {
     let drawn = 0;
     for (; drawn < count; drawn++) {
       if (state.deck.length === 0) {
@@ -585,6 +664,7 @@ export class GameEngine {
       // somebody is back.
       if (turn?.pendingAction) turn.pendingAction.responseDeadlines = undefined;
       for (const a of turn?.pendingWildcardAssignments ?? []) a.expiresAt = null;
+      if (turn?.receivedCard) turn.receivedCard.expiresAt = null;
 
       // Stop the clock. Running it down with nobody able to take the turn
       // hands it to one empty seat after another until there is no turn left.
@@ -625,6 +705,7 @@ export class GameEngine {
       turn.expiresAt === null &&
       turn.pausedTimeLeft !== null &&
       !turn.pendingAction &&
+      !turn.receivedCard &&
       !turn.pendingWildcardAssignments?.length
     ) {
       turn.expiresAt = Date.now() + turn.pausedTimeLeft;
@@ -658,7 +739,12 @@ export class GameEngine {
 
   /** End the turn for a player who will not, discarding down for them. */
   private forceEndTurn(state: GameState): void {
-    const player = this.getPlayer(state, this.getTurn(state).playerId);
+    // A debt comes first, and what it was repaid with may need answers from the
+    // others. The turn is still over: the clock ends it once they are in.
+    if (this.noMercy.repayForThem(state)) return;
+
+    const turn = this.getTurn(state);
+    const player = this.getPlayer(state, turn.playerId);
     const excess = this.handExcess(state, player);
     if (excess > 0) {
       this.discardCards(
@@ -669,12 +755,14 @@ export class GameEngine {
           .slice(0, excess)
           .map((c) => c.id),
       );
+      // Go Again moves on by itself once the hand is small enough.
+      if (state.turn !== turn) return;
     }
     this.advanceTurn(state);
   }
 
   /** Cards held beyond the hand limit. 999 means there is no limit. */
-  private handExcess(state: GameState, player: Player): number {
+  handExcess(state: GameState, player: Player): number {
     const max = state.settings.maxHandSize;
     return max === 999 ? 0 : Math.max(0, player.hand.length - max);
   }
@@ -697,6 +785,11 @@ export class GameEngine {
       if (!isBot(assignment.playerId)) continue;
       this.autoAssignWildcard(state, assignment);
       changed = true;
+    }
+
+    if (stuckTurn.receivedCard && isBot(stuckTurn.receivedCard.playerId)) {
+      this.noMercy.settleReceived(state);
+      return true;
     }
 
     const action = stuckTurn.pendingAction;
@@ -739,6 +832,17 @@ export class GameEngine {
         changed = true;
       } else if (now >= assignment.expiresAt) {
         this.autoAssignWildcard(state, assignment);
+        changed = true;
+      }
+    }
+
+    const received = turn.receivedCard;
+    if (received) {
+      if (!received.expiresAt) {
+        received.expiresAt = now + limit;
+        changed = true;
+      } else if (now >= received.expiresAt) {
+        this.noMercy.settleReceived(state);
         changed = true;
       }
     }
@@ -789,6 +893,7 @@ export class GameEngine {
     if (turn.phase === TurnPhase.ActionPending) {
       throw new Error("Cannot end turn while an action is pending");
     }
+    this.noMercy.assertDebtsPaid(state);
 
     const player = this.getPlayer(state, playerId);
     const maxHand = state.settings.maxHandSize;
@@ -800,7 +905,14 @@ export class GameEngine {
     this.advanceTurn(state);
   }
 
-  private advanceTurn(state: GameState): void {
+  advanceTurn(state: GameState): void {
+    if (
+      state.turn?.goAgain &&
+      state.players[state.currentPlayerIndex]?.connected
+    ) {
+      this.startTurn(state);
+      return;
+    }
     state.currentPlayerIndex =
       (state.currentPlayerIndex + 1) % state.players.length;
     this.startTurn(state);
@@ -829,6 +941,7 @@ export class GameEngine {
     const cards = cardIds.map((id) => this.removeFromHand(player, id));
     state.discardPile.push(...cards);
     this.record(state, { kind: "discarded", actorId: playerId, cards });
+    this.noMercy.goAgainIfReady(state);
     state.lastActivityAt = Date.now();
   }
 
@@ -876,6 +989,20 @@ export class GameEngine {
       card.type !== CardType.PropertyWildcard
     ) {
       throw new Error("Only property cards can be played to the property area");
+    }
+
+    if (isNoMercy(state.settings)) {
+      const color = this.noMercy.playProperty(player, card, asColor);
+      this.record(state, {
+        kind: "played",
+        actorId: playerId,
+        cards: [card],
+        color,
+      });
+      this.incrementPlays(state);
+      this.checkWin(state, player);
+      state.lastActivityAt = Date.now();
+      return;
     }
 
     // Validate color BEFORE removing from hand so the card isn't lost on error
@@ -932,6 +1059,11 @@ export class GameEngine {
     const player = this.getPlayer(state, playerId);
     const card = player.hand.find((c) => c.id === payload.cardId);
     if (!card) throw new Error(`Card ${payload.cardId} not in hand`);
+
+    if (isNoMercy(state.settings)) {
+      this.noMercy.play(state, player, card, payload);
+      return;
+    }
 
     // Validate card type BEFORE removing from hand so the card isn't
     // lost if the type doesn't match or a downstream check fails.
@@ -1389,6 +1521,7 @@ export class GameEngine {
       (c) => c.type === CardType.JustSayNo,
     );
     if (jsnIndex === -1) throw new Error("No Just Say No card in hand");
+    if (isNoMercy(state.settings)) this.noMercy.assertCanSayNo(state, playerId);
 
     const [jsnCard] = player.hand.splice(jsnIndex, 1);
     state.discardPile.push(jsnCard!);
@@ -1416,7 +1549,7 @@ export class GameEngine {
       // payment prompt offers Just Say No as well.
       this.setChains(
         action,
-        isPaymentAction(action) && open.chain.depth % 2 === 0
+        targetChooses(action) && open.chain.depth % 2 === 0
           ? chains.filter((c) => c !== open.chain)
           : chains,
       );
@@ -1426,11 +1559,15 @@ export class GameEngine {
     if (playerId === action.sourcePlayerId) {
       this.restartSourceClocks(state, action);
     }
+    if (isNoMercy(state.settings)) {
+      this.noMercy.saidNo(state, playerId);
+      this.noMercy.concedeHopeless(state, action);
+    }
     state.lastActivityAt = Date.now();
   }
 
   /** The question the table is waiting on this player for. Throws if none. */
-  private assertAwaited(action: PendingAction, playerId: string): OpenResponse {
+  assertAwaited(action: PendingAction, playerId: string): OpenResponse {
     const open = getOpenResponses(action).find(
       (o) => o.responderId === playerId,
     );
@@ -1460,6 +1597,11 @@ export class GameEngine {
     const open = this.assertAwaited(action, playerId);
     if (open.chain) {
       this.concedeChain(state, action, open.chain);
+      return;
+    }
+
+    if (isNoMercy(state.settings)) {
+      this.noMercy.accept(state, action, this.getPlayer(state, playerId));
       return;
     }
 
@@ -1499,6 +1641,10 @@ export class GameEngine {
     }
 
     const payer = this.getPlayer(state, payerId);
+    if (isNoMercy(state.settings)) {
+      this.noMercy.pay(state, action, payer, cardIds);
+      return;
+    }
     const source = this.getPlayer(state, action.sourcePlayerId);
 
     const totalTableBefore = this.totalTableValue(payer);
@@ -1559,11 +1705,12 @@ export class GameEngine {
     state.lastActivityAt = Date.now();
   }
 
-  private recordPayment(
+  recordPayment(
     state: GameState,
     action: PendingAction,
     payerId: string,
     cards: Card[],
+    { debt = false, along = [] }: { debt?: boolean; along?: Card[] } = {},
   ): void {
     this.record(state, {
       kind: "payment",
@@ -1573,13 +1720,20 @@ export class GameEngine {
       amount: cards.reduce((sum, card) => sum + card.value, 0),
       owed: action.amount,
       reason: action.type as GameEvent["reason"],
+      ...(debt ? { debt } : {}),
+      ...(along.length ? { along } : {}),
     });
   }
 
-  private resolveActionForPlayer(state: GameState, playerId: string): void {
+  resolveActionForPlayer(state: GameState, playerId: string): void {
     const turn = this.getTurn(state);
     const action = turn.pendingAction;
     if (!action) throw new Error("No pending action");
+
+    if (isNoMercy(state.settings)) {
+      this.noMercy.resolve(state, action, this.getPlayer(state, playerId));
+      return;
+    }
 
     switch (action.type) {
       case "slyDeal": {
@@ -1702,7 +1856,7 @@ export class GameEngine {
     this.tryResolveAction(state);
   }
 
-  private tryResolveAction(state: GameState): void {
+  tryResolveAction(state: GameState): void {
     const turn = this.getTurn(state);
     const action = turn.pendingAction;
     // Responding to an action can resolve it as a side effect, so callers
@@ -1721,12 +1875,14 @@ export class GameEngine {
   }
 
   /** Hand the turn back to its player once nothing is outstanding. */
-  private resumeTurn(state: GameState): void {
+  resumeTurn(state: GameState): void {
     const turn = this.getTurn(state);
     const assignments = turn.pendingWildcardAssignments ?? [];
     // Keep the legacy single-assignment field in step.
     turn.pendingWildcardAssignment = assignments[0] ?? null;
-    if (turn.pendingAction || assignments.length > 0) return;
+    if (turn.pendingAction || turn.receivedCard || assignments.length > 0) {
+      return;
+    }
 
     turn.phase = TurnPhase.Play;
     if (state.settings.turnTimer > 0 && turn.pausedTimeLeft !== null) {
@@ -1736,7 +1892,7 @@ export class GameEngine {
     // With no plays left the turn still waits for its player to end it.
   }
 
-  private queueWildcardAssignment(
+  queueWildcardAssignment(
     state: GameState,
     playerId: string,
     card: Card,
@@ -1765,6 +1921,12 @@ export class GameEngine {
     // Set the legacy property to the first one for backwards compatibility
     turn.pendingWildcardAssignment = turn.pendingWildcardAssignments[0]!;
 
+    this.pauseTurn(state);
+  }
+
+  /** The table waits for an answer: no plays, and the turn's clock stops. */
+  pauseTurn(state: GameState): void {
+    const turn = this.getTurn(state);
     turn.phase = TurnPhase.ActionPending;
     if (state.settings.turnTimer > 0 && turn.expiresAt) {
       turn.pausedTimeLeft = Math.max(0, turn.expiresAt - Date.now());
@@ -1783,6 +1945,13 @@ export class GameEngine {
   ): void {
     this.assertCurrentPlayer(state, playerId);
     const player = this.getPlayer(state, playerId);
+
+    if (isNoMercy(state.settings)) {
+      this.noMercy.recolor(state, player, cardId, toColor);
+      this.checkWin(state, player);
+      state.lastActivityAt = Date.now();
+      return;
+    }
 
     // Find the card's current color before removing it
     let currentColor = PropertyColor.Unassigned;
@@ -1886,6 +2055,7 @@ export class GameEngine {
 
     // Assign the wildcard to the selected color
     this.addPropertyToPlayer(player, card, color);
+    if (isNoMercy(state.settings)) this.noMercy.tidy(player);
 
     // Remove this assignment
     turn.pendingWildcardAssignments.splice(assignmentIndex, 1);
@@ -1903,6 +2073,9 @@ export class GameEngine {
     card: Card,
   ): PropertyColor[] {
     if (!card.colors) return [];
+    if (isNoMercy(state.settings)) {
+      return this.noMercy.colorsForWildcard(player, card);
+    }
 
     // For dual-color wildcards, they can always be placed as either color
     if (card.colors.length <= 2) {
@@ -1935,22 +2108,22 @@ export class GameEngine {
     return validColors;
   }
 
-  private getPlayer(state: GameState, playerId: string): Player {
+  getPlayer(state: GameState, playerId: string): Player {
     const player = state.players.find((p) => p.id === playerId);
     if (!player) throw new Error("Player not found");
     return player;
   }
 
-  private getTurn(state: GameState): TurnState {
+  getTurn(state: GameState): TurnState {
     if (!state.turn) throw new Error("No active turn");
     return state.turn;
   }
 
-  private assertNotOver(state: GameState): void {
+  assertNotOver(state: GameState): void {
     if (state.phase === GamePhase.Finished) throw new Error("The game is over");
   }
 
-  private assertCurrentPlayer(state: GameState, playerId: string): void {
+  assertCurrentPlayer(state: GameState, playerId: string): void {
     this.assertNotOver(state);
     const turn = this.getTurn(state);
     if (turn.playerId !== playerId) throw new Error("Not your turn");
@@ -1964,6 +2137,7 @@ export class GameEngine {
     if (turn.cardsPlayed >= state.settings.movesPerTurn) {
       throw new Error("Already played maximum cards this turn");
     }
+    this.noMercy.assertDebtsPaid(state);
   }
 
   private assertCardType(card: Card, expected: CardType): void {
@@ -1972,32 +2146,26 @@ export class GameEngine {
     }
   }
 
-  private incrementPlays(state: GameState): void {
+  incrementPlays(state: GameState): void {
     state.turn!.cardsPlayed++;
   }
 
-  private removeFromHand(player: Player, cardId: string): Card {
+  removeFromHand(player: Player, cardId: string): Card {
     const idx = player.hand.findIndex((c) => c.id === cardId);
     if (idx === -1) throw new Error("Card not in hand");
     return player.hand.splice(idx, 1)[0]!;
   }
 
-  private setPendingAction(
+  setPendingAction(
     state: GameState,
     card: Card,
     action: PendingAction,
+    playCounted = false,
   ): void {
     state.discardPile.push(card);
-    this.incrementPlays(state);
+    if (!playCounted) this.incrementPlays(state);
     state.turn!.pendingAction = action;
-    state.turn!.phase = TurnPhase.ActionPending;
-    if (state.settings.turnTimer > 0 && state.turn!.expiresAt) {
-      state.turn!.pausedTimeLeft = Math.max(
-        0,
-        state.turn!.expiresAt - Date.now(),
-      );
-      state.turn!.expiresAt = null;
-    }
+    this.pauseTurn(state);
     for (const targetId of action.targetPlayerIds) {
       this.startResponseClock(state, action, targetId);
     }
@@ -2018,7 +2186,7 @@ export class GameEngine {
     if (state.turn?.pendingAction === action) this.tryResolveAction(state);
   }
 
-  private addPropertyToPlayer(
+  addPropertyToPlayer(
     player: Player,
     card: Card,
     color: PropertyColor | null,
@@ -2273,6 +2441,7 @@ export class GameEngine {
     let hasRealCard = false;
     let hasHouse = false;
     let hasHotel = false;
+    let hasShack = false;
 
     for (const set of player.properties) {
       if (set.color === color) {
@@ -2280,6 +2449,7 @@ export class GameEngine {
         if (set.cards.some((c) => !isRainbowWildcard(c))) hasRealCard = true;
         if (set.house) hasHouse = true;
         if (set.hotel) hasHotel = true;
+        if (set.shack) hasShack = true;
       }
     }
 
@@ -2293,6 +2463,7 @@ export class GameEngine {
       if (hasHouse) rent += 3;
       if (hasHotel) rent += 4;
     }
+    if (hasShack) rent += SHACK_RENT;
 
     return rent;
   }
@@ -2314,6 +2485,13 @@ export class GameEngine {
     if (winnerId) this.record(state, { kind: "won", actorId: winnerId });
     // Nobody is left owing an answer.
     if (state.turn) {
+      const received = state.turn.receivedCard;
+      if (received) {
+        state.players
+          .find((p) => p.id === received.playerId)
+          ?.bank.push(received.card);
+        state.turn.receivedCard = null;
+      }
       state.turn.pendingAction = null;
       state.turn.pendingWildcardAssignments = [];
       state.turn.pendingWildcardAssignment = null;

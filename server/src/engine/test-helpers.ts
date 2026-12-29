@@ -67,7 +67,11 @@ function held(p: Player): number {
     p.hand.length +
     p.bank.length +
     p.properties.reduce(
-      (n, s) => n + s.cards.length + (s.house ? 1 : 0) + (s.hotel ? 1 : 0),
+      (n, s) =>
+        n +
+        s.cards.length +
+        (s.house ? 1 : 0) + (s.hotel ? 1 : 0) +
+        (s.shack ? 1 : 0),
       0,
     )
   );

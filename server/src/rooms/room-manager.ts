@@ -4,8 +4,9 @@ import {
   type Player,
   type PublicRoomSummary,
   GamePhase,
+  maxPlayersFor,
 } from "../models/types.ts";
-import { GameEngine, MAX_PLAYERS } from "../engine/game-engine.ts";
+import { GameEngine } from "../engine/game-engine.ts";
 import {
   type RoomStore,
   NullRoomStore,
@@ -176,6 +177,7 @@ export class RoomManager {
     for (const assignment of game.turn?.pendingWildcardAssignments ?? []) {
       assignment.expiresAt = null;
     }
+    if (game.turn?.receivedCard) game.turn.receivedCard.expiresAt = null;
 
     return true;
   }
@@ -305,7 +307,7 @@ export class RoomManager {
     const code = this.generateRoomCode();
     const game = this.engine.createGame(code);
     if (options?.settings) {
-      game.settings = { ...game.settings, ...options.settings };
+      this.engine.updateSettings(game, options.settings);
     }
     if (options?.isPublic) game.isPublic = true;
     this.rooms.set(code, game);
@@ -398,14 +400,15 @@ export class RoomManager {
         hostName: host?.name ?? "Unknown",
         playerCount: game.players.length,
         botCount,
-        maxPlayers: MAX_PLAYERS,
+        maxPlayers: maxPlayersFor(game.settings),
         spectatorCount: this.spectatorCountFor(game.id),
         phase: game.phase,
         createdAt: game.createdAt,
         joinable:
           game.phase !== GamePhase.Playing &&
-          game.players.length < MAX_PLAYERS,
+          game.players.length < maxPlayersFor(game.settings),
         settings: {
+          mode: game.settings.mode ?? "house",
           turnTimer: game.settings.turnTimer,
           movesPerTurn: game.settings.movesPerTurn,
           setsToWin: game.settings.setsToWin,
