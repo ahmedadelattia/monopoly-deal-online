@@ -417,7 +417,8 @@ button.card { transition: transform 160ms var(--ease), box-shadow 160ms; }
 .pick h3 { margin: 0; font-size: 25px; line-height: 1.05; }
 /* Cancel stands alone at the top, far from what cannot be undone. */
 .pick-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.pick-head h3 { min-width: 0; padding-top: 6px; overflow-wrap: anywhere; }
+.pick-head h3 { flex: 1; min-width: 0; padding-top: 6px; overflow-wrap: break-word; }
+.pick-head h3[data-long] { font-size: 20px; }
 .pick-head .btn-quiet { flex: none; min-height: 40px; padding: 0 6px; margin-top: -4px; color: #fff; }
 .pick p { margin: 0; font-size: 16px; line-height: 1.32; }
 .pick-why { display: block; margin-top: 4px; }
@@ -582,6 +583,9 @@ button.chips::after { content: ""; position: absolute; inset: -13px -6px; }
 .rule { border: 0; border-top: 1px solid var(--rule); margin: 16px 0 0; }
 .card-row { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px 2px; }
 .foot-row { display: flex; gap: 10px; }
+.foot-row > .btn { min-width: 0; overflow-wrap: anywhere; }
+.foot-row > .btn-block { flex: 1 1 0; }
+@media (max-width: 379px) { .foot-row > .btn { padding-inline: 10px; } }
 .pay-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 10px; min-height: 32px; }
 .status-actions { display: flex; gap: 8px; }
 .toast { position: fixed; z-index: 200; left: 50%; translate: -50% 0; width: max-content; max-width: calc(100vw - 24px); padding: 11px 16px; border-radius: var(--r); background: var(--ink); color: #fff; border: 2px solid #fff; font-weight: 700; box-shadow: var(--lift-2); pointer-events: none; }
@@ -724,6 +728,7 @@ button.plot:hover { background: var(--go-2); }
 .prose li { margin: 4px 0; }
 .prose dl { margin: 0; } .prose dt { margin-top: 10px; font-weight: 700; } .prose dd { margin: 0; }
 .rents { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 15px; margin-bottom: 8px; }
+@media (max-width: 379px) { .rents { font-size: 13px; } .rents .tag { font-size: 12px; padding-inline: 5px; } }
 .rents th { text-align: start; padding: 4px; } .rents td { padding: 5px 4px; border-top: 1px solid var(--rule); }
 
 .end { padding-bottom: 92px; }

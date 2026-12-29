@@ -142,7 +142,7 @@ export function PickPanel({ card, state, me, play, targets, reason, canBank, wid
       <GameCard card={card} width={aiming ? Math.min(width, 76) : width} />
       <div className="pick-text">
         <div className="pick-head">
-          <h3 className="sign">{text.name(card)}</h3>
+          <h3 className="sign" data-long={text.name(card).split(" ").some((w) => w.length > 10) || undefined}>{text.name(card)}</h3>
           {onClose && <button type="button" className="btn btn-quiet" onClick={onClose}>{reason && !canBank ? t.ui.close : t.common.cancel}</button>}
         </div>
         {body}
