@@ -35,7 +35,6 @@ export const fil: ModeText = {
   descRentAll: "Lahat ay magbabayad sa iyo ng upa sa alinmang kulay na mayroon ka.",
   about: {
     house: "Ang karaniwang patakaran: 3 laro bawat turno, 3 set para manalo.",
-    shobita: "Walang limit sa kamay. Isang laro ang pagbaligtad ng wild.",
     blitz: "Maikling laro: 2 set para manalo, 15 segundo bawat turno.",
     crazy: "Bumunot ng 5, maglaro ng 5, at bumuo ng 5 set para manalo.",
     noMercy: "Mas malulupit na card at mga utang na dapat bayaran. 2 hanggang 5 manlalaro.",

@@ -18,7 +18,7 @@ export interface ModeText {
   descRentAll: string;
 
   /** One line per button in the lobby. */
-  about: Record<"house" | "shobita" | "blitz" | "crazy" | "noMercy" | "custom", string>;
+  about: Record<"house" | "blitz" | "crazy" | "noMercy" | "custom", string>;
   fixedTitle: string;
   fixedWhy: string;
   tooMany: string;

@@ -35,7 +35,6 @@ export const id: ModeText = {
   descRentAll: "Semua membayarmu sewa untuk warna apa pun yang kamu punya.",
   about: {
     house: "Aturan biasa: 3 langkah per giliran, 3 set untuk menang.",
-    shobita: "Tanpa batas kartu di tangan. Membalik wildcard memakai satu langkah.",
     blitz: "Permainan singkat: 2 set untuk menang, 15 detik per giliran.",
     crazy: "Ambil 5, mainkan 5, dan kumpulkan 5 set untuk menang.",
     noMercy: "Kartu lebih kejam dan utang yang wajib dilunasi. 2 sampai 5 pemain.",

@@ -69,7 +69,6 @@ export const en: ModeText = {
 
   about: {
     house: "The usual rules: 3 plays a turn, 3 sets to win.",
-    shobita: "No hand limit. Turning a wild card uses a play.",
     blitz: "Short games: 2 sets to win, 15 seconds a turn.",
     crazy: "Draw 5, play 5, and collect 5 sets to win.",
     noMercy: "Harsher cards, and debts you must repay. 2 to 5 players.",

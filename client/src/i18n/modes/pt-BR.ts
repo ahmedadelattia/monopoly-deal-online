@@ -35,7 +35,6 @@ export const ptBR: ModeText = {
   descRentAll: "Todos pagam a você aluguel por uma cor que você tenha.",
   about: {
     house: "As regras de sempre: 3 jogadas por turno, 3 conjuntos para vencer.",
-    shobita: "Sem limite de mão. Virar um curinga gasta uma jogada.",
     blitz: "Partidas curtas: 2 conjuntos para vencer, 15 segundos por turno.",
     crazy: "Compre 5, jogue 5 e junte 5 conjuntos para vencer.",
     noMercy: "Cartas mais duras e dívidas que você tem de quitar. De 2 a 5 jogadores.",

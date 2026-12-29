@@ -35,7 +35,6 @@ export const es: ModeText = {
   descRentAll: "Todos te pagan renta por un color que tengas.",
   about: {
     house: "Las reglas de siempre: 3 jugadas por turno y 3 grupos para ganar.",
-    shobita: "Sin límite de mano. Girar un comodín gasta una jugada.",
     blitz: "Partidas cortas: 2 grupos para ganar y 15 segundos por turno.",
     crazy: "Roba 5, juega 5 y reúne 5 grupos para ganar.",
     noMercy: "Cartas más duras y deudas que hay que saldar. De 2 a 5 jugadores.",

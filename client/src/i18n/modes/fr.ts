@@ -35,7 +35,6 @@ export const fr: ModeText = {
   descRentAll: "Tout le monde vous paie un loyer pour une couleur que vous avez.",
   about: {
     house: "Les règles habituelles : 3 actions par tour, 3 séries pour gagner.",
-    shobita: "Pas de limite de main. Tourner un joker coûte une action.",
     blitz: "Parties courtes : 2 séries pour gagner, 15 secondes par tour.",
     crazy: "Piochez 5, jouez 5 et réunissez 5 séries pour gagner.",
     noMercy: "Des cartes plus dures et des dettes à rembourser. De 2 à 5 joueurs.",

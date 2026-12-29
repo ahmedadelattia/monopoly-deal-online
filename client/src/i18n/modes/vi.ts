@@ -35,7 +35,6 @@ export const vi: ModeText = {
   descRentAll: "Mọi người trả bạn tiền thuê cho một màu bất kỳ bạn có.",
   about: {
     house: "Luật quen thuộc: 3 lần đánh mỗi lượt, 3 bộ để thắng.",
-    shobita: "Không giới hạn bài trên tay. Lật lá đa năng tốn một lần đánh.",
     blitz: "Ván ngắn: 2 bộ để thắng, 15 giây mỗi lượt.",
     crazy: "Rút 5, đánh 5 và gom 5 bộ để thắng.",
     noMercy: "Bài tàn nhẫn hơn và nợ thì phải trả. 2 đến 5 người chơi.",

@@ -35,7 +35,6 @@ export const de: ModeText = {
   descRentAll: "Alle zahlen dir Miete für eine deiner Farben.",
   about: {
     house: "Die üblichen Regeln: 3 Karten pro Zug, 3 Sets zum Sieg.",
-    shobita: "Kein Handlimit. Einen Joker zu drehen kostet eine Karte des Zugs.",
     blitz: "Kurze Spiele: 2 Sets zum Sieg, 15 Sekunden pro Zug.",
     crazy: "Zieh 5, spiel 5 und sammle 5 Sets zum Sieg.",
     noMercy: "Härtere Karten und Schulden, die du begleichen musst. 2 bis 5 Personen.",
