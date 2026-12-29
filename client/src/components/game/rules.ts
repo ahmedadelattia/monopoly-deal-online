@@ -76,7 +76,7 @@ export function whyNot(card: Card, state: ClientGameState, playerId: string, t: 
   };
   const reason = reasons[card.type];
   if (!reason) return null;
-  return validateActionCard(card, state, playerId, false).valid ? null : reason;
+  return validateActionCard(card, state, playerId).valid ? null : reason;
 }
 
 /** Colours a rainbow wildcard may take: any of them, started ones first. In

@@ -7,16 +7,6 @@ export interface ValidationResult {
   reason?: string;
 }
 
-function socialistReason(reason: string, useSocialistTheme: boolean): string {
-  if (!useSocialistTheme) return reason;
-  return reason
-    .replace(/\bPlayer not found\b/g, "Comrade not found")
-    .replace(/\bsteal\b/g, "expropriate")
-    .replace(/\bstealable\b/g, "expropriatable")
-    .replace(/\bDouble the Rent\b/g, "Double the Levy")
-    .replace(/\brent card\b/g, "levy card");
-}
-
 export function canPlayDealBreaker(
   gameState: ClientGameState,
   playerId: string,
@@ -229,7 +219,6 @@ export function validateActionCard(
   card: Card,
   gameState: ClientGameState,
   playerId: string,
-  useSocialistTheme = false,
 ): ValidationResult {
   let result: ValidationResult;
   switch (card.type) {
@@ -257,9 +246,6 @@ export function validateActionCard(
       break;
     default:
       return { valid: true };
-  }
-  if (!result.valid && result.reason) {
-    result = { ...result, reason: socialistReason(result.reason, useSocialistTheme) };
   }
   return result;
 }
