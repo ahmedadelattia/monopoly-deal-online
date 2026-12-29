@@ -8,8 +8,9 @@ import {
   isSetComplete,
   type PendingAction,
   GamePhase,
+  getOpenResponses,
 } from "../models/types.ts";
-import { GameEngine } from "./game-engine.ts";
+import { GameEngine, choosePaymentCards } from "./game-engine.ts";
 
 interface BotAction {
   type: "bank" | "property" | "action";
@@ -182,85 +183,24 @@ export class BotPlayer {
     }
   }
 
+  /** Answer whatever the table is waiting on this bot for, if anything. */
   respondToAction(state: GameState, botPlayerId: string): void {
     const action = state.turn?.pendingAction;
     if (!action) return;
-
     const player = state.players.find((p) => p.id === botPlayerId);
-    if (!player) return;
-
-    // For Just Say No chains, check if this bot needs to respond
-    if (action.justSayNoChain) {
-      // The bot needs to respond if they're not the one who just played JSN
-      if (action.justSayNoChain.targetPlayerId === botPlayerId) return;
-
-      const isChainParticipant =
-        action.sourcePlayerId === botPlayerId ||
-        botPlayerId === action.justSayNoChain.initiatorTargetId;
-      if (!isChainParticipant) return;
-
-      // Check if bot has JSN to counter
-      const hasJSN = player.hand.some((c) => c.type === CardType.JustSayNo);
-
-      // Bots should be very aggressive about countering JSN, especially for valuable actions
-      if (hasJSN && this.shouldCounterJustSayNo(action)) {
-        try {
-          this.engine.respondJustSayNo(state, botPlayerId);
-        } catch (e) {
-          console.error(`[Bot] respondJustSayNo (chain) failed:`, e);
-        }
-        return;
-      }
-
-      // Otherwise accept the JSN
-      try {
-        this.engine.respondAcceptAction(state, botPlayerId);
-      } catch (e) {
-        console.error(`[Bot] respondAcceptAction (chain) failed:`, e);
-      }
-      return;
-    }
-
-    // For regular actions, only respond if bot is a target
-    if (!action.targetPlayerIds.includes(botPlayerId)) return;
-    if (action.respondedPlayerIds.includes(botPlayerId)) return;
-
-    if (
-      action.type === "rent" ||
-      action.type === "debtCollector" ||
-      action.type === "birthday"
-    ) {
-      const amountDue = action.amount ?? 0;
-      const cardIds = this.selectPaymentCards(player, amountDue);
-      try {
-        this.engine.respondPayWithCards(state, botPlayerId, cardIds);
-      } catch (e) {
-        console.error(`[Bot] respondPayWithCards failed:`, e);
-        try {
-          this.engine.respondAcceptAction(state, botPlayerId);
-        } catch {}
-      }
-      return;
-    }
+    const open = getOpenResponses(action).find(
+      (r) => r.responderId === botPlayerId,
+    );
+    if (!player || !open) return;
 
     const hasJSN = player.hand.some((c) => c.type === CardType.JustSayNo);
-    if (hasJSN && this.shouldUseJustSayNo(action)) {
-      try {
-        this.engine.respondJustSayNo(state, botPlayerId);
-      } catch (e) {
-        console.error(`[Bot] respondJustSayNo failed:`, e);
-        try {
-          this.engine.respondAcceptAction(state, botPlayerId);
-        } catch {}
-      }
-      return;
-    }
-
-    try {
-      this.engine.respondAcceptAction(state, botPlayerId);
-    } catch (e) {
-      console.error(`[Bot] respondAcceptAction failed:`, e);
-    }
+    const saysNo =
+      hasJSN &&
+      (open.chain
+        ? this.shouldCounterJustSayNo(action, botPlayerId)
+        : this.shouldUseJustSayNo(action, player));
+    if (saysNo) this.engine.respondJustSayNo(state, botPlayerId);
+    else this.engine.settleFor(state, botPlayerId);
   }
 
   private decideBestAction(state: GameState, player: Player): BotAction | null {
@@ -635,49 +575,12 @@ export class BotPlayer {
     })[0]!;
   }
 
-  private selectPaymentCards(player: Player, amountDue: number): string[] {
-    const cards: { id: string; value: number; importance: number }[] = [];
-
-    for (const c of player.bank) {
-      cards.push({ id: c.id, value: c.value, importance: 0 });
-    }
-    for (const set of player.properties) {
-      const complete = isSetComplete(set);
-      for (const c of set.cards) {
-        cards.push({ id: c.id, value: c.value, importance: complete ? 10 : 1 });
-      }
-      if (set.house)
-        cards.push({
-          id: set.house.id,
-          value: set.house.value,
-          importance: 5,
-        });
-      if (set.hotel)
-        cards.push({
-          id: set.hotel.id,
-          value: set.hotel.value,
-          importance: 5,
-        });
+  private shouldUseJustSayNo(action: PendingAction, player: Player): boolean {
+    // Nothing to lose, so don't spend the card on it.
+    if (action.amount && choosePaymentCards(player, action.amount).length === 0) {
+      return false;
     }
 
-    cards.sort((a, b) => a.importance - b.importance || a.value - b.value);
-
-    const selected: string[] = [];
-    let total = 0;
-    for (const c of cards) {
-      if (total >= amountDue) break;
-      selected.push(c.id);
-      total += c.value;
-    }
-
-    if (total < amountDue) {
-      return cards.map((c) => c.id);
-    }
-
-    return selected;
-  }
-
-  private shouldUseJustSayNo(action: PendingAction): boolean {
     // Always use JSN for deal breaker (losing a complete set)
     if (action.type === "dealBreaker") return true;
 
@@ -708,9 +611,12 @@ export class BotPlayer {
     return false;
   }
 
-  private shouldCounterJustSayNo(action: PendingAction): boolean {
+  private shouldCounterJustSayNo(
+    action: PendingAction,
+    botPlayerId: string,
+  ): boolean {
     // If bot was the source (played the original action), they should counter to get what they want
-    if (action.sourcePlayerId === this.getBotId(action)) {
+    if (action.sourcePlayerId === botPlayerId) {
       // Very high chance to counter when bot was trying to do something valuable
       if (action.type === "dealBreaker") return Math.random() < 0.9; // 90% counter
       if (action.type === "slyDeal") return Math.random() < 0.8; // 80% counter
@@ -724,11 +630,6 @@ export class BotPlayer {
     if (action.type === "dealBreaker") return Math.random() < 0.4; // 40% chance to keep fighting
     if (action.type === "slyDeal") return Math.random() < 0.3; // 30% chance
     return Math.random() < 0.2; // 20% chance for other actions
-  }
-
-  private getBotId(action: PendingAction): string | null {
-    // Helper to get bot ID from the action - not a perfect solution but works for this context
-    return action.sourcePlayerId;
   }
 
   private findLeastValuableCard(hand: Card[]): Card | null {
