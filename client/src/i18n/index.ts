@@ -70,7 +70,6 @@ export interface BaseTranslations {
     nothingToPay: string;
     answered: string;
     payTo: string;
-    rentOn: string;
     overpay: string;
     cantCover: string;
     selectAll: string;
@@ -99,7 +98,6 @@ export interface BaseTranslations {
     evWon: string;
     more: string;
     charge: string;
-    doublerNote: string;
     descMoney: string;
     descProperty: string;
     descWild: string;
@@ -118,10 +116,8 @@ export interface BaseTranslations {
     whyNoHotel: string;
     whyDouble: string;
     changeColor: string;
-    tapHint: string;
     hostRestarts: string;
     noBankProperty: string;
-    received: string;
     sayNoBack: string;
     paysYou: string;
     youPay: string;
@@ -136,12 +132,6 @@ export interface BaseTranslations {
     youTakeSet: string;
     saysNoYou: string;
     youSayNo: string;
-    gets: string;
-    helpRent: string;
-    helpWho: string;
-    helpSly: string;
-    helpSwap: string;
-    helpBreaker: string;
     helpPay: string;
     helpSteal: string;
     helpColor: string;
@@ -185,13 +175,10 @@ export interface BaseTranslations {
   lobby: {
     title: string;
     subtitle: string;
-    welcomeBack: string;
-    welcomeBackName: string;
     createRoom: string;
     enterName: string;
     join: string;
     back: string;
-    orJoin: string;
     roomCodePlaceholder: string;
     buyMeACoffee: string;
     madeWithLoveBy: string;
@@ -216,11 +203,7 @@ export interface BaseTranslations {
     players: string;
     startGame: string;
     addBot: string;
-    waitingForPlayers: string;
     needMorePlayers: string;
-    leaveRoom: string;
-    scanToJoin: string;
-    scanToJoinClose: string;
     clickToEnlarge: string;
     copyLink: string;
     copyLinkHint: string;
@@ -229,103 +212,41 @@ export interface BaseTranslations {
     youHost: string;
     host: string;
     you: string;
-    player: string;
     removePlayer: string;
-    needPlayers: string;
     waitingForMore: string;
     publicRoom: string;
   };
   game: {
     yourTurn: string;
-    cardsPlayed: string;
     endTurn: string;
-    discard: string;
-    discardPrompt: string;
     deck: string;
     discardPile: string;
-    playCard: string;
-    addToBank: string;
-    playAsProperty: string;
-    useAction: string;
     selectColor: string;
-    selectPlayer: string;
-    selectProperty: string;
-    selectYourProperty: string;
-    selectCompleteSet: string;
-    waitingForResponses: string;
-    playing: string;
     resign: string;
-    settings: string;
     resignConfirm: string;
     resignDescription: string;
     leave: string;
-    table: string;
-    timesUp: string;
-    cannotPlay: string;
     changeWildcardColor: string;
     assignWildcardColor: string;
     decideLater: string;
     groupWithRainbow: string;
     playAsColor: string;
-    addToExistingSet: string;
-    startNewSet: string;
     howManyRainbow: string;
-    pickCardsToDiscard: string;
-    hoverHint: string;
     newSet: string;
     noProperties: string;
-    empty: string;
-    selectCardsToPayWith: string;
     dev: string;
-    wildcardFlipInstruction: string;
-    wildcardAssignInstruction: string;
-    incompleteSetPrompt: string;
-    /** Empty-state on a player's property row. */
-    noSetsPlayed: string;
-    /** Touch equivalent of `hoverHint`, shown under the hand on mobile. */
-    dragHint: string;
   };
   actions: {
-    passGo: string;
-    slyDeal: string;
-    forceDeal: string;
-    dealBreaker: string;
-    debtCollector: string;
-    birthday: string;
-    justSayNo: string;
-    doubleTheRent: string;
-    house: string;
-    hotel: string;
     rent: string;
   };
   prompts: {
-    /** Full sentences — the old postfix fragments ("is charging rent!")
-     *  couldn't work in verb-final languages, where the name has to sit
-     *  inside the clause rather than in front of it.
-     *  Slots: {name} {amount} {card} {accept} {action} {rent} {property} {steal} */
-    rentCharge: string;
-    debtDemand: string;
-    birthdayPay: string;
-    stealProperty: string;
-    swapProperty: string;
-    stealSet: string;
-    jsnCounterYours: string;
-    jsnCounter: string;
     someone: string;
     pay: string;
     payNothing: string;
     selectCards: string;
-    cantPay: string;
-    accept: string;
-    action: string;
-    yourCompleteSet: string;
-    yourCard: string;
-    actionPlayedAgainstYou: string;
   };
   finished: {
     youWin: string;
-    playerWins: string;
-    completedSets: string;
     wins: string;
     losses: string;
     streak: string;
@@ -335,26 +256,18 @@ export interface BaseTranslations {
     share: string;
     shareCopied: string;
     shareTitle: string;
-    sharePreviewLabel: string;
     shareOnX: string;
     shareOnBluesky: string;
     shareOnThreads: string;
     shareCopy: string;
     shareNative: string;
-    winner: string;
-    rank: string;
     gameOver: string;
     finalStandings: string;
-    set: string;
-    completeSets: string;
-    noProperties: string;
     bank: string;
-    players: string;
   };
   settings: {
     title: string;
     theme: string;
-    handLimit: string;
     language: string;
     soundEffects: string;
     backgroundMusic: string;
@@ -373,13 +286,8 @@ export interface BaseTranslations {
     musicBody: string;
   };
   rules: {
-    eyebrow: string;
     title: string;
-    close: string;
     gotIt: string;
-    dialecticalLens: string;
-    dialecticalLensSwitchOn: string;
-    dialecticalLensSwitchOff: string;
     overview: string;
     setup: string;
     turnStructure: string;
@@ -397,25 +305,18 @@ export interface BaseTranslations {
     you: string;
     bank: string;
     properties: string;
-    cards: string;
-    sets: string;
     turn: string;
     next: string;
     cancel: string;
     rules: string;
     gameRules: string;
     current: string;
-    best: string;
     completesSet: string;
     back: string;
-    add: string;
     player: string;
     players: string;
-    stolen: string;
     /** Trails a count: "3 players online". */
     online: string;
-    move: string;
-    moves: string;
     /** Bare verb "steal", used where the Co-Opoly swap needs "expropriate". */
     steal: string;
   };
@@ -442,7 +343,6 @@ export interface BaseTranslations {
     drawCardsPerTurn: string;
     drawCardsPerTurnHint: string;
     ruleSet: string;
-    customRuleSet: string;
     saveAsRuleSet: string;
     deleteRuleSet: string;
     ruleSetName: string;
@@ -466,34 +366,19 @@ export interface BaseTranslations {
     rents: string;
     action: string;
     steal: string;
-    stolen: string;
-    shift: string;
     comply: string;
     contribute: string;
     selectResources: string;
     nothingToContribute: string;
     stateAssetSets: string;
     generalAssetWildcards: string;
-    counterIntelligence: string;
-    directive: string;
-    actionPlayedAgainstYou: string;
-    yourCompleteSet: string;
     removePlayer: string;
-    needPlayers: string;
     waitingForMore: string;
     /** Co-Opoly renames two of the property colors. */
     colors: { railroad: string; utility: string };
     /** Co-Opoly renames every card. Same keys as top-level `cardTypes`. */
     cardTypes: CardTypeLabels;
-    /** Co-Opoly rewording of the rent dialog. */
-    birthdayPay: string;
-    swapProperty: string;
-    /** Co-Opoly overrides for the two sentences whose verb can't be swapped
-     *  by placeholder — inflection differs too much between languages. */
-    stealProperty: string;
     overview: string;
-    collectLevyTitle: string;
-    levyFlavor: string;
     /** Co-Opoly variants of the card-face descriptions. */
     cardFaces: { stealOneProperty: string; stealFullSet: string; everyonePays: string; blockAction: string };
   };
@@ -515,12 +400,7 @@ export interface BaseTranslations {
   /** Text printed on the card art itself. */
   cardFaces: {
     action: string;
-    deal: string;
-    money: string;
-    property: string;
-    wildcard: string;
     anyColor: string;
-    set: string;
     drawTwo: string;
     stealOneProperty: string;
     swapProperties: string;
@@ -576,24 +456,6 @@ export interface BaseTranslations {
     wildMoveDuringTurn: string;
     wildNoValue: string;
   };
-  /** Card-action dialog helper copy. */
-  cardActions: {
-    playRentCards: string;
-    rentIntro: string;
-    base: string;
-    multiplier: string;
-    total: string;
-    upTo: string;
-    giveFromYourSets: string;
-    pickWhatHurtsLeast: string;
-    eachRowShows: string;
-    eachCardShows: string;
-    unassignedDecideLater: string;
-    movesLeft: string;
-    onlyPropertyCards: string;
-    incompleteSetDropHint: string;
-    justSayNoOnlyInResponse: string;
-  };
   /** Server-wide banner: scheduled maintenance and other announcements. */
   notice: {
     /** {time} is a rendered countdown — see the three unit templates below. */
@@ -614,20 +476,8 @@ export interface BaseTranslations {
     close: string;
     nextOpponent: string;
     previousOpponent: string;
-    noOpponent: string;
-    noOpponents: string;
-    scrollToSwitch: string;
-    yourSetsAndBank: string;
-    /** Desktop variant with the completed-set count. */
-    yourSetsCompleteBank: string;
-    /** "{name}'s table" — a template because the possessive is English-only. */
-    playersTable: string;
     /** "{name}'s turn". */
     playersTurn: string;
-    /** Opponent stat line: complete sets + hand size. */
-    oppStats: string;
-    swipe: string;
-    waiting: string;
     playMusic: string;
     pauseMusic: string;
     nextTrack: string;
