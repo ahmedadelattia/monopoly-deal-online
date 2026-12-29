@@ -25,3 +25,19 @@ test("counts a returning visitor once, ignores bots, and stores no address", () 
   expect(saved).not.toContain("203.0.113");
   expect(new Analytics(path).report()).not.toContain("<script>");
 });
+
+test("past hour and past 24 hours only add up what is recent enough", () => {
+  let now = Date.UTC(2027, 0, 10, 12);
+  const stats = new Analytics(join(mkdtempSync(join(tmpdir(), "stats-")), "a.json"), () => now);
+  const created = (label: string) =>
+    Number(stats.report().split(`<td>${label}</td>`)[1]!.match(/(?:<td>\d+<\/td>){3}/)![0].match(/\d+/g)![2]);
+  stats.game("created");
+  now += 2 * 60 * 60_000;
+  stats.game("created");
+  expect(created("Past hour")).toBe(1);
+  expect(created("Past 24 hours")).toBe(2);
+  now += 48 * 60 * 60_000;
+  expect(created("Past 24 hours")).toBe(0);
+  expect(created("Past 7 days")).toBe(2);
+  stats.destroy();
+});
