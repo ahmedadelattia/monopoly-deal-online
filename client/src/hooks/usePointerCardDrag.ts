@@ -67,6 +67,8 @@ export function usePointerCardDrag({
   }, [onDragEnd]);
 
   const stateRef = useRef<DragState | null>(null);
+  /** Ends the document listeners of the current drag. */
+  const listening = useRef<AbortController | null>(null);
 
   const cleanup = useCallback(() => {
     const s = stateRef.current;
@@ -143,9 +145,7 @@ export function usePointerCardDrag({
 
   const handleUp = useCallback(
     (e: PointerEvent) => {
-      document.removeEventListener("pointermove", handleMove);
-      document.removeEventListener("pointerup", handleUp);
-      document.removeEventListener("pointercancel", handleUp);
+      listening.current?.abort();
 
       const s = stateRef.current;
       if (!s) return;
@@ -163,18 +163,16 @@ export function usePointerCardDrag({
         cleanup();
       }
     },
-    [handleMove, cleanup],
+    [cleanup],
   );
 
   // Clean up on unmount
   useEffect(() => {
     return () => {
-      document.removeEventListener("pointermove", handleMove);
-      document.removeEventListener("pointerup", handleUp);
-      document.removeEventListener("pointercancel", handleUp);
+      listening.current?.abort();
       cleanup();
     };
-  }, [handleMove, handleUp, cleanup]);
+  }, [cleanup]);
 
   /**
    * Call from a card element's `onPointerDown`. The element should have
@@ -202,9 +200,12 @@ export function usePointerCardDrag({
         activeZone: null,
       };
 
-      document.addEventListener("pointermove", handleMove);
-      document.addEventListener("pointerup", handleUp);
-      document.addEventListener("pointercancel", handleUp);
+      listening.current?.abort();
+      listening.current = new AbortController();
+      const { signal } = listening.current;
+      document.addEventListener("pointermove", handleMove, { signal });
+      document.addEventListener("pointerup", handleUp, { signal });
+      document.addEventListener("pointercancel", handleUp, { signal });
     },
     [handleMove, handleUp],
   );

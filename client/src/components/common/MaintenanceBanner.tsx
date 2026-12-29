@@ -36,11 +36,6 @@ export function MaintenanceBanner({ notice, clockOffset }: Props) {
     return () => clearInterval(id);
   }, [clockOffset]);
 
-  // A notice already dismissed in a previous session shouldn't flash on load.
-  useEffect(() => {
-    setDismissedId(readDismissed());
-  }, [notice.id]);
-
   const remaining = notice.scheduledAt - now;
   const untilExpiry = (notice.expiresAt ?? notice.scheduledAt) - now;
   const hidden = dismissedId === notice.id && untilExpiry > REASSERT_MS;
