@@ -188,6 +188,7 @@ export const bn: Translations = {
     dedicatedTo: "উৎসর্গ",
     dedicatedToName: "Shobita Suresh",
     dedicatedToBody: "যাঁর জন্য এই খেলা আমার সবচেয়ে প্রিয় শখগুলোর একটি হয়ে উঠেছে",
+    forkOf: "এই গেমটি Alex Wohlbruck-এর Coopoly Deal-এর একটি ফর্কের উপর ভিত্তি করে তৈরি।",
     originalGame: "মূল গেম",
     originalGameBody:
       "Monopoly Deal অবলম্বনে, যেটির ডিজাইন Katharine Chapman-এর এবং প্রকাশক Hasbro। এটি একটি অনানুষ্ঠানিক, অবাণিজ্যিক ফ্যান সংস্করণ।",

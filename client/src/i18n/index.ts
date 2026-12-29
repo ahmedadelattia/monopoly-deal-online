@@ -362,6 +362,7 @@ export interface Translations {
     dedicatedTo: string;
     dedicatedToName: string;
     dedicatedToBody: string;
+    forkOf: string;
     originalGame: string;
     originalGameBody: string;
     music: string;
