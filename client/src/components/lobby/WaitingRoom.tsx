@@ -77,7 +77,7 @@ export function WaitingRoom({
 
   const me = gameState.players.find((p) => p.id === playerId);
   const [nameDraft, setNameDraft] = useState(me?.name ?? "");
-  const isHost = gameState.players[0]?.id === playerId;
+  const isHost = !!me?.isHost;
   const canStart = gameState.players.length >= 2;
 
   return (
@@ -291,7 +291,7 @@ export function WaitingRoom({
               {gameState.players.map((player, i) => {
                 const color = AVATAR_PALETTE[i % AVATAR_PALETTE.length];
                 const isMe = player.id === playerId;
-                const isHostRow = i === 0 && !player.isBot;
+                const isHostRow = player.isHost;
                 const tag = player.isBot
                   ? t.waiting.cpu
                   : isHostRow

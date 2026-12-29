@@ -14,6 +14,7 @@ import { useHaptics } from "./hooks/useHaptics";
 import { useBackgroundMusic } from "./hooks/useBackgroundMusic";
 import { LobbyScreen } from "./components/lobby/LobbyScreen";
 import { PublicGamesScreen } from "./components/lobby/PublicGamesScreen";
+import { NameEntryDialog } from "./components/lobby/NameEntryDialog";
 import { WaitingRoom } from "./components/lobby/WaitingRoom";
 import { GameTable } from "./components/game/GameTable";
 import { CardTestScreen } from "./components/dev/CardTestScreen";
@@ -27,9 +28,41 @@ import {
 import { AnimatePresence, motion } from "framer-motion";
 import { useI18n } from "./i18n";
 
-// Module-level flag: set by handleGoHome so DeepLinkRedirect sends us to "/"
-// instead of "/join/:code" during the leaving transition.
+// Module-level flag: set by handleGoHome so the join gate sends us to "/"
+// instead of asking for a name again during the leaving transition.
 let isLeaving = false;
+
+/**
+ * The seat this browser last held. Falls back to raw localStorage because the
+ * store may not have rehydrated by the first render or socket open.
+ */
+function storedSeat() {
+  const { roomCode, playerName, playerId, reconnectToken } =
+    useGameStore.getState();
+  if (roomCode && playerName) {
+    return { roomCode, playerName, playerId, reconnectToken };
+  }
+  try {
+    const stored = JSON.parse(
+      localStorage.getItem("coopoly-settings") ?? "{}",
+    )?.state;
+    return {
+      roomCode: stored?.roomCode,
+      playerName: stored?.playerName,
+      playerId: stored?.playerId,
+      reconnectToken: stored?.reconnectToken,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** That seat, if it is in the room the address bar is pointing at. */
+function seatForThisPage() {
+  const code = /^\/(?:room|game)\/([^/]+)/.exec(window.location.pathname)?.[1];
+  const seat = storedSeat();
+  return code && seat?.roomCode === code && seat.playerName ? seat : null;
+}
 
 export default function App() {
   return (
@@ -53,6 +86,7 @@ function AppMain() {
     toast,
     sessionStats,
     setPlayer,
+    setReconnectToken,
     setRoomCode,
     setGameState,
     setSpectating,
@@ -93,29 +127,12 @@ function AppMain() {
     setMeta("name", "twitter:description", description);
   }, [useSocialistTheme]);
 
-  // Auto-rejoin: true on mount if we have persisted credentials and are on a
-  // game/room route. Read from localStorage directly because Zustand v5's
-  // persist middleware rehydrates asynchronously — getState() returns defaults
-  // (null roomCode) on the very first render before rehydration completes.
-  const [isReconnecting, setIsReconnecting] = useState(() => {
-    try {
-      const stored = JSON.parse(
-        localStorage.getItem("coopoly-settings") ?? "{}",
-      );
-      const rc = stored?.state?.roomCode;
-      const pn = stored?.state?.playerName;
-      const path = window.location.pathname;
-      // Spectating is re-established from the URL alone — no credentials.
-      if (path.startsWith("/spectate/")) return true;
-      return !!(
-        rc &&
-        pn &&
-        (path.startsWith("/game/") || path.startsWith("/room/"))
-      );
-    } catch {
-      return false;
-    }
-  });
+  // Auto-rejoin: true on mount if this page is a room we hold a seat in.
+  // Spectating is re-established from the URL alone, no credentials.
+  const [isReconnecting, setIsReconnecting] = useState(
+    () =>
+      window.location.pathname.startsWith("/spectate/") || !!seatForThisPage(),
+  );
 
   const [onlineCount, setOnlineCount] = useState<number | null>(null);
   // The maintenance banner, plus how far this browser's clock sits from the
@@ -125,7 +142,11 @@ function AppMain() {
   const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[] | null>(
     null,
   );
-  const sendRef = useRef<(data: Record<string, unknown>) => void>(() => {});
+  const sendRef = useRef<(data: Record<string, unknown>) => boolean>(
+    () => false,
+  );
+  // A join submitted before the socket was up, sent as soon as it is.
+  const pendingJoinRef = useRef<Record<string, unknown> | null>(null);
 
   const { play } = useSoundManager();
   const { haptic } = useHaptics();
@@ -140,6 +161,7 @@ function AppMain() {
       switch (msg.type) {
         case "ROOM_JOINED":
           setPlayer(msg.payload.playerId, playerName ?? "Player");
+          setReconnectToken(msg.payload.reconnectToken ?? null);
           setRoomCode(msg.payload.roomCode);
           setGameState(msg.payload.state);
           setSpectating(false);
@@ -261,21 +283,13 @@ function AppMain() {
           play("error");
           haptic("error");
           setError(msg.payload.message);
-          // If we were trying to rejoin (or are on a game/room route
-          // without an active session), redirect home instead of
-          // bouncing to the join screen where "game already started"
-          // would be shown.
-          if (
-            !useGameStore.getState().gameState &&
-            (window.location.pathname.startsWith("/game/") ||
-              window.location.pathname.startsWith("/room/") ||
-              window.location.pathname.startsWith("/spectate/"))
-          ) {
-            setIsReconnecting(false);
+          // A rejoin that failed has nothing left to come back to, so go
+          // home. A name just submitted at the join gate stays there, with
+          // the reason showing.
+          if (isReconnecting && !useGameStore.getState().gameState) {
             navigate("/", { replace: true });
-          } else {
-            setIsReconnecting(false);
           }
+          setIsReconnecting(false);
           setTimeout(() => setError(null), 4000);
           break;
       }
@@ -284,9 +298,11 @@ function AppMain() {
       playerId,
       playerName,
       gameState?.id,
+      isReconnecting,
       location.pathname,
       navigate,
       setPlayer,
+      setReconnectToken,
       setRoomCode,
       setGameState,
       setSpectating,
@@ -299,32 +315,25 @@ function AppMain() {
     ],
   );
 
-  // Auto-rejoin on WebSocket open if we have persisted room credentials.
-  // Falls back to raw localStorage because Zustand v5 may not have
-  // finished async rehydration by the time the WebSocket opens.
+  // Auto-rejoin on WebSocket open if this page is a room we hold a seat in.
   const handleWsOpen = useCallback(() => {
-    let rc = useGameStore.getState().roomCode;
-    let pn = useGameStore.getState().playerName;
-    // Sent so the server hands back the seat we already hold instead of
-    // dealing us a second one every time the socket drops.
-    let pid = useGameStore.getState().playerId;
-    if (!rc || !pn || !pid) {
-      try {
-        const stored = JSON.parse(
-          localStorage.getItem("coopoly-settings") ?? "{}",
-        );
-        rc = rc || stored?.state?.roomCode;
-        pn = pn || stored?.state?.playerName;
-        pid = pid || stored?.state?.playerId;
-      } catch {
-        // ignore
-      }
+    if (pendingJoinRef.current) {
+      sendRef.current(pendingJoinRef.current);
+      pendingJoinRef.current = null;
+      return;
     }
     const path = window.location.pathname;
-    if (rc && pn && (path.startsWith("/room/") || path.startsWith("/game/"))) {
+    const seat = seatForThisPage();
+    if (seat) {
+      // The token is what gets us our own seat back instead of a second one.
       sendRef.current({
         type: "JOIN_ROOM",
-        payload: { roomCode: rc, playerName: pn, playerId: pid || undefined },
+        payload: {
+          roomCode: seat.roomCode,
+          playerName: seat.playerName,
+          playerId: seat.playerId || undefined,
+          reconnectToken: seat.reconnectToken || undefined,
+        },
       });
     } else if (path === "/games") {
       sendRef.current({ type: "LIST_PUBLIC_ROOMS" });
@@ -356,7 +365,7 @@ function AppMain() {
   }, [connect, disconnect]);
 
   // Safety timeout: if reconnection takes too long, stop blocking the UI.
-  // Navigate home so DeepLinkRedirect doesn't send us to the join screen.
+  // Navigate home rather than falling through to the join screen.
   useEffect(() => {
     if (isReconnecting) {
       const t = setTimeout(() => {
@@ -395,21 +404,20 @@ function AppMain() {
   const handleJoinRoom = useCallback(
     (code: string, name: string) => {
       startMusic();
-      // Read the stored seat before setPlayer clears it. Only reuse it for the
-      // room it belongs to — an id from a previous room would never match, but
-      // not sending it says so plainly.
-      const { roomCode: storedRoom, playerId: storedId } =
-        useGameStore.getState();
-      const previousId = storedRoom === code ? storedId : null;
+      // Only send the stored seat to the room it belongs to.
+      const seat = storedSeat();
+      const previous = seat?.roomCode === code ? seat : null;
       setPlayer("", name);
-      send({
+      const join = {
         type: "JOIN_ROOM",
         payload: {
           roomCode: code,
           playerName: name,
-          playerId: previousId || undefined,
+          playerId: previous?.playerId || undefined,
+          reconnectToken: previous?.reconnectToken || undefined,
         },
-      });
+      };
+      pendingJoinRef.current = send(join) ? null : join;
     },
     [send, setPlayer, startMusic],
   );
@@ -487,10 +495,8 @@ function AppMain() {
   }, [send]);
 
   const handleGoHome = useCallback(() => {
-    // Set leaving flag so DeepLinkRedirect sends us to "/" instead of
-    // "/join/:code" during the transition. Without this, disconnect() +
-    // reset() null out gameState while still on /game/:code, which triggers
-    // DeepLinkRedirect → /join/:code before navigate("/") takes effect.
+    // disconnect() + reset() null out gameState while still on /game/:code,
+    // which would show the join gate before navigate("/") takes effect.
     isLeaving = true;
     // Say so before hanging up: mid-game, a socket that just closes has its
     // seat held for a minute in case its owner is coming straight back.
@@ -537,6 +543,15 @@ function AppMain() {
       send({ type: "DEV_SET_MONEY", payload: { amount, targetPlayerId } });
     },
     [send],
+  );
+
+  // Only the host may restart or close a finished game.
+  const isHost = !!gameState?.players.some(
+    (p) => p.id === playerId && p.isHost,
+  );
+
+  const joinGate = (
+    <JoinGate onJoin={handleJoinRoom} onBack={() => navigate("/")} />
   );
 
   const musicProps = {
@@ -647,6 +662,8 @@ function AppMain() {
             )
           }
         />
+        {/* What invite links and QR codes point at — see utils/room-link. */}
+        <Route path="/join/:code" element={joinGate} />
         <Route
           path="/room/:code"
           element={
@@ -657,7 +674,7 @@ function AppMain() {
                 onStartGame={handleStartGame}
                 onUpdateSettings={(settings) => {
                   send({ type: "UPDATE_SETTINGS", payload: { settings } });
-                  if (gameState.players[0]?.id === playerId) {
+                  if (isHost) {
                     useGameStore.getState().setPreferredSettings(settings);
                   }
                 }}
@@ -674,7 +691,7 @@ function AppMain() {
             ) : isReconnecting ? (
               <ReconnectingScreen />
             ) : (
-              <DeepLinkRedirect />
+              joinGate
             )
           }
         />
@@ -694,12 +711,22 @@ function AppMain() {
                     payload: { cardId },
                   });
                 }}
-                onPlayToProperty={(cardId, asColor, groupWithUnassigned) => {
+                onPlayToProperty={(
+                  cardId,
+                  asColor,
+                  groupWithUnassigned,
+                  createNewSet,
+                ) => {
                   play("cardPlay");
                   haptic("play");
                   send({
                     type: "PLAY_CARD_TO_PROPERTY",
-                    payload: { cardId, asColor, groupWithUnassigned },
+                    payload: {
+                      cardId,
+                      asColor,
+                      groupWithUnassigned,
+                      createNewSet,
+                    },
                   });
                 }}
                 onPlayAction={(payload) => {
@@ -732,8 +759,8 @@ function AppMain() {
                   send({ type: "JUST_SAY_NO" });
                 }}
                 onAcceptAction={() => send({ type: "ACCEPT_ACTION" })}
-                onRematch={handleRematch}
-                onReturnToLobby={handleReturnToLobby}
+                onRematch={isHost ? handleRematch : undefined}
+                onReturnToLobby={isHost ? handleReturnToLobby : undefined}
                 onGoHome={handleGoHome}
                 onResign={handleResign}
                 musicControls={musicProps}
@@ -832,12 +859,30 @@ function ReconnectingScreen() {
   );
 }
 
-// Direct visits to /game/:code without an active WS session redirect to
-// /room/:code where the join gate handles name entry / auto-join.
-// When the user is intentionally leaving (handleGoHome), redirect to "/".
+// Asks for a name before joining. Shown for invite links, and for anyone who
+// opens a room's address without holding a seat in it.
+function JoinGate({
+  onJoin,
+  onBack,
+}: {
+  onJoin: (code: string, name: string) => void;
+  onBack: () => void;
+}) {
+  const { code } = useParams();
+  if (isLeaving || !code) return <Navigate to="/" replace />;
+  return (
+    <NameEntryDialog
+      roomCode={code}
+      onSubmit={(name) => onJoin(code, name)}
+      onBack={onBack}
+    />
+  );
+}
+
+// Direct visits to /game/:code without a seat go to /room/:code, where the
+// join gate handles name entry.
 function DeepLinkRedirect() {
   const { code } = useParams();
   if (isLeaving) return <Navigate to="/" replace />;
   return <Navigate to={code ? `/room/${code}` : "/"} replace />;
 }
-

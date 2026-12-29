@@ -49,10 +49,11 @@ export function useWebSocket(
     connectRef.current = connect;
   }, [connect]);
 
-  const send = useCallback((data: Record<string, unknown>) => {
-    if (wsRef.current?.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify(data));
-    }
+  /** Returns false when there is no open connection to send on. */
+  const send = useCallback((data: Record<string, unknown>): boolean => {
+    if (wsRef.current?.readyState !== WebSocket.OPEN) return false;
+    wsRef.current.send(JSON.stringify(data));
+    return true;
   }, []);
 
   const disconnect = useCallback(() => {

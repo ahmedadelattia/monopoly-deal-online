@@ -22,6 +22,8 @@ export const isMonopolyDealDomain =
 interface GameStore {
   playerId: string | null;
   playerName: string | null;
+  /** Private proof that the seat in `roomCode` is ours. Never display it. */
+  reconnectToken: string | null;
   roomCode: string | null;
   gameState: ClientGameState | null;
   /** True while watching a public game we aren't playing in. */
@@ -44,6 +46,7 @@ interface GameStore {
 
   setPlayer: (id: string, name: string) => void;
   setPlayerName: (name: string) => void;
+  setReconnectToken: (token: string | null) => void;
   setRoomCode: (code: string) => void;
   setGameState: (state: ClientGameState) => void;
   setSpectating: (spectating: boolean) => void;
@@ -64,6 +67,7 @@ export const useGameStore = create<GameStore>()(
     (set) => ({
       playerId: null,
       playerName: null,
+      reconnectToken: null,
       roomCode: null,
       gameState: null,
       isSpectating: false,
@@ -83,6 +87,7 @@ export const useGameStore = create<GameStore>()(
 
       setPlayer: (id, name) => set({ playerId: id, playerName: name }),
       setPlayerName: (name) => set({ playerName: name }),
+      setReconnectToken: (token) => set({ reconnectToken: token }),
       setRoomCode: (code) => set({ roomCode: code }),
       setGameState: (state) => set({ gameState: state }),
       setSpectating: (spectating) => set({ isSpectating: spectating }),
@@ -122,6 +127,7 @@ export const useGameStore = create<GameStore>()(
       reset: () =>
         set({
           playerId: null,
+          reconnectToken: null,
           roomCode: null,
           gameState: null,
           isSpectating: false,
@@ -148,6 +154,7 @@ export const useGameStore = create<GameStore>()(
         useSocialistTheme: state.useSocialistTheme,
         playerId: state.playerId,
         playerName: state.playerName,
+        reconnectToken: state.reconnectToken,
         roomCode: state.roomCode,
         preferredSettings: state.preferredSettings,
         preferredIsPublic: state.preferredIsPublic,
