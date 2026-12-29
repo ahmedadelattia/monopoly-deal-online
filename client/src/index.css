@@ -585,7 +585,7 @@ button.chips::after { content: ""; position: absolute; inset: -13px -6px; }
 .foot-row { display: flex; gap: 10px; }
 .foot-row > .btn { min-width: 0; overflow-wrap: anywhere; }
 .foot-row > .btn-block { flex: 1 1 0; }
-@media (max-width: 379px) { .foot-row > .btn { padding-inline: 10px; } }
+@media (max-width: 379px) { .foot-row > .btn { padding-inline: 6px; font-size: 16px; } }
 .pay-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 10px; min-height: 32px; }
 .status-actions { display: flex; gap: 8px; }
 .toast { position: fixed; z-index: 200; left: 50%; translate: -50% 0; width: max-content; max-width: calc(100vw - 24px); padding: 11px 16px; border-radius: var(--r); background: var(--ink); color: #fff; border: 2px solid #fff; font-weight: 700; box-shadow: var(--lift-2); pointer-events: none; }

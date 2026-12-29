@@ -372,7 +372,7 @@ function LiveTable({
   else if (received) view = { kind: "answer", title: fmt(m.receivedFrom, { name: nameOf(received.fromPlayerId) }) };
   else if (busy && waitingOn.length > 0) view = { kind: "waiting", names: waitingOn.map(nameOf), why };
   else if (!isMyTurn) view = { kind: "theirs", name: nameOf(turn?.playerId ?? "") };
-  else if (debts.length > 0) view = { kind: "repay", names: debts.map(nameOf), left, total: settings.movesPerTurn };
+  else if (debts.length > 0) view = { kind: "repay", picked: !!picked, names: debts.map(nameOf), left, total: settings.movesPerTurn };
   else if (discarding) view = { kind: "discard", excess, chosen: chosen.length, left };
   else if (excess > 0) view = { kind: "over", left, total: settings.movesPerTurn, count: hand.length, max: settings.maxHandSize };
   else view = { kind: "mine", left, total: settings.movesPerTurn };

@@ -24,7 +24,7 @@ export type TurnView =
   | { kind: "answer"; title: string }
   | { kind: "theirs"; name: string }
   /** A card has to be given away before anything else. */
-  | { kind: "repay"; names: string[]; left: number; total: number }
+  | { kind: "repay"; names: string[]; left: number; total: number; picked?: boolean }
   | { kind: "mine"; left: number; total: number }
   | { kind: "over"; left: number; total: number; count: number; max: number }
   | { kind: "discard"; excess: number; chosen: number; left: number };
@@ -71,7 +71,7 @@ export function StatusStrip({ view, width, seconds, multiplier, badge, more, inl
     title = fmt(t.modes.repayTitle, { names: view.names.join(comma()) });
     detail = playsText(view.left);
     pips = <Plays left={view.left} total={view.total} />;
-    hint = t.modes.repayHint;
+    hint = view.picked ? "" : t.modes.repayHint;
   }
   else if (view.kind === "answer") title = view.title;
   else if (view.kind === "theirs") title = fmt(x.isPlaying, { name: view.name });
