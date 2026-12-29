@@ -102,8 +102,22 @@ export function nextDelivery(queue: GameEvent[]): { scene: Delivery; rest: GameE
   };
 }
 
+/** A scene with several payers names a total, so it has to carry everyone who
+ *  has paid that charge by now, also those who were shown on their own. */
+export function withEarlier(scene: Delivery, events: GameEvent[]): Delivery {
+  if (scene.kind !== "payment" || scene.parcels.length < 2) return scene;
+  const last = events.findIndex((e) => e.id === scene.id);
+  const start = events.slice(0, last + 1).map((e) => ["rentCharged", "birthday", "debtCharged"].includes(e.kind) && e.actorId === scene.toId).lastIndexOf(true);
+  if (last < 0 || start < 0) return scene;
+  const earlier = events.slice(start, last)
+    .filter((e) => e.kind === "payment" && e.targetId === scene.toId && !!e.cards?.length && !scene.parcels.some((p) => p.playerId === e.actorId))
+    .map((e) => ({ playerId: e.actorId, cards: e.cards ?? [], amount: e.amount ?? 0 }));
+  return { ...scene, parcels: [...earlier, ...scene.parcels] };
+}
+
 export class DeliveryQueue {
   private queue: GameEvent[] = [];
+  private events: GameEvent[] = [];
   private seen: number | null = null;
   private room = "";
   private held = false;
@@ -133,6 +147,7 @@ export class DeliveryQueue {
   push(room: string, events: GameEvent[], serverNow: number, receipt: Receipt | null = null, mine = false) {
     const latest = events.at(-1)?.id ?? 0;
     this.clock = serverNow;
+    this.events = events;
     if (this.seen === null || this.room !== room) {
       this.room = room;
       this.seen = latest;
@@ -204,7 +219,7 @@ export class DeliveryQueue {
       return;
     }
     this.queue = next.rest;
-    this.show({ ...next.scene, ms: next.scene.ms + this.extra });
+    this.show({ ...withEarlier(next.scene, this.events), ms: next.scene.ms + this.extra });
     this.timer = setTimeout(() => {
       this.show(null);
       this.play();
