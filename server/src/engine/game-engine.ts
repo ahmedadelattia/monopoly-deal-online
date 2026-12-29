@@ -8,11 +8,18 @@ import {
   PropertyColor,
   type TurnState,
   TurnPhase,
+  type GameEvent,
+  type JustSayNoChain,
+  type OpenResponse,
   type PendingAction,
+  type PendingWildcardAssignment,
   type PlayActionPayload,
+  getJustSayNoChains,
+  getOpenResponses,
   SET_SIZE,
   RENT_VALUES,
   isSetComplete,
+  isRainbowWildcard,
   DEFAULT_SETTINGS,
   type GameSettings,
 } from "../models/types.ts";
@@ -21,7 +28,65 @@ import { createDeck, shuffleDeck } from "./deck.ts";
 const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
 
+/** How many events a client state carries. */
+const EVENT_LIMIT = 40;
+
+/** A bot that has kept the table waiting this long gets answered for. */
+const BOT_WATCHDOG_MS = 30_000;
+
+/**
+ * Cards to settle a debt with, cheapest loss first: bank, then loose
+ * properties, then buildings, then complete sets. Everything of value when the
+ * debt cannot be covered.
+ */
+export function choosePaymentCards(player: Player, owed: number): string[] {
+  const options: { card: Card; importance: number }[] = [];
+  for (const card of player.bank) options.push({ card, importance: 0 });
+  for (const set of player.properties) {
+    const importance = isSetComplete(set) ? 3 : 1;
+    for (const card of set.cards) options.push({ card, importance });
+    if (set.house) options.push({ card: set.house, importance: 2 });
+    if (set.hotel) options.push({ card: set.hotel, importance: 2 });
+  }
+
+  const chosen: string[] = [];
+  let paid = 0;
+  for (const { card } of options
+    .filter((o) => o.card.value > 0)
+    .sort((a, b) => a.importance - b.importance || a.card.value - b.card.value)) {
+    if (paid >= owed) break;
+    chosen.push(card.id);
+    paid += card.value;
+  }
+  return chosen;
+}
+
+/**
+ * How much a card is worth holding on to. Its money value, except that the
+ * ten-colour wildcard is worth 0M and the last thing anyone would throw away.
+ */
+export function keepValue(card: Card): number {
+  return isRainbowWildcard(card) ? 10 : card.value;
+}
+
+function isPaymentAction(action: PendingAction): boolean {
+  return (
+    action.type === "rent" ||
+    action.type === "debtCollector" ||
+    action.type === "birthday"
+  );
+}
+
 export class GameEngine {
+  /** Note something for the whole table to see. Never include hidden cards. */
+  private record(state: GameState, event: Omit<GameEvent, "id" | "at">): void {
+    state.lastEventId = (state.lastEventId ?? 0) + 1;
+    state.events = [
+      ...(state.events ?? []),
+      { id: state.lastEventId, at: Date.now(), ...event },
+    ].slice(-EVENT_LIMIT);
+  }
+
   createGame(roomCode: string): GameState {
     return {
       id: roomCode,
@@ -39,10 +104,17 @@ export class GameEngine {
       // for every room created afterwards.
       settings: { ...DEFAULT_SETTINGS },
       isPublic: false,
+      hostId: null,
+      events: [],
+      lastEventId: 0,
     };
   }
 
-  addPlayer(state: GameState, playerName: string): Player {
+  addPlayer(
+    state: GameState,
+    playerName: string,
+    options: { isBot?: boolean } = {},
+  ): Player {
     // Finished rooms still take newcomers: the table sits on the end screen
     // until someone hits rematch, and whoever joins in the meantime should
     // be dealt into that next game.
@@ -60,10 +132,31 @@ export class GameEngine {
       bank: [],
       properties: [],
       connected: true,
+      ...(options.isBot
+        ? { isBot: true }
+        : { reconnectToken: crypto.randomUUID() }),
     };
     state.players.push(player);
+    this.ensureHost(state);
     state.lastActivityAt = Date.now();
     return player;
+  }
+
+  /**
+   * Make sure a human is running the room, keeping the current host if there
+   * is one. `leaving` hands the room on even though their seat remains.
+   */
+  ensureHost(state: GameState, leaving?: string): void {
+    const humans = state.players.filter((p) => !p.isBot);
+    if (
+      state.hostId !== leaving &&
+      humans.some((p) => p.id === state.hostId)
+    ) {
+      return;
+    }
+    const others = humans.filter((p) => p.id !== leaving);
+    const next = others.find((p) => p.connected) ?? others[0] ?? humans[0];
+    state.hostId = next?.id ?? null;
   }
 
   /**
@@ -84,12 +177,14 @@ export class GameEngine {
     // their tabs stops being listed.
     if (state.phase === GamePhase.Finished) {
       state.players[index]!.connected = false;
+      if (state.hostId === playerId) this.ensureHost(state, playerId);
       state.lastActivityAt = Date.now();
       return;
     }
 
     if (state.phase === GamePhase.Waiting) {
       state.players.splice(index, 1);
+      this.ensureHost(state);
       state.lastActivityAt = Date.now();
       return;
     }
@@ -107,6 +202,7 @@ export class GameEngine {
     // the roster rather than lingering as an empty seat, which also keeps them
     // off the final standings.
     state.players.splice(index, 1);
+    this.ensureHost(state);
     this.discardHoldings(state, player);
     this.forgetPlayerReferences(state, playerId);
 
@@ -122,8 +218,7 @@ export class GameEngine {
     // counts connected players; a table can also fall below the minimum by
     // seats being swept after a restart, with nobody connected to count.
     if (state.phase === GamePhase.Playing && state.players.length < MIN_PLAYERS) {
-      state.phase = GamePhase.Finished;
-      state.winner = state.players[0]?.id ?? null;
+      this.finishGame(state, state.players[0]?.id ?? null);
       state.turn = null;
     }
     state.lastActivityAt = Date.now();
@@ -170,14 +265,12 @@ export class GameEngine {
       return;
     }
 
-    const chain = action.justSayNoChain;
-    if (
-      chain &&
-      (chain.targetPlayerId === playerId ||
-        chain.initiatorTargetId === playerId)
-    ) {
-      action.justSayNoChain = undefined;
-    }
+    this.setChains(
+      action,
+      getJustSayNoChains(action).filter(
+        (c) => c.initiatorTargetId !== playerId,
+      ),
+    );
 
     this.tryResolveAction(state);
   }
@@ -192,8 +285,7 @@ export class GameEngine {
   private handlePlayerLeft(state: GameState, player: Player): void {
     const remaining = state.players.filter((p) => p.connected);
     if (remaining.length <= 1) {
-      state.phase = GamePhase.Finished;
-      state.winner = remaining[0]?.id ?? null;
+      this.finishGame(state, remaining[0]?.id ?? null);
       state.turn = null;
       return;
     }
@@ -204,31 +296,16 @@ export class GameEngine {
     // A wildcard they were handed still blocks the turn until it's placed.
     for (const assignment of [...(turn.pendingWildcardAssignments ?? [])]) {
       if (assignment.playerId !== player.id) continue;
-      try {
-        this.assignReceivedWildcard(
-          state,
-          assignment.playerId,
-          assignment.cardId,
-          assignment.availableColors[0]!,
-        );
-      } catch {}
+      this.autoAssignWildcard(state, assignment);
     }
 
     // "Waiting for responses..." never clears on its own if one of the
     // players being waited on has gone.
     const action = state.turn?.pendingAction;
-    if (
+    const owed =
       action &&
-      action.targetPlayerIds.includes(player.id) &&
-      !action.respondedPlayerIds.includes(player.id)
-    ) {
-      try {
-        this.autoRespondFor(state, action, player.id);
-      } catch {
-        action.respondedPlayerIds.push(player.id);
-        if (state.turn) this.tryResolveAction(state);
-      }
-    }
+      getOpenResponses(action).find((o) => o.targetId === player.id);
+    if (action && owed) this.settleResponse(state, action, owed);
 
     // Their own turn can't end itself — the timeout path only fires for
     // games with a turn timer, so without this an untimed game hangs.
@@ -242,49 +319,102 @@ export class GameEngine {
   }
 
   /**
-   * Settle one target's outstanding response with a sensible default: pay up
-   * if they owe money, otherwise just take the hit.
+   * Answer one open question on behalf of whoever is holding the table up: pay
+   * what is owed, or let the other side have the last word. Never throws.
    */
-  private autoRespondFor(
+  private settleResponse(
+    state: GameState,
+    action: PendingAction,
+    { targetId, chain }: OpenResponse,
+  ): void {
+    try {
+      if (chain) {
+        this.concedeChain(state, action, chain);
+        return;
+      }
+      const target = this.getPlayer(state, targetId);
+      const cards = isPaymentAction(action)
+        ? choosePaymentCards(target, action.amount!)
+        : [];
+      if (cards.length > 0) this.respondPayWithCards(state, targetId, cards);
+      else this.respondAcceptAction(state, targetId);
+    } catch (err) {
+      console.error(`[engine] could not settle ${action.type}:`, err);
+      // The table must not hang on it.
+      if (!action.respondedPlayerIds.includes(targetId)) {
+        action.respondedPlayerIds.push(targetId);
+      }
+      if (state.turn?.pendingAction === action) this.tryResolveAction(state);
+    }
+  }
+
+  /** Give a sensible answer for a player the table is waiting on, if it is. */
+  settleFor(state: GameState, playerId: string): void {
+    const action = state.turn?.pendingAction;
+    const open =
+      action &&
+      getOpenResponses(action).find((o) => o.responderId === playerId);
+    if (action && open) this.settleResponse(state, action, open);
+  }
+
+  private setChains(action: PendingAction, chains: JustSayNoChain[]): void {
+    action.justSayNoChains = chains;
+    action.justSayNoChain = chains[0];
+  }
+
+  /**
+   * (Re)start the clock on what one target's part of the action is waiting
+   * for. Called whenever that question changes hands, so everybody gets the
+   * full time for each answer.
+   */
+  private startResponseClock(
     state: GameState,
     action: PendingAction,
     targetId: string,
   ): void {
-    if (
-      action.type === "rent" ||
-      action.type === "debtCollector" ||
-      action.type === "birthday"
-    ) {
-      const target = this.getPlayer(state, targetId);
-      const cardsToPay: string[] = [];
-      let paid = 0;
+    if (state.settings.turnTimer <= 0) return;
+    action.responseDeadlines = {
+      ...action.responseDeadlines,
+      [targetId]: Date.now() + state.settings.turnTimer * 1000,
+    };
+  }
 
-      // Bank first, then properties if the bank doesn't cover it.
-      for (const card of target.bank) {
-        if (paid >= action.amount!) break;
-        cardsToPay.push(card.id);
-        paid += card.value;
-      }
-      if (paid < action.amount!) {
-        for (const set of target.properties) {
-          for (const card of set.cards) {
-            if (paid >= action.amount!) break;
-            cardsToPay.push(card.id);
-            paid += card.value;
-          }
-        }
-      }
-
-      try {
-        this.respondPayWithCards(state, targetId, cardsToPay);
-        return;
-      } catch {
-        // Payment couldn't be made — fall through and accept so the table
-        // isn't stuck on a debt that can't be settled.
+  /**
+   * The source may owe an answer to several chains but can only give one at a
+   * time, so answering one starts the clock on the rest afresh.
+   */
+  private restartSourceClocks(state: GameState, action: PendingAction): void {
+    for (const open of getOpenResponses(action)) {
+      if (open.responderId === action.sourcePlayerId) {
+        this.startResponseClock(state, action, open.targetId);
       }
     }
+  }
 
-    this.respondAcceptAction(state, targetId);
+  /** The player a chain is waiting on lets the other's Just Say No stand. */
+  private concedeChain(
+    state: GameState,
+    action: PendingAction,
+    chain: JustSayNoChain,
+  ): void {
+    const targetId = chain.initiatorTargetId;
+    this.setChains(
+      action,
+      getJustSayNoChains(action).filter((c) => c !== chain),
+    );
+
+    if (chain.targetPlayerId === targetId) {
+      // The target had the last word: the action does nothing to them.
+      action.respondedPlayerIds.push(targetId);
+      this.restartSourceClocks(state, action);
+      this.tryResolveAction(state);
+    } else if (isPaymentAction(action)) {
+      // Back to owing the money.
+      this.startResponseClock(state, action, targetId);
+    } else {
+      this.resolveActionForPlayer(state, targetId);
+    }
+    state.lastActivityAt = Date.now();
   }
 
   startGame(state: GameState): void {
@@ -328,6 +458,8 @@ export class GameEngine {
     state.turn = null;
     state.winner = null;
     state.gameEndedBroadcasted = false;
+    // Ids keep counting, so clients never mistake a new event for an old one.
+    state.events = [];
 
     // Players who left stay listed as disconnected so they can reclaim their
     // seat by name — but they must NOT be marked connected here, or the
@@ -354,12 +486,15 @@ export class GameEngine {
     state.turn = null;
     state.winner = null;
     state.gameEndedBroadcasted = false;
+    // Ids keep counting, so clients never mistake a new event for an old one.
+    state.events = [];
     state.currentPlayerIndex = 0;
 
     // Back in a lobby, anyone who left is just gone — they can walk back in
     // through the normal join path. Keeping them would show phantom seats
     // and count toward the player cap.
     state.players = state.players.filter((p) => p.connected);
+    this.ensureHost(state);
 
     for (const player of state.players) {
       player.hand = [];
@@ -389,6 +524,7 @@ export class GameEngine {
       return;
     }
 
+    this.record(state, { kind: "turnStarted", actorId: player.id });
     const drawCount = player.hand.length === 0 ? 5 : state.settings.drawCardsPerTurn;
     this.drawCards(state, player, drawCount);
 
@@ -410,14 +546,17 @@ export class GameEngine {
   }
 
   private drawCards(state: GameState, player: Player, count: number): void {
-    for (let i = 0; i < count; i++) {
+    let drawn = 0;
+    for (; drawn < count; drawn++) {
       if (state.deck.length === 0) {
         if (state.discardPile.length === 0) break;
         state.deck = shuffleDeck(state.discardPile);
         state.discardPile = [];
       }
-      const card = state.deck.pop();
-      if (card) player.hand.push(card);
+      player.hand.push(state.deck.pop()!);
+    }
+    if (drawn > 0) {
+      this.record(state, { kind: "drew", actorId: player.id, amount: drawn });
     }
   }
 
@@ -440,6 +579,11 @@ export class GameEngine {
     const anybodyHere = state.players.some((p) => p.connected);
 
     if (!anybodyHere) {
+      // Nobody can answer either; expireResponses hands out fresh time once
+      // somebody is back.
+      if (turn?.pendingAction) turn.pendingAction.responseDeadlines = undefined;
+      for (const a of turn?.pendingWildcardAssignments ?? []) a.expiresAt = null;
+
       // Stop the clock. Running it down with nobody able to take the turn
       // hands it to one empty seat after another until there is no turn left.
       // A turn already paused for a pending action is left to that machinery.
@@ -463,7 +607,8 @@ export class GameEngine {
     if (
       turn.expiresAt === null &&
       turn.pausedTimeLeft !== null &&
-      !turn.pendingAction
+      !turn.pendingAction &&
+      !turn.pendingWildcardAssignments?.length
     ) {
       turn.expiresAt = Date.now() + turn.pausedTimeLeft;
       turn.pausedTimeLeft = null;
@@ -476,126 +621,149 @@ export class GameEngine {
   handleTurnTimeout(state: GameState): boolean {
     if (state.phase !== GamePhase.Playing || !state.turn) return false;
 
-    const now = Date.now();
+    let changed = this.unstickBots(state);
+    if (this.expireResponses(state)) changed = true;
 
-    // Watchdog: if a bot's turn has been inactive for 30+ seconds,
-    // force-advance regardless of turn timer settings. This prevents
-    // bot turns from getting permanently stuck due to edge cases in
-    // action resolution or Just Say No chains.
-    const BOT_WATCHDOG_MS = 30_000;
-    const currentPlayer = state.players[state.currentPlayerIndex];
+    // Re-read: settling something above may have moved the turn on.
+    const turn = state.turn;
     if (
-      currentPlayer?.isBot &&
-      now - state.lastActivityAt > BOT_WATCHDOG_MS
+      state.phase !== GamePhase.Playing ||
+      !turn?.expiresAt ||
+      Date.now() < turn.expiresAt ||
+      turn.phase !== TurnPhase.Play
     ) {
-      // Unsticking the turn can also *end* it: resolving the last pending
-      // response auto-ends the turn, and advanceTurn/startTurn assign a
-      // brand new object to state.turn (or checkWin nulls it outright).
-      // Hold the turn we set out to unstick so we can tell "already
-      // advanced" apart from "still stuck" instead of reading through a
-      // stale reference.
-      const stuckTurn = state.turn;
-
-      if (stuckTurn.pendingAction) {
-        for (const targetId of [...stuckTurn.pendingAction.targetPlayerIds]) {
-          const action = stuckTurn.pendingAction;
-          if (!action) break;
-          if (!action.respondedPlayerIds.includes(targetId)) {
-            try {
-              this.respondAcceptAction(state, targetId);
-            } catch {
-              action.respondedPlayerIds.push(targetId);
-            }
-          }
-        }
-        // The loop above may already have resolved the action.
-        if (stuckTurn.pendingAction) this.tryResolveAction(state);
-      }
-
-      // The turn resolved itself and moved on — nothing left to force.
-      if (state.turn !== stuckTurn) return true;
-
-      if (
-        stuckTurn.pendingWildcardAssignments &&
-        stuckTurn.pendingWildcardAssignments.length > 0
-      ) {
-        for (const assignment of [...stuckTurn.pendingWildcardAssignments]) {
-          try {
-            this.assignReceivedWildcard(
-              state,
-              assignment.playerId,
-              assignment.cardId,
-              assignment.availableColors[0]!,
-            );
-          } catch {}
-        }
-      }
-
-      if (state.turn !== stuckTurn) return true;
-
-      // Force advance if still stuck
-      if (stuckTurn.playerId === currentPlayer.id) {
-        stuckTurn.pendingAction = null;
-        stuckTurn.pendingWildcardAssignments = [];
-        stuckTurn.pendingWildcardAssignment = null;
-        stuckTurn.phase = TurnPhase.Play as any;
-        this.advanceTurn(state);
-        return true;
-      }
+      return changed;
     }
 
-    // Re-read: the watchdog above may have replaced or cleared state.turn.
-    const turn = state.turn;
-    if (!turn) return false;
+    this.forceEndTurn(state);
+    return true;
+  }
 
-    if (!turn.expiresAt || now < turn.expiresAt) return false;
+  /** End the turn for a player who will not, discarding down for them. */
+  private forceEndTurn(state: GameState): void {
+    const player = this.getPlayer(state, this.getTurn(state).playerId);
+    const excess = this.handExcess(state, player);
+    if (excess > 0) {
+      this.discardCards(
+        state,
+        player.id,
+        [...player.hand]
+          .sort((a, b) => keepValue(a) - keepValue(b))
+          .slice(0, excess)
+          .map((c) => c.id),
+      );
+    }
+    this.advanceTurn(state);
+  }
 
+  /** Cards held beyond the hand limit. 999 means there is no limit. */
+  private handExcess(state: GameState, player: Player): number {
+    const max = state.settings.maxHandSize;
+    return max === 999 ? 0 : Math.max(0, player.hand.length - max);
+  }
+
+  /**
+   * Watchdog: bot turns run in a loop outside the engine, so a bug there would
+   * freeze the table for good. Applies whatever the turn timer says, but only
+   * ever answers for bots; a human who is thinking is not stuck.
+   */
+  private unstickBots(state: GameState): boolean {
+    if (Date.now() - state.lastActivityAt <= BOT_WATCHDOG_MS) return false;
+
+    const isBot = (id: string) =>
+      state.players.some((p) => p.id === id && p.isBot);
+    const stuckTurn = state.turn!;
     let changed = false;
 
-    if (turn.phase === TurnPhase.Play) {
-      const player = this.getPlayer(state, turn.playerId);
-      const maxHand = state.settings.maxHandSize;
-
-      // Auto-discard if over limit
-      if (maxHand !== 999 && player.hand.length > maxHand) {
-        const excess = player.hand.length - maxHand;
-        const toDiscard = player.hand.slice(0, excess);
-        this.discardCards(
-          state,
-          player.id,
-          toDiscard.map((c) => c.id),
-        );
-      }
-
-      this.advanceTurn(state);
+    for (const assignment of [...(stuckTurn.pendingWildcardAssignments ?? [])]) {
+      if (state.turn !== stuckTurn) return true;
+      if (!isBot(assignment.playerId)) continue;
+      this.autoAssignWildcard(state, assignment);
       changed = true;
-    } else if (turn.phase === TurnPhase.ActionPending) {
-      if (turn.pendingWildcardAssignment) {
-        // Auto-assign to first available color
-        this.assignReceivedWildcard(
-          state,
-          turn.pendingWildcardAssignment.playerId,
-          turn.pendingWildcardAssignment.cardId,
-          turn.pendingWildcardAssignment.availableColors[0]!,
-        );
-        changed = true;
-      } else if (turn.pendingAction) {
-        const action = turn.pendingAction;
+    }
 
-        // Auto-respond for anyone who hasn't. Each response can resolve the
-        // action and start a new turn, so stop as soon as this action is no
-        // longer the live one rather than responding into a dead action.
-        for (const targetId of [...action.targetPlayerIds]) {
-          if (state.turn?.pendingAction !== action) break;
-          if (!action.respondedPlayerIds.includes(targetId)) {
-            this.autoRespondFor(state, action, targetId);
-            changed = true;
-          }
-        }
+    const action = stuckTurn.pendingAction;
+    if (action) {
+      for (const open of getOpenResponses(action)) {
+        if (state.turn?.pendingAction !== action) break;
+        if (!isBot(open.responderId)) continue;
+        this.settleResponse(state, action, open);
+        changed = true;
       }
     }
 
+    if (
+      state.phase === GamePhase.Playing &&
+      state.turn === stuckTurn &&
+      stuckTurn.phase === TurnPhase.Play &&
+      isBot(stuckTurn.playerId)
+    ) {
+      this.forceEndTurn(state);
+      changed = true;
+    }
     return changed;
+  }
+
+  /** Answer for anyone who let their response deadline pass. */
+  private expireResponses(state: GameState): boolean {
+    if (state.settings.turnTimer <= 0) return false;
+    if (!state.players.some((p) => p.connected)) return false;
+
+    const now = Date.now();
+    const limit = state.settings.turnTimer * 1000;
+    const turn = state.turn;
+    if (!turn || state.phase !== GamePhase.Playing) return false;
+    let changed = false;
+
+    for (const assignment of [...(turn.pendingWildcardAssignments ?? [])]) {
+      if (state.turn !== turn) return true;
+      if (!assignment.expiresAt) {
+        assignment.expiresAt = now + limit;
+        changed = true;
+      } else if (now >= assignment.expiresAt) {
+        this.autoAssignWildcard(state, assignment);
+        changed = true;
+      }
+    }
+
+    const action = turn.pendingAction;
+    if (!action) return changed;
+    for (const open of getOpenResponses(action)) {
+      if (state.turn?.pendingAction !== action) break;
+      const deadline = action.responseDeadlines?.[open.targetId];
+      if (deadline === undefined) {
+        // Restored from a snapshot, or the room has been empty.
+        this.startResponseClock(state, action, open.targetId);
+        changed = true;
+      } else if (now >= deadline) {
+        this.settleResponse(state, action, open);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  /** Place a wildcard for an owner who isn't going to, or drop the question. */
+  private autoAssignWildcard(
+    state: GameState,
+    assignment: PendingWildcardAssignment,
+  ): void {
+    try {
+      this.assignReceivedWildcard(
+        state,
+        assignment.playerId,
+        assignment.cardId,
+        assignment.availableColors[0]!,
+      );
+    } catch (err) {
+      console.error("[engine] could not place a wildcard:", err);
+      const turn = state.turn;
+      if (!turn) return;
+      turn.pendingWildcardAssignments = (
+        turn.pendingWildcardAssignments ?? []
+      ).filter((a) => a !== assignment);
+      this.resumeTurn(state);
+    }
   }
 
   endTurn(state: GameState, playerId: string): void {
@@ -621,16 +789,29 @@ export class GameEngine {
     this.startTurn(state);
   }
 
+  /** Discard down to the hand limit; there is no other reason to discard. */
   discardCards(state: GameState, playerId: string, cardIds: string[]): void {
     this.assertCurrentPlayer(state, playerId);
-    const player = this.getPlayer(state, playerId);
-
-    for (const cardId of cardIds) {
-      const idx = player.hand.findIndex((c) => c.id === cardId);
-      if (idx === -1) throw new Error(`Card ${cardId} not in hand`);
-      const [card] = player.hand.splice(idx, 1);
-      state.discardPile.push(card!);
+    if (this.getTurn(state).phase !== TurnPhase.Play) {
+      throw new Error("Must resolve pending action first");
     }
+    const player = this.getPlayer(state, playerId);
+    const excess = this.handExcess(state, player);
+    if (excess === 0) {
+      throw new Error("You can only discard when over the hand limit");
+    }
+    if (cardIds.length > excess || new Set(cardIds).size !== cardIds.length) {
+      throw new Error(`You only need to discard ${excess}`);
+    }
+    for (const cardId of cardIds) {
+      if (!player.hand.some((c) => c.id === cardId)) {
+        throw new Error(`Card ${cardId} not in hand`);
+      }
+    }
+
+    const cards = cardIds.map((id) => this.removeFromHand(player, id));
+    state.discardPile.push(...cards);
+    this.record(state, { kind: "discarded", actorId: playerId, cards });
     state.lastActivityAt = Date.now();
   }
 
@@ -644,12 +825,16 @@ export class GameEngine {
     const card = player.hand.find((c) => c.id === cardId);
     if (!card) throw new Error(`Card ${cardId} not in hand`);
 
-    if (card.type === CardType.Property) {
+    if (
+      card.type === CardType.Property ||
+      card.type === CardType.PropertyWildcard
+    ) {
       throw new Error("Property cards cannot be placed in the bank");
     }
 
     this.removeFromHand(player, cardId);
     player.bank.push(card);
+    this.record(state, { kind: "banked", actorId: playerId, cards: [card] });
     this.incrementPlays(state);
     this.tryAutoEndTurn(state);
     state.lastActivityAt = Date.now();
@@ -708,6 +893,12 @@ export class GameEngine {
       groupWithUnassigned,
       createNewSet,
     );
+    this.record(state, {
+      kind: "played",
+      actorId: playerId,
+      cards: [card],
+      color: asColor ?? PropertyColor.Unassigned,
+    });
     this.incrementPlays(state);
     this.checkWin(state, player);
     this.tryAutoEndTurn(state);
@@ -721,14 +912,7 @@ export class GameEngine {
   ): void {
     this.assertCurrentPlayer(state, playerId);
 
-    if (payload.action !== "doubleTheRent") {
-      this.assertCanPlay(state);
-    } else {
-      const turn = this.getTurn(state);
-      if (turn.cardsPlayed >= state.settings.movesPerTurn) {
-        throw new Error("Already played maximum cards this turn");
-      }
-    }
+    this.assertCanPlay(state);
 
     const player = this.getPlayer(state, playerId);
     const card = player.hand.find((c) => c.id === payload.cardId);
@@ -755,6 +939,36 @@ export class GameEngine {
 
     // Pre-validate action-specific conditions BEFORE removing from hand
     // so the card isn't lost if a downstream check fails.
+    if ("targetPlayerId" in payload) {
+      if (payload.targetPlayerId === playerId) {
+        throw new Error("You cannot target yourself");
+      }
+      this.getPlayer(state, payload.targetPlayerId);
+    }
+
+    if (payload.action === "slyDeal") {
+      const target = this.getPlayer(state, payload.targetPlayerId);
+      if (!this.findPropertyOnTable(target, payload.targetCardId)) {
+        throw new Error("Target card not found on table");
+      }
+      if (this.isCardInCompleteSet(target, payload.targetCardId)) {
+        throw new Error("Cannot steal from a complete set");
+      }
+    }
+
+    // Doubling nothing would just throw the card away, so there has to be a
+    // rent card that can follow it, and a play left to follow it with.
+    if (payload.action === "doubleTheRent") {
+      if (
+        this.getTurn(state).cardsPlayed + 1 >= state.settings.movesPerTurn ||
+        !player.hand.some((c) => this.canChargeRent(player, c))
+      ) {
+        throw new Error(
+          "Double the Rent needs a rent card you can play right after it",
+        );
+      }
+    }
+
     if (payload.action === "rentDual") {
       if (!card.colors?.includes(payload.color)) {
         throw new Error("Rent card does not match that color");
@@ -818,6 +1032,18 @@ export class GameEngine {
     }
 
     this.removeFromHand(player, payload.cardId);
+    this.record(state, {
+      kind: "played",
+      actorId: playerId,
+      cards: [card],
+      targetId: "targetPlayerId" in payload ? payload.targetPlayerId : undefined,
+      color:
+        "color" in payload
+          ? payload.color
+          : "setColor" in payload
+            ? payload.setColor
+            : undefined,
+    });
 
     switch (payload.action) {
       case "passGo":
@@ -978,6 +1204,12 @@ export class GameEngine {
     card: Card,
     targetPlayerId: string,
   ): void {
+    this.record(state, {
+      kind: "debtCharged",
+      actorId: player.id,
+      targetId: targetPlayerId,
+      amount: 5,
+    });
     this.setPendingAction(state, card, {
       type: "debtCollector",
       sourcePlayerId: player.id,
@@ -992,6 +1224,7 @@ export class GameEngine {
       .filter((p) => p.id !== player.id && p.connected)
       .map((p) => p.id);
 
+    this.record(state, { kind: "birthday", actorId: player.id, amount: 2 });
     this.setPendingAction(state, card, {
       type: "birthday",
       sourcePlayerId: player.id,
@@ -1019,33 +1252,7 @@ export class GameEngine {
       .filter((p) => p.id !== player.id && p.connected)
       .map((p) => p.id);
 
-    state.discardPile.push(card);
-    this.incrementPlays(state);
-
-    const turn = this.getTurn(state);
-    const finalRent = rentAmount * turn.rentMultiplier;
-
-    const action: PendingAction = {
-      type: "rent",
-      sourcePlayerId: player.id,
-      targetPlayerIds: targetIds,
-      respondedPlayerIds: [],
-      amount: finalRent,
-    };
-    state.turn!.pendingAction = action;
-    state.turn!.phase = TurnPhase.ActionPending;
-    if (state.settings.turnTimer > 0 && state.turn!.expiresAt) {
-      state.turn!.pausedTimeLeft = Math.max(
-        0,
-        state.turn!.expiresAt - Date.now(),
-      );
-      state.turn!.expiresAt = null;
-    }
-
-    // Reset multiplier after using it
-    turn.rentMultiplier = 1;
-
-    this.settleAbsentTargets(state, action);
+    this.chargeRent(state, player, card, color, targetIds);
   }
 
   private executeRentWild(
@@ -1059,33 +1266,35 @@ export class GameEngine {
     if (rentAmount === 0)
       throw new Error("You have no properties of that color");
 
-    state.discardPile.push(card);
-    this.incrementPlays(state);
+    this.chargeRent(state, player, card, color, [targetPlayerId]);
+  }
 
+  private chargeRent(
+    state: GameState,
+    player: Player,
+    card: Card,
+    color: PropertyColor,
+    targetPlayerIds: string[],
+  ): void {
     const turn = this.getTurn(state);
-    const finalRent = rentAmount * turn.rentMultiplier;
-
-    const action: PendingAction = {
+    const amount = this.calculateRent(player, color) * turn.rentMultiplier;
+    // The multiplier is spent now, before anything can end the turn.
+    turn.rentMultiplier = 1;
+    this.record(state, {
+      kind: "rentCharged",
+      actorId: player.id,
+      targetId: card.type === CardType.RentWild ? targetPlayerIds[0] : undefined,
+      color,
+      amount,
+    });
+    this.setPendingAction(state, card, {
       type: "rent",
       sourcePlayerId: player.id,
-      targetPlayerIds: [targetPlayerId],
+      targetPlayerIds,
       respondedPlayerIds: [],
-      amount: finalRent,
-    };
-    state.turn!.pendingAction = action;
-    state.turn!.phase = TurnPhase.ActionPending;
-    if (state.settings.turnTimer > 0 && state.turn!.expiresAt) {
-      state.turn!.pausedTimeLeft = Math.max(
-        0,
-        state.turn!.expiresAt - Date.now(),
-      );
-      state.turn!.expiresAt = null;
-    }
-
-    // Reset multiplier after using it
-    turn.rentMultiplier = 1;
-
-    this.settleAbsentTargets(state, action);
+      amount,
+      color,
+    });
   }
 
   private executeDoubleTheRent(
@@ -1152,11 +1361,16 @@ export class GameEngine {
   // -- Pending action responses --
 
   respondJustSayNo(state: GameState, playerId: string): void {
+    this.assertNotOver(state);
     const turn = this.getTurn(state);
     const action = turn.pendingAction;
     if (!action) throw new Error("No pending action");
 
     const player = this.getPlayer(state, playerId);
+    // Everybody has their own exchange with the source, so the only question
+    // is whether something is waiting on this player.
+    const open = this.assertAwaited(action, playerId);
+
     const jsnIndex = player.hand.findIndex(
       (c) => c.type === CardType.JustSayNo,
     );
@@ -1164,93 +1378,82 @@ export class GameEngine {
 
     const [jsnCard] = player.hand.splice(jsnIndex, 1);
     state.discardPile.push(jsnCard!);
+    this.record(state, {
+      kind: "justSayNo",
+      actorId: playerId,
+      targetId:
+        playerId === action.sourcePlayerId
+          ? open.targetId
+          : action.sourcePlayerId,
+      cards: [jsnCard!],
+    });
 
-    if (!action.justSayNoChain) {
-      action.justSayNoChain = {
-        targetPlayerId: playerId,
-        initiatorTargetId: playerId,
-        depth: 1,
-      };
+    const chains = getJustSayNoChains(action);
+    if (!open.chain) {
+      this.setChains(action, [
+        ...chains,
+        { targetPlayerId: playerId, initiatorTargetId: playerId, depth: 1 },
+      ]);
     } else {
-      action.justSayNoChain.depth++;
-      action.justSayNoChain.targetPlayerId = playerId;
+      open.chain.depth++;
+      open.chain.targetPlayerId = playerId;
+      // Once the source has countered a demand for money, the target is simply
+      // back to owing it, so skip a redundant "accept or say no" step: the
+      // payment prompt offers Just Say No as well.
+      this.setChains(
+        action,
+        isPaymentAction(action) && open.chain.depth % 2 === 0
+          ? chains.filter((c) => c !== open.chain)
+          : chains,
+      );
     }
 
-    // Auto-clear even-depth chains for payment actions so the client
-    // goes straight to the payment card selector (which already has a
-    // JSN button) instead of showing a redundant "Accept or JSN" prompt
-    // first.  Even depth means the original action-source successfully
-    // counter-blocked — the target's JSN was negated.
-    if (
-      action.justSayNoChain &&
-      action.justSayNoChain.depth % 2 === 0 &&
-      (action.type === "rent" ||
-        action.type === "debtCollector" ||
-        action.type === "birthday")
-    ) {
-      action.justSayNoChain = undefined;
+    this.startResponseClock(state, action, open.targetId);
+    if (playerId === action.sourcePlayerId) {
+      this.restartSourceClocks(state, action);
     }
-
     state.lastActivityAt = Date.now();
   }
 
+  /** The question the table is waiting on this player for. Throws if none. */
+  private assertAwaited(action: PendingAction, playerId: string): OpenResponse {
+    const open = getOpenResponses(action).find(
+      (o) => o.responderId === playerId,
+    );
+    if (open) return open;
+
+    const chains = getJustSayNoChains(action);
+    if (chains.some((c) => c.targetPlayerId === playerId)) {
+      throw new Error(
+        "Waiting for the other player to respond to your Just Say No",
+      );
+    }
+    if (chains.length > 0) {
+      throw new Error("You are not involved in this Just Say No chain");
+    }
+    if (action.respondedPlayerIds.includes(playerId)) {
+      throw new Error("Already responded");
+    }
+    throw new Error("You are not a target of this action");
+  }
+
   respondAcceptAction(state: GameState, playerId: string): void {
+    this.assertNotOver(state);
     const turn = this.getTurn(state);
     const action = turn.pendingAction;
     if (!action) throw new Error("No pending action");
 
-    if (action.justSayNoChain) {
-      if (playerId === action.justSayNoChain.targetPlayerId) {
-        throw new Error(
-          "Waiting for the other player to respond to your Just Say No",
-        );
-      }
-      const isChainParticipant =
-        playerId === action.sourcePlayerId ||
-        playerId === action.justSayNoChain.initiatorTargetId;
-      if (!isChainParticipant) {
-        throw new Error("You are not involved in this Just Say No chain");
-      }
+    const open = this.assertAwaited(action, playerId);
+    if (open.chain) {
+      this.concedeChain(state, action, open.chain);
+      return;
+    }
 
-      const depth = action.justSayNoChain.depth;
-      if (depth % 2 === 1) {
-        // Odd depth: target blocked the action, source is accepting the block
-        // The target is unaffected — mark them as responded (skipped)
-        const targetId = action.justSayNoChain.targetPlayerId;
-        action.respondedPlayerIds.push(targetId);
-        action.justSayNoChain = undefined;
-        this.tryResolveAction(state);
-        state.lastActivityAt = Date.now();
-        return;
-      } else {
-        // Even depth: source counter-blocked, target is accepting that
-        // their block failed — the original action goes through.
-        action.justSayNoChain = undefined;
-
-        // For payment actions (rent, debtCollector, birthday) we just
-        // clear the chain.  The target is still in targetPlayerIds and
-        // NOT in respondedPlayerIds, so the client will now show the
-        // normal payment-selection prompt to them.
-        if (
-          action.type === "rent" ||
-          action.type === "debtCollector" ||
-          action.type === "birthday"
-        ) {
-          state.lastActivityAt = Date.now();
-          return;
-        }
-
-        // Non-payment actions (slyDeal, forceDeal, dealBreaker) resolve
-        // immediately — there's no card-selection step.
-        const targetId = action.targetPlayerIds.find(
-          (id) => !action.respondedPlayerIds.includes(id),
-        );
-        if (targetId) {
-          this.resolveActionForPlayer(state, targetId);
-          state.lastActivityAt = Date.now();
-          return;
-        }
-      }
+    if (
+      isPaymentAction(action) &&
+      this.totalTableValue(this.getPlayer(state, playerId)) > 0
+    ) {
+      throw new Error("You must pay with the cards you have on the table");
     }
 
     this.resolveActionForPlayer(state, playerId);
@@ -1262,6 +1465,7 @@ export class GameEngine {
     payerId: string,
     cardIds: string[],
   ): void {
+    this.assertNotOver(state);
     const turn = this.getTurn(state);
     const action = turn.pendingAction;
     if (!action || !action.amount) throw new Error("No pending payment");
@@ -1270,6 +1474,14 @@ export class GameEngine {
     }
     if (action.respondedPlayerIds.includes(payerId)) {
       throw new Error("Already responded");
+    }
+    if (
+      getJustSayNoChains(action).some((c) => c.initiatorTargetId === payerId)
+    ) {
+      throw new Error("Finish the Just Say No exchange first");
+    }
+    if (new Set(cardIds).size !== cardIds.length) {
+      throw new Error("The same card cannot be paid twice");
     }
 
     const payer = this.getPlayer(state, payerId);
@@ -1300,6 +1512,8 @@ export class GameEngine {
       throw new Error("You must pay more — you still have assets on the table");
     }
 
+    this.recordPayment(state, action, payerId, cardsToTransfer);
+
     // Validation passed — now transfer cards
     for (const card of cardsToTransfer) {
       this.removeCardFromTable(payer, card.id);
@@ -1326,9 +1540,26 @@ export class GameEngine {
     }
 
     action.respondedPlayerIds.push(payerId);
-    this.tryResolveAction(state);
     this.checkWin(state, source);
+    this.tryResolveAction(state);
     state.lastActivityAt = Date.now();
+  }
+
+  private recordPayment(
+    state: GameState,
+    action: PendingAction,
+    payerId: string,
+    cards: Card[],
+  ): void {
+    this.record(state, {
+      kind: "payment",
+      actorId: payerId,
+      targetId: action.sourcePlayerId,
+      cards,
+      amount: cards.reduce((sum, card) => sum + card.value, 0),
+      owed: action.amount,
+      reason: action.type as GameEvent["reason"],
+    });
   }
 
   private resolveActionForPlayer(state: GameState, playerId: string): void {
@@ -1348,6 +1579,12 @@ export class GameEngine {
         }
 
         const card = this.removePropertyFromPlayer(target, targetCardId);
+        this.record(state, {
+          kind: "slyDeal",
+          actorId: source.id,
+          targetId: target.id,
+          cards: [card],
+        });
 
         // Check if it's a wildcard - if so, create pending assignment
         if (
@@ -1377,6 +1614,12 @@ export class GameEngine {
         // Remove cards from both players
         const sourceCard = this.removePropertyFromPlayer(source, sourceCardId);
         const targetCard = this.removePropertyFromPlayer(target, targetCardId);
+        this.record(state, {
+          kind: "forceDeal",
+          actorId: source.id,
+          targetId: target.id,
+          cards: [targetCard, sourceCard],
+        });
 
         // Handle target receiving source's card (might be wildcard)
         if (
@@ -1421,11 +1664,23 @@ export class GameEngine {
 
         const [set] = target.properties.splice(setIdx, 1);
         source.properties.push(set!);
+        this.record(state, {
+          kind: "dealBreaker",
+          actorId: source.id,
+          targetId: target.id,
+          cards: [set!.house, set!.hotel].reduce<Card[]>(
+            (all, building) => (building ? [...all, building] : all),
+            [...set!.cards],
+          ),
+          color: set!.color,
+        });
         this.checkWin(state, source);
         break;
       }
 
       default:
+        // Accepting a demand for money: there was nothing to pay with.
+        this.recordPayment(state, action, playerId, []);
         break;
     }
 
@@ -1447,16 +1702,26 @@ export class GameEngine {
 
     if (allResponded) {
       turn.pendingAction = null;
-      // Only change phase if there's no pending wildcard assignment
-      if (!turn.pendingWildcardAssignment) {
-        turn.phase = TurnPhase.Play;
-        if (state.settings.turnTimer > 0 && turn.pausedTimeLeft !== null) {
-          turn.expiresAt = Date.now() + turn.pausedTimeLeft;
-          turn.pausedTimeLeft = null;
-        }
-        this.tryAutoEndTurn(state);
-      }
+      this.resumeTurn(state);
     }
+  }
+
+  /** Hand the turn back to its player once nothing is outstanding. */
+  private resumeTurn(state: GameState): void {
+    const turn = this.getTurn(state);
+    const assignments = turn.pendingWildcardAssignments ?? [];
+    // Keep the legacy single-assignment field in step.
+    turn.pendingWildcardAssignment = assignments[0] ?? null;
+    if (turn.pendingAction || assignments.length > 0) return;
+
+    turn.phase = TurnPhase.Play;
+    if (state.settings.turnTimer > 0 && turn.pausedTimeLeft !== null) {
+      turn.expiresAt = Date.now() + turn.pausedTimeLeft;
+      turn.pausedTimeLeft = null;
+    }
+    // If that was the last thing holding up a turn with no plays left, move
+    // on rather than making the player press End Turn.
+    this.tryAutoEndTurn(state);
   }
 
   private queueWildcardAssignment(
@@ -1470,10 +1735,14 @@ export class GameEngine {
     // Place in unassigned temporarily
     this.addPropertyToPlayer(player, card, PropertyColor.Unassigned);
 
-    const assignment = {
+    const assignment: PendingWildcardAssignment = {
       playerId,
       cardId: card.id,
       availableColors: this.getAvailableColorsForWildcard(state, player, card),
+      expiresAt:
+        state.settings.turnTimer > 0
+          ? Date.now() + state.settings.turnTimer * 1000
+          : null,
     };
 
     if (!turn.pendingWildcardAssignments) {
@@ -1548,6 +1817,7 @@ export class GameEngine {
     // If setting is enabled, count this as a move (only during Play phase, not during steal/swap)
     // EXCEPTION: Moving a wildcard from the Rainbow set does not cost a move
     const turn = this.getTurn(state);
+    this.checkWin(state, player);
     if (
       state.settings.wildcardFlipCountsAsMove &&
       turn.phase === TurnPhase.Play &&
@@ -1557,7 +1827,6 @@ export class GameEngine {
       this.tryAutoEndTurn(state);
     }
 
-    this.checkWin(state, player);
     state.lastActivityAt = Date.now();
   }
 
@@ -1567,6 +1836,7 @@ export class GameEngine {
     cardId: string,
     color: PropertyColor,
   ): void {
+    this.assertNotOver(state);
     const turn = this.getTurn(state);
 
     // Verify there's a pending assignment for this player and card
@@ -1599,25 +1869,8 @@ export class GameEngine {
     // Remove this assignment
     turn.pendingWildcardAssignments.splice(assignmentIndex, 1);
 
-    // Update legacy property
-    turn.pendingWildcardAssignment = turn.pendingWildcardAssignments[0] ?? null;
-
-    // Resume normal turn flow if no more assignments and no pending actions
-    if (turn.pendingWildcardAssignments.length === 0 && !turn.pendingAction) {
-      turn.phase = TurnPhase.Play;
-      if (state.settings.turnTimer > 0 && turn.pausedTimeLeft !== null) {
-        turn.expiresAt = Date.now() + turn.pausedTimeLeft;
-        turn.pausedTimeLeft = null;
-      }
-      // If the wildcard assignment was the last thing blocking turn
-      // completion (e.g. user played their 3rd action card which stole
-      // a wildcard), auto-advance now. Without this the turn just sits
-      // there and forces the player to manually click End Turn even
-      // though they've used all their plays.
-      this.tryAutoEndTurn(state);
-    }
-
     this.checkWin(state, player);
+    this.resumeTurn(state);
     state.lastActivityAt = Date.now();
   }
 
@@ -1672,7 +1925,12 @@ export class GameEngine {
     return state.turn;
   }
 
+  private assertNotOver(state: GameState): void {
+    if (state.phase === GamePhase.Finished) throw new Error("The game is over");
+  }
+
   private assertCurrentPlayer(state: GameState, playerId: string): void {
+    this.assertNotOver(state);
     const turn = this.getTurn(state);
     if (turn.playerId !== playerId) throw new Error("Not your turn");
   }
@@ -1698,18 +1956,16 @@ export class GameEngine {
   }
 
   private tryAutoEndTurn(state: GameState): void {
-    const turn = this.getTurn(state);
+    const turn = state.turn;
+    if (!turn || state.phase !== GamePhase.Playing) return;
     if (
       turn.cardsPlayed >= state.settings.movesPerTurn &&
       turn.phase === TurnPhase.Play &&
-      !turn.pendingAction
+      !turn.pendingAction &&
+      // Over the limit the turn stays open so its player picks the discards.
+      this.handExcess(state, this.getPlayer(state, turn.playerId)) === 0
     ) {
-      const player = this.getPlayer(state, turn.playerId);
-      const maxHand = state.settings.maxHandSize;
-      // Auto-advance if unlimited hand size or within limit
-      if (maxHand === 999 || player.hand.length <= maxHand) {
-        this.advanceTurn(state);
-      }
+      this.advanceTurn(state);
     }
   }
 
@@ -1735,6 +1991,9 @@ export class GameEngine {
       );
       state.turn!.expiresAt = null;
     }
+    for (const targetId of action.targetPlayerIds) {
+      this.startResponseClock(state, action, targetId);
+    }
     this.settleAbsentTargets(state, action);
   }
 
@@ -1743,25 +2002,13 @@ export class GameEngine {
    * empty seat would otherwise hang the turn waiting for a reply forever.
    */
   private settleAbsentTargets(state: GameState, action: PendingAction): void {
-    for (const targetId of [...action.targetPlayerIds]) {
-      if (state.turn?.pendingAction !== action) break;
-      if (action.respondedPlayerIds.includes(targetId)) continue;
-      const target = state.players.find((p) => p.id === targetId);
-      if (target?.connected) continue;
-      if (!target) {
-        // Not at the table at all — there is nothing to collect from them, and
-        // waiting on a seat that no longer exists hangs the turn for good.
-        action.respondedPlayerIds.push(targetId);
-        if (state.turn) this.tryResolveAction(state);
-        continue;
-      }
-      try {
-        this.autoRespondFor(state, action, targetId);
-      } catch {
-        action.respondedPlayerIds.push(targetId);
-        if (state.turn) this.tryResolveAction(state);
-      }
+    for (const open of getOpenResponses(action)) {
+      if (state.turn?.pendingAction !== action) return;
+      const target = state.players.find((p) => p.id === open.targetId);
+      if (!target?.connected) this.settleResponse(state, action, open);
     }
+    // A birthday with everyone else away has nobody to wait for at all.
+    if (state.turn?.pendingAction === action) this.tryResolveAction(state);
   }
 
   private addPropertyToPlayer(
@@ -2001,20 +2248,35 @@ export class GameEngine {
     return false;
   }
 
-  private calculateRent(player: Player, color: PropertyColor): number {
+  /** Whether this is a rent card its holder could collect something with. */
+  canChargeRent(player: Player, card: Card): boolean {
+    if (card.type !== CardType.RentDual && card.type !== CardType.RentWild) {
+      return false;
+    }
+    return player.properties.some(
+      (s) =>
+        (card.type === CardType.RentWild || card.colors?.includes(s.color)) &&
+        this.calculateRent(player, s.color) > 0,
+    );
+  }
+
+  calculateRent(player: Player, color: PropertyColor): number {
     let totalCards = 0;
+    // A ten-colour wildcard has no colour of its own to charge rent for.
+    let hasRealCard = false;
     let hasHouse = false;
     let hasHotel = false;
 
     for (const set of player.properties) {
       if (set.color === color) {
         totalCards += set.cards.length;
+        if (set.cards.some((c) => !isRainbowWildcard(c))) hasRealCard = true;
         if (set.house) hasHouse = true;
         if (set.hotel) hasHotel = true;
       }
     }
 
-    if (totalCards === 0) return 0;
+    if (!hasRealCard) return 0;
 
     const rents = RENT_VALUES[color];
     const idx = Math.min(totalCards, rents.length) - 1;
@@ -2039,7 +2301,23 @@ export class GameEngine {
     return total;
   }
 
+  finishGame(state: GameState, winnerId: string | null): void {
+    state.phase = GamePhase.Finished;
+    state.winner = winnerId;
+    if (winnerId) this.record(state, { kind: "won", actorId: winnerId });
+    // Nobody is left owing an answer.
+    if (state.turn) {
+      state.turn.pendingAction = null;
+      state.turn.pendingWildcardAssignments = [];
+      state.turn.pendingWildcardAssignment = null;
+    }
+  }
+
   checkWin(state: GameState, player: Player): void {
+    // The first to get there has won. A Force Deal can complete a set for
+    // both sides at once; whoever played it is checked first.
+    if (state.phase === GamePhase.Finished) return;
+
     const completeSets = player.properties.filter((s) => isSetComplete(s));
 
     let winCount = 0;
@@ -2051,8 +2329,7 @@ export class GameEngine {
     }
 
     if (winCount >= state.settings.setsToWin) {
-      state.phase = GamePhase.Finished;
-      state.winner = player.id;
+      this.finishGame(state, player.id);
     }
   }
 
@@ -2064,14 +2341,11 @@ export class GameEngine {
     const player = this.getPlayer(state, playerId);
     player.connected = false;
 
-    // Remove from properties and bank (forfeit all assets)
-    player.hand = [];
-    player.bank = [];
-    player.properties = [];
-
-    // Same cleanup as walking out: settle what the table owed them, pass the
-    // turn on, and end the game only if fewer than two players are left.
+    // Same as walking out: settle what the table was waiting on them for, pass
+    // the turn on, and end the game only if fewer than two players are left.
+    // Everything else they held goes back into circulation.
     this.handlePlayerLeft(state, player);
+    this.discardHoldings(state, player);
 
     state.lastActivityAt = Date.now();
   }

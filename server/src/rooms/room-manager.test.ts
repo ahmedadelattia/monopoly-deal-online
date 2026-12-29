@@ -27,6 +27,14 @@ function boot(reclaimWindowMs?: number): RoomManager {
   return manager;
 }
 
+/** Come back the way the client does: name plus the seat's private token. */
+function rejoin(manager: RoomManager, game: GameState, name: string) {
+  const seat = game.players.find((p) => p.name === name)!;
+  return manager.joinRoom(game.id, name, {
+    reconnectToken: seat.reconnectToken,
+  });
+}
+
 function startedGame(manager: RoomManager, names: string[]): GameState {
   const game = manager.createRoom();
   for (const name of names) manager.joinRoom(game.id, name);
@@ -83,7 +91,7 @@ describe("room persistence", () => {
     expect(restored.turn?.playerId).toBe(game.turn!.playerId);
   });
 
-  it("marks restored players absent so they can rejoin by name", () => {
+  it("marks restored players absent so they can take their seats back", () => {
     const before = boot();
     const game = startedGame(before, ["Ada", "Grace"]);
     expect(game.players.every((p) => p.connected)).toBe(true);
@@ -95,9 +103,9 @@ describe("room persistence", () => {
     const restored = after.getRoom(game.id)!;
     expect(restored.players.every((p) => p.connected)).toBe(false);
 
-    // The client reconnects and re-sends JOIN_ROOM with its stored name. That
+    // The client reconnects and re-sends JOIN_ROOM with its stored token. That
     // has to land on the existing seat, hand and all — not add a new player.
-    const { player } = after.joinRoom(game.id, "Ada");
+    const { player } = rejoin(after, game, "Ada");
     expect(restored.players).toHaveLength(2);
     expect(player.connected).toBe(true);
     expect(player.hand).toHaveLength(adasHand);
@@ -147,7 +155,7 @@ describe("room persistence", () => {
     expect(restored.players).toHaveLength(0);
     expect(restored.settings.setsToWin).toBe(2);
 
-    const { player } = after.joinRoom(game.id, "Ada");
+    const { player } = rejoin(after, game, "Ada");
     expect(restored.players).toHaveLength(1);
     expect(player.name).toBe("Ada");
   });
@@ -251,7 +259,7 @@ describe("snapshot resilience", () => {
     const after = boot();
     after.restore();
     const restored = after.getRoom(game.id)!;
-    const { player } = after.joinRoom(game.id, restored.turn!.playerId === restored.players[0]!.id ? "Ada" : "Grace");
+    const { player } = rejoin(after, game, restored.turn!.playerId === restored.players[0]!.id ? "Ada" : "Grace");
 
     // Drive one real move through the engine to prove the state is not just
     // shaped right but actually usable. Deal a known money card rather than
@@ -354,7 +362,9 @@ describe("rejoining a room", () => {
 
     // The socket dropped without the server noticing, so Ada's row is still
     // sitting there marked connected when she comes back.
-    const { player: again } = manager.joinRoom(game.id, "Ada", first.id);
+    const { player: again } = manager.joinRoom(game.id, "Ada", {
+      reconnectToken: first.reconnectToken,
+    });
 
     expect(again.id).toBe(first.id);
     expect(game.players).toHaveLength(1);
@@ -366,7 +376,9 @@ describe("rejoining a room", () => {
     const { player: host } = manager.joinRoom(game.id, "Ada");
     manager.joinRoom(game.id, "Grace");
 
-    manager.joinRoom(game.id, "Ada", host.id);
+    manager.joinRoom(game.id, "Ada", {
+      reconnectToken: host.reconnectToken,
+    });
 
     // Host is whoever holds index 0, so a reconnect that appended a fresh row
     // would quietly hand the room to Grace.
@@ -379,7 +391,9 @@ describe("rejoining a room", () => {
     const game = manager.createRoom();
     const { player: first } = manager.joinRoom(game.id, "Ada");
 
-    manager.joinRoom(game.id, "Ada Lovelace", first.id);
+    manager.joinRoom(game.id, "Ada Lovelace", {
+      reconnectToken: first.reconnectToken,
+    });
 
     expect(game.players[0]!.name).toBe("Ada Lovelace");
   });
@@ -399,7 +413,9 @@ describe("rejoining a room", () => {
     const manager = boot();
     const game = manager.createRoom();
 
-    const { player } = manager.joinRoom(game.id, "Ada", crypto.randomUUID());
+    const { player } = manager.joinRoom(game.id, "Ada", {
+      reconnectToken: crypto.randomUUID(),
+    });
 
     expect(game.players).toHaveLength(1);
     expect(game.players[0]!.id).toBe(player.id);
@@ -436,8 +452,8 @@ describe("reclaim window", () => {
 
     const after = boot(0);
     after.restore();
-    after.joinRoom(game.id, "Ada");
-    after.joinRoom(game.id, "Grace");
+    rejoin(after, game, "Ada");
+    rejoin(after, game, "Grace");
     after.sweepUnclaimedSeats();
 
     const restored = after.getRoom(game.id)!;
@@ -469,7 +485,7 @@ describe("reclaim window", () => {
 
     const after = boot(0);
     after.restore();
-    after.joinRoom(game.id, "Ada");
+    rejoin(after, game, "Ada");
     after.sweepUnclaimedSeats();
 
     // The bot can never reclaim a seat, so sweeping it would end this game
@@ -487,7 +503,7 @@ describe("reclaim window", () => {
 
     const after = boot(0);
     after.restore();
-    after.joinRoom(game.id, "Ada");
+    rejoin(after, game, "Ada");
     after.sweepUnclaimedSeats();
 
     const restored = after.getRoom(game.id)!;
@@ -517,8 +533,8 @@ describe("reclaim window", () => {
 
     const after = boot(0);
     after.restore();
-    after.joinRoom(game.id, "Ada");
-    after.joinRoom(game.id, "Grace");
+    rejoin(after, game, "Ada");
+    rejoin(after, game, "Grace");
     after.sweepUnclaimedSeats();
 
     // A later disconnect is an ordinary drop, not something the sweep should

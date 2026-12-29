@@ -141,6 +141,7 @@ export class RoomManager {
       // is still worth it: the code stays valid, so join links and QR codes
       // that are already out there keep working, and the host's settings hold.
       game.players = [];
+      game.hostId = null;
       game.currentPlayerIndex = 0;
       // An empty lobby is swept on EMPTY_LOBBY_TIMEOUT_MS, which is short. Roll
       // the clock forward so the outage does not eat the window the returning
@@ -162,6 +163,18 @@ export class RoomManager {
     // which ends a one-human game 90 seconds after every restart.
     for (const player of game.players) {
       if (!player.isBot) player.connected = false;
+    }
+
+    // Snapshots from before hosts were tracked don't name one.
+    this.engine.ensureHost(game);
+
+    // Deadlines ran on while there was nobody to answer. The engine hands out
+    // fresh ones as soon as it finds them missing.
+    if (game.turn?.pendingAction) {
+      game.turn.pendingAction.responseDeadlines = undefined;
+    }
+    for (const assignment of game.turn?.pendingWildcardAssignments ?? []) {
+      assignment.expiresAt = null;
     }
 
     return true;
@@ -306,7 +319,7 @@ export class RoomManager {
   joinRoom(
     code: string,
     playerName: string,
-    playerId?: string,
+    credentials: { playerId?: string; reconnectToken?: string } = {},
   ): { game: GameState; player: Player; reclaimed: boolean } {
     const game = this.rooms.get(code);
     if (!game) throw new Error("Game not found");
@@ -315,35 +328,34 @@ export class RoomManager {
     // being dealt a second one. This matters most in a lobby, where a dropped
     // socket the server has not noticed yet would otherwise leave a duplicate
     // row behind, cost the host their place at index 0, and keep refreshing
-    // lastActivityAt so the room never ages out. Matching on the id is safe
-    // where matching on the name would not be: it is a UUID the client keeps
-    // to itself, so typing someone's name cannot take their seat.
-    if (playerId) {
-      const existing = game.players.find((p) => p.id === playerId);
-      if (existing) {
-        existing.connected = true;
-        // Renaming is a lobby-only privilege, same as UPDATE_PLAYER_NAME.
-        if (game.phase === GamePhase.Waiting && playerName) {
-          existing.name = playerName;
-        }
-        game.lastActivityAt = Date.now();
-        return { game, player: existing, reclaimed: true };
-      }
+    // lastActivityAt so the room never ages out. The token is what proves it is
+    // them: player ids are in everybody's game state and in the public API.
+    const { playerId, reconnectToken } = credentials;
+    let seat = reconnectToken
+      ? game.players.find((p) => p.reconnectToken === reconnectToken)
+      : undefined;
+
+    // Seats from a snapshot older than tokens have none to ask for. Straight
+    // after the restart, take the id or the name for those, and issue a token
+    // so it works only once.
+    if (!seat && this.reclaimDeadlines.has(code)) {
+      const legacy = game.players.filter(
+        (p) => !p.isBot && !p.connected && !p.reconnectToken,
+      );
+      seat =
+        legacy.find((p) => p.id === playerId) ??
+        legacy.find((p) => p.name === playerName);
+      if (seat) seat.reconnectToken = crypto.randomUUID();
     }
 
-    // Straight after a restart, fall back to the name for a client that came
-    // back without its id. Only then: a seat held for someone who refreshed is
-    // also absent, and matching by name would let anyone who typed theirs sit
-    // down in it.
-    if (game.phase !== GamePhase.Waiting && this.reclaimDeadlines.has(code)) {
-      const disconnected = game.players.find(
-        (p) => !p.connected && p.name === playerName,
-      );
-      if (disconnected) {
-        disconnected.connected = true;
-        game.lastActivityAt = Date.now();
-        return { game, player: disconnected, reclaimed: true };
+    if (seat) {
+      seat.connected = true;
+      // Renaming is a lobby-only privilege, same as UPDATE_PLAYER_NAME.
+      if (game.phase === GamePhase.Waiting && playerName) {
+        seat.name = playerName;
       }
+      game.lastActivityAt = Date.now();
+      return { game, player: seat, reclaimed: true };
     }
 
     const player = this.engine.addPlayer(game, playerName);
@@ -380,7 +392,7 @@ export class RoomManager {
       if (!game.players.some((p) => p.connected && !p.isBot)) continue;
 
       const botCount = game.players.filter((p) => p.isBot).length;
-      const host = game.players.find((p) => !p.isBot) ?? game.players[0];
+      const host = game.players.find((p) => p.id === game.hostId);
       summaries.push({
         roomCode: game.id,
         hostName: host?.name ?? "Unknown",

@@ -1,8 +1,12 @@
 import type { ServerWebSocket } from "bun";
 import {
   type ClientMessage,
+  type GameState,
   type ServerMessage,
   GamePhase,
+  getOpenResponses,
+  sanitizeSettings,
+  toClientAction,
   toClientState,
 } from "../models/types.ts";
 import { RoomManager } from "../rooms/room-manager.ts";
@@ -35,7 +39,7 @@ const spectatorSockets = new Map<string, Set<GameWebSocket>>();
 const autoEndTimers = new Map<string, Timer>();
 
 /**
- * How long a seat in a game in progress is held for someone whose socket
+ * How long a seat is held for someone whose socket
  * closed. A refresh, a phone locking or a network blip all close the socket
  * exactly the way quitting does, so dropping on close threw people out of
  * their own game. Within the window they sit back down where they were.
@@ -154,7 +158,26 @@ export function createWebSocketHandlers(
       }
     }
 
+    announceTurn(roomCode, game);
     broadcastPublicRoomsIfChanged();
+  }
+
+  /**
+   * Tell the room when a new turn has begun, however it came about: a move, a
+   * bot finishing, the clock running out, somebody leaving. Every change goes
+   * through sendStateToAll, so this is the one place that has to notice.
+   */
+  const announcedTurns = new Map<string, number>();
+
+  function announceTurn(roomCode: string, game: GameState): void {
+    if (game.phase !== GamePhase.Playing) return;
+    const started = game.events?.findLast((e) => e.kind === "turnStarted");
+    if (!started || announcedTurns.get(roomCode) === started.id) return;
+    announcedTurns.set(roomCode, started.id);
+    broadcastToRoom(roomCode, {
+      type: "TURN_STARTED",
+      payload: { playerId: started.actorId },
+    });
   }
 
   // ── Public room browser ────────────────────────────────────────────
@@ -233,6 +256,7 @@ export function createWebSocketHandlers(
       });
     }
     spectatorSockets.delete(roomCode);
+    announcedTurns.delete(roomCode);
     broadcastPublicRoomsIfChanged();
   });
 
@@ -256,6 +280,7 @@ export function createWebSocketHandlers(
             msg.payload.roomCode,
             msg.payload.playerName,
             msg.payload.playerId,
+            msg.payload.reconnectToken,
           );
           break;
 
@@ -412,13 +437,14 @@ export function createWebSocketHandlers(
     roomCode: string,
     playerName: string,
     previousPlayerId?: string,
+    reconnectToken?: string,
   ): void {
     // Throws "Game is full" / "Game already started" when a public room
     // filled up or started between the browser listing and this join.
     const { game, player, reclaimed } = roomManager.joinRoom(
       roomCode,
       playerName,
-      previousPlayerId,
+      { playerId: previousPlayerId, reconnectToken },
     );
 
     removeSpectator(ws);
@@ -439,6 +465,7 @@ export function createWebSocketHandlers(
       type: "ROOM_JOINED",
       payload: {
         playerId: player.id,
+        reconnectToken: player.reconnectToken,
         roomCode,
         state: toClientState(game, player.id),
       },
@@ -482,22 +509,34 @@ export function createWebSocketHandlers(
     sendStateToAll(roomCode);
   }
 
+  /** The room this socket is seated in, if it is that room's host. */
+  function requireHost(ws: GameWebSocket): {
+    roomCode: string;
+    game: GameState;
+  } {
+    const { roomCode, playerId } = ws.data;
+    if (!roomCode || !playerId) throw new Error("Not in a game");
+    const game = roomManager.getRoom(roomCode);
+    if (!game) throw new Error("Game not found");
+    if (game.hostId !== playerId) throw new Error("Only the host can do that");
+    return { roomCode, game };
+  }
+
+  function requireTwoPresent(game: GameState): void {
+    if (game.players.filter((p) => p.connected).length < 2) {
+      throw new Error("Need at least 2 players");
+    }
+  }
+
   function handleStartGame(ws: GameWebSocket): void {
-    const { roomCode } = ws.data;
-    if (!roomCode) throw new Error("Not in a game");
+    const { roomCode, game } = requireHost(ws);
+    if (game.phase === GamePhase.Waiting) requireTwoPresent(game);
 
     roomManager.startGame(roomCode);
     broadcastToRoom(roomCode, { type: "GAME_STARTED" });
     sendStateToAll(roomCode);
 
-    const game = roomManager.getRoom(roomCode)!;
     track("game_started");
-    const currentPlayer = game.players[game.currentPlayerIndex]!;
-    broadcastToRoom(roomCode, {
-      type: "TURN_STARTED",
-      payload: { playerId: currentPlayer.id },
-    });
-
     checkBotTurn(roomCode);
   }
 
@@ -506,10 +545,8 @@ export function createWebSocketHandlers(
     if (!roomCode || !playerId) throw new Error("Not in a game");
 
     const game = roomManager.getRoom(roomCode)!;
-    const turnPlayerBefore = game.turn?.playerId;
     roomManager.getEngine().playCardToBank(game, playerId, cardId);
     sendStateToAll(roomCode);
-    checkTurnChanged(roomCode, turnPlayerBefore);
     checkBotTurn(roomCode);
   }
 
@@ -524,7 +561,6 @@ export function createWebSocketHandlers(
     if (!roomCode || !playerId) throw new Error("Not in a game");
 
     const game = roomManager.getRoom(roomCode)!;
-    const turnPlayerBefore = game.turn?.playerId;
     roomManager
       .getEngine()
       .playCardToProperty(
@@ -537,7 +573,6 @@ export function createWebSocketHandlers(
       );
     sendStateToAll(roomCode);
     checkGameEnd(roomCode);
-    checkTurnChanged(roomCode, turnPlayerBefore);
     checkBotTurn(roomCode);
   }
 
@@ -546,19 +581,17 @@ export function createWebSocketHandlers(
     if (!roomCode || !playerId) throw new Error("Not in a game");
 
     const game = roomManager.getRoom(roomCode)!;
-    const turnPlayerBefore = game.turn?.playerId;
     roomManager.getEngine().playActionCard(game, playerId, payload);
     sendStateToAll(roomCode);
 
     if (game.turn?.pendingAction) {
       broadcastToRoom(roomCode, {
         type: "ACTION_REQUIRED",
-        payload: { action: game.turn.pendingAction },
+        payload: { action: toClientAction(game.turn.pendingAction, "") },
       });
     }
 
     checkGameEnd(roomCode);
-    checkTurnChanged(roomCode, turnPlayerBefore);
     checkBotTurn(roomCode);
   }
 
@@ -567,10 +600,8 @@ export function createWebSocketHandlers(
     if (!roomCode || !playerId) throw new Error("Not in a game");
 
     const game = roomManager.getRoom(roomCode)!;
-    const turnPlayerBefore = game.turn?.playerId;
     roomManager.getEngine().endTurn(game, playerId);
     sendStateToAll(roomCode);
-    checkTurnChanged(roomCode, turnPlayerBefore);
     checkBotTurn(roomCode);
   }
 
@@ -588,11 +619,9 @@ export function createWebSocketHandlers(
     if (!roomCode || !playerId) throw new Error("Not in a game");
 
     const game = roomManager.getRoom(roomCode)!;
-    const turnPlayerBefore = game.turn?.playerId;
     roomManager.getEngine().respondPayWithCards(game, playerId, cardIds);
     sendStateToAll(roomCode);
     checkGameEnd(roomCode);
-    checkTurnChanged(roomCode, turnPlayerBefore);
     checkBotTurn(roomCode);
   }
 
@@ -611,11 +640,9 @@ export function createWebSocketHandlers(
     if (!roomCode || !playerId) throw new Error("Not in a game");
 
     const game = roomManager.getRoom(roomCode)!;
-    const turnPlayerBefore = game.turn?.playerId;
     roomManager.getEngine().respondAcceptAction(game, playerId);
     sendStateToAll(roomCode);
     checkGameEnd(roomCode);
-    checkTurnChanged(roomCode, turnPlayerBefore);
     checkBotTurn(roomCode);
   }
 
@@ -659,18 +686,15 @@ export function createWebSocketHandlers(
   const pendingBotChecks = new Set<string>();
 
   function handleAddBot(ws: GameWebSocket): void {
-    const { roomCode } = ws.data;
-    if (!roomCode) throw new Error("Not in a game");
-
-    const game = roomManager.getRoom(roomCode);
-    if (!game) throw new Error("Game not found");
+    const { roomCode, game } = requireHost(ws);
     if (game.phase !== GamePhase.Waiting)
       throw new Error("Cannot add bot after game started");
 
     const usedNames = game.players.map((p) => p.name);
     const botName = getRandomBotName(usedNames);
-    const bot = roomManager.getEngine().addPlayer(game, botName);
-    bot.isBot = true;
+    const bot = roomManager
+      .getEngine()
+      .addPlayer(game, botName, { isBot: true });
 
     broadcastToRoom(roomCode, {
       type: "PLAYER_JOINED",
@@ -683,18 +707,9 @@ export function createWebSocketHandlers(
     ws: GameWebSocket,
     playerIdToRemove: string,
   ): void {
-    const { roomCode, playerId } = ws.data;
-    if (!roomCode || !playerId) throw new Error("Not in a game");
-
-    const game = roomManager.getRoom(roomCode);
-    if (!game) throw new Error("Game not found");
+    const { roomCode, game } = requireHost(ws);
     if (game.phase !== GamePhase.Waiting)
       throw new Error("Cannot remove player after game started");
-
-    // Only host can remove players
-    if (game.players[0]?.id !== playerId) {
-      throw new Error("Only the host can remove players");
-    }
 
     roomManager.getEngine().removePlayer(game, playerIdToRemove);
 
@@ -723,6 +738,18 @@ export function createWebSocketHandlers(
     }
   }
 
+  /** A beat before a bot answers, so people can follow what is going on. */
+  async function botResponseDelay(game: GameState): Promise<void> {
+    const speed = game.settings?.botSpeed ?? "normal";
+    if (speed === "instant") return;
+    const playerCount = game.players.filter((p) => p.connected).length;
+    let delay =
+      Math.max(600, 1800 - (playerCount - 2) * 300) + Math.random() * 600;
+    if (speed === "slow") delay *= 2;
+    if (speed === "fast") delay *= 0.5;
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+
   async function runBotTurnLoop(roomCode: string): Promise<void> {
     const MAX_ITERATIONS = 50;
 
@@ -730,121 +757,61 @@ export function createWebSocketHandlers(
       const game = roomManager.getRoom(roomCode);
       if (!game || game.phase !== GamePhase.Playing) return;
 
-      if (
-        game.turn?.pendingWildcardAssignments &&
-        game.turn.pendingWildcardAssignments.length > 0
-      ) {
-        const assignment = game.turn.pendingWildcardAssignments[0]!;
-        const bot = game.players.find((p) => p.id === assignment.playerId);
-        if (bot?.isBot) {
-          const botSpeed = game.settings?.botSpeed ?? "normal";
-          if (botSpeed !== "instant") {
-            const baseDelay = Math.max(
-              600,
-              1800 -
-                (game.players.filter((p) => p.connected).length - 2) * 300,
+      const isBot = (id: string) =>
+        game.players.some((p) => p.id === id && p.isBot);
+
+      const assignments = game.turn?.pendingWildcardAssignments ?? [];
+      const assignment = assignments.find((a) => isBot(a.playerId));
+      if (assignment) {
+        await botResponseDelay(game);
+        if (game.phase !== GamePhase.Playing) return;
+        try {
+          roomManager
+            .getEngine()
+            .assignReceivedWildcard(
+              game,
+              assignment.playerId,
+              assignment.cardId,
+              assignment.availableColors[0]!,
             );
-            let delay = baseDelay + Math.random() * 600;
-            if (botSpeed === "slow") delay *= 2;
-            if (botSpeed === "fast") delay *= 0.5;
-            await new Promise((resolve) => setTimeout(resolve, delay));
-          }
-
-          if (game.phase !== GamePhase.Playing) return;
-
-          const color = assignment.availableColors[0];
-          if (color) {
-            try {
-              roomManager
-                .getEngine()
-                .assignReceivedWildcard(game, bot.id, assignment.cardId, color);
-              sendStateToAll(roomCode);
-              checkGameEnd(roomCode);
-            } catch (e) {
-              console.error(`[Bot] wildcard assignment failed for ${bot.name}:`, e);
-            }
-          }
-          continue;
+        } catch (e) {
+          console.error("[Bot] wildcard assignment failed:", e);
         }
-        return;
+        sendStateToAll(roomCode);
+        checkGameEnd(roomCode);
+        continue;
       }
 
-      if (game.turn?.pendingAction) {
-        const action = game.turn.pendingAction;
-        const playerCount = game.players.filter((p) => p.connected).length;
+      const action = game.turn?.pendingAction;
+      if (action) {
+        // Whoever the table is waiting on, open Just Say No exchanges first.
+        // Asking only the unanswered targets froze the game whenever a bot
+        // had to answer a no, or had said one itself.
+        const nextBot = () =>
+          game.turn?.pendingAction === action
+            ? getOpenResponses(action).find((r) => isBot(r.responderId))
+            : undefined;
+        if (!nextBot()) return;
+        await botResponseDelay(game);
+        if (game.phase !== GamePhase.Playing) return;
 
-        let botsToRespond = action.targetPlayerIds
-          .filter((pid) => !action.respondedPlayerIds.includes(pid))
-          .map((pid) => game.players.find((pl) => pl.id === pid))
-          .filter((p) => p?.isBot);
-
-        if (action.justSayNoChain && botsToRespond.length === 0) {
-          const chainTargetId = action.justSayNoChain.targetPlayerId;
-
-          const sourcePlayer = game.players.find(
-            (p) => p.id === action.sourcePlayerId,
-          );
-          if (sourcePlayer?.isBot && sourcePlayer.id !== chainTargetId) {
-            botsToRespond = [sourcePlayer];
-          }
-
-          if (botsToRespond.length === 0) {
-            const initiatorId = action.justSayNoChain.initiatorTargetId;
-            const botTarget = game.players.find(
-              (p) => p.id === initiatorId && p.isBot && p.id !== chainTargetId,
-            );
-            if (botTarget) {
-              botsToRespond = [botTarget];
-            }
-          }
-        }
-
-        if (botsToRespond.length === 0) return;
-
-        for (const bot of botsToRespond) {
-          if (!bot) continue;
-          if (game.phase !== GamePhase.Playing) return;
-
-          const botSpeed = game.settings?.botSpeed ?? "normal";
-          if (botSpeed !== "instant") {
-            const baseDelay = Math.max(600, 1800 - (playerCount - 2) * 300);
-            let delay = baseDelay + Math.random() * 600;
-            if (botSpeed === "slow") delay *= 2;
-            if (botSpeed === "fast") delay *= 0.5;
-            await new Promise((resolve) => setTimeout(resolve, delay));
-          }
-
-          if (game.phase !== GamePhase.Playing) return;
-
+        // Look again: the table may have moved on while we waited.
+        const botId = nextBot()?.responderId;
+        if (botId) {
           try {
-            botPlayer.respondToAction(game, bot.id);
+            botPlayer.respondToAction(game, botId);
           } catch (e) {
-            console.error(`[Bot] respondToAction failed for ${bot.name}:`, e);
-            try {
-              roomManager.getEngine().respondAcceptAction(game, bot.id);
-            } catch {}
+            console.error("[Bot] respondToAction failed:", e);
+            roomManager.getEngine().settleFor(game, botId);
           }
-
-          // Safety: if pending action still exists and this bot still hasn't
-          // responded, force-accept to prevent stuck turns
-          const currentAction = game.turn?.pendingAction;
-          if (
-            currentAction &&
-            !currentAction.respondedPlayerIds.includes(bot.id) &&
-            currentAction.targetPlayerIds.includes(bot.id)
-          ) {
-            console.warn(`[Bot] ${bot.name} failed to respond, force-accepting`);
-            try {
-              roomManager.getEngine().respondAcceptAction(game, bot.id);
-            } catch {}
-          }
-
           sendStateToAll(roomCode);
           checkGameEnd(roomCode);
         }
-
         continue;
       }
+
+      // Only a human's wildcard left to place.
+      if (assignments.length > 0) return;
 
       const currentPlayer = game.players[game.currentPlayerIndex];
       if (!currentPlayer?.isBot) return;
@@ -878,47 +845,22 @@ export function createWebSocketHandlers(
     }
   }
 
-  function checkTurnChanged(
-    roomCode: string,
-    previousTurnPlayerId?: string,
-  ): void {
-    const game = roomManager.getRoom(roomCode);
-    if (!game || !game.turn) return;
-    if (game.turn.playerId !== previousTurnPlayerId) {
-      broadcastToRoom(roomCode, {
-        type: "TURN_STARTED",
-        payload: { playerId: game.turn.playerId },
-      });
-    }
-  }
-
   function handleUpdateSettings(
     ws: GameWebSocket,
-    settings: Partial<any>,
+    settings: unknown,
   ): void {
-    const { roomCode } = ws.data;
-    if (!roomCode) throw new Error("Not in a game");
-
-    const game = roomManager.getRoom(roomCode);
-    if (!game) throw new Error("Game not found");
+    const { roomCode, game } = requireHost(ws);
     if (game.phase !== GamePhase.Waiting)
       throw new Error("Cannot change settings after game started");
 
-    game.settings = { ...game.settings, ...settings };
+    game.settings = { ...game.settings, ...sanitizeSettings(settings) };
     sendStateToAll(roomCode);
   }
 
   function handleSetRoomVisibility(ws: GameWebSocket, isPublic: boolean): void {
-    const { roomCode, playerId } = ws.data;
-    if (!roomCode || !playerId) throw new Error("Not in a game");
+    const { roomCode } = requireHost(ws);
 
-    const game = roomManager.getRoom(roomCode);
-    if (!game) throw new Error("Game not found");
-    if (game.players[0]?.id !== playerId) {
-      throw new Error("Only the host can change game visibility");
-    }
-
-    roomManager.setRoomVisibility(roomCode, isPublic);
+    roomManager.setRoomVisibility(roomCode, isPublic === true);
     if (isPublic) track("room_made_public");
     sendStateToAll(roomCode);
   }
@@ -954,12 +896,27 @@ export function createWebSocketHandlers(
     broadcastPublicRoomsIfChanged();
   }
 
-  function handleRematch(ws: GameWebSocket): void {
-    const { roomCode } = ws.data;
-    if (!roomCode) throw new Error("Not in a game");
+  function requireFinished(game: GameState): void {
+    if (game.phase !== GamePhase.Finished) {
+      throw new Error("The game isn't over yet");
+    }
+  }
 
-    const game = roomManager.getRoom(roomCode);
-    if (!game) throw new Error("Game not found");
+  /**
+   * Resigning marks a player absent, but whoever is still on the end screen
+   * hasn't gone anywhere and belongs in whatever comes next.
+   */
+  function reseatPresentPlayers(game: GameState): void {
+    for (const player of game.players) {
+      if (playerSockets.has(player.id)) player.connected = true;
+    }
+  }
+
+  function handleRematch(ws: GameWebSocket): void {
+    const { roomCode, game } = requireHost(ws);
+    requireFinished(game);
+    reseatPresentPlayers(game);
+    requireTwoPresent(game);
 
     roomManager.getEngine().rematchGame(game);
     track("rematch");
@@ -967,22 +924,13 @@ export function createWebSocketHandlers(
     broadcastToRoom(roomCode, { type: "GAME_STARTED" });
     sendStateToAll(roomCode);
 
-    if (game.turn) {
-      broadcastToRoom(roomCode, {
-        type: "TURN_STARTED",
-        payload: { playerId: game.turn.playerId },
-      });
-    }
-
     checkBotTurn(roomCode);
   }
 
   function handleReturnToLobby(ws: GameWebSocket): void {
-    const { roomCode } = ws.data;
-    if (!roomCode) throw new Error("Not in a game");
-
-    const game = roomManager.getRoom(roomCode);
-    if (!game) throw new Error("Game not found");
+    const { roomCode, game } = requireHost(ws);
+    requireFinished(game);
+    reseatPresentPlayers(game);
 
     roomManager.getEngine().returnToLobby(game);
     broadcastToRoom(roomCode, { type: "RETURNED_TO_LOBBY" });
@@ -1048,11 +996,11 @@ export function createWebSocketHandlers(
     const game = roomManager.getRoom(roomCode);
     if (!game) return;
 
-    // Mid-game, a closed socket is far more often someone coming straight back
-    // than someone quitting, so hold the seat rather than dropping it. Lobbies
-    // and finished games have nothing to hold — leaving those costs nothing.
+    // A closed socket is far more often someone coming straight back than
+    // someone quitting, so hold the seat rather than dropping it. In a lobby or
+    // on the end screen that is what keeps a refreshing host the host.
     const player = game.players.find((p) => p.id === playerId);
-    if (game.phase === GamePhase.Playing && player?.connected) {
+    if (player?.connected) {
       player.connected = false;
       broadcastToRoom(roomCode, {
         type: "PLAYER_LEFT",
@@ -1067,7 +1015,7 @@ export function createWebSocketHandlers(
           const g = roomManager.getRoom(roomCode);
           const p = g?.players.find((x) => x.id === playerId);
           // Back already, or gone some other way (resigned, swept, room ended).
-          if (!g || !p || p.connected || g.phase !== GamePhase.Playing) return;
+          if (!g || !p || p.connected) return;
           dropPlayer(roomCode, playerId);
         }, SEAT_HOLD_MS),
       );
@@ -1104,7 +1052,6 @@ export function createWebSocketHandlers(
     // Already out — a restored room's sweep can get there first.
     if (!game.players.some((p) => p.id === playerId)) return;
 
-    const turnPlayerBefore = game.turn?.playerId;
     roomManager.getEngine().removePlayer(game, playerId);
     broadcastToRoom(roomCode, {
       type: "PLAYER_LEFT",
@@ -1113,7 +1060,6 @@ export function createWebSocketHandlers(
     sendStateToAll(roomCode);
     // Leaving can hand the turn to someone else (or to a bot), and with
     // one player left it ends the game outright.
-    checkTurnChanged(roomCode, turnPlayerBefore);
     checkGameEnd(roomCode, "resign");
     checkBotTurn(roomCode);
 
@@ -1131,8 +1077,9 @@ export function createWebSocketHandlers(
             (p) => p.connected && !p.isBot,
           );
           if (stillNoHumans.length === 0) {
-            g.phase = GamePhase.Finished;
-            g.winner = g.players.find((p) => p.connected)?.id ?? null;
+            roomManager
+              .getEngine()
+              .finishGame(g, g.players.find((p) => p.connected)?.id ?? null);
             sendStateToAll(roomCode);
             checkGameEnd(roomCode, "resign");
           }
@@ -1143,12 +1090,21 @@ export function createWebSocketHandlers(
   }
 
   // Developer Tools Handlers
+
+  /** They rewrite the game, so a server has to opt in to them explicitly. */
+  function requireDevTools(): void {
+    if (process.env.COOPOLY_DEV_TOOLS !== "true") {
+      throw new Error("Developer tools are disabled on this server");
+    }
+  }
+
   function handleDevInjectCard(
     ws: GameWebSocket,
     cardType: any,
     targetPlayerId: string,
     colors?: any[],
   ): void {
+    requireDevTools();
     const { roomCode } = ws.data;
     if (!roomCode) throw new Error("Not in a game");
 
@@ -1169,6 +1125,7 @@ export function createWebSocketHandlers(
     color: any,
     targetPlayerId: string,
   ): void {
+    requireDevTools();
     const { roomCode } = ws.data;
     if (!roomCode) throw new Error("Not in a game");
 
@@ -1191,6 +1148,7 @@ export function createWebSocketHandlers(
     amount: number,
     targetPlayerId: string,
   ): void {
+    requireDevTools();
     const { roomCode } = ws.data;
     if (!roomCode) throw new Error("Not in a game");
 

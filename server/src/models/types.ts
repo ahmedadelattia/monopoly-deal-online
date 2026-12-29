@@ -150,6 +150,13 @@ export interface PropertySet {
   hotel: Card | null;
 }
 
+/** The ten-colour wildcard: worth nothing, and it cannot stand on its own. */
+export function isRainbowWildcard(card: Card): boolean {
+  return (
+    card.type === CardType.PropertyWildcard && (card.colors?.length ?? 0) > 2
+  );
+}
+
 export function isSetComplete(set: PropertySet): boolean {
   return set.cards.length >= SET_SIZE[set.color];
 }
@@ -172,6 +179,12 @@ export interface Player {
   properties: PropertySet[];
   connected: boolean;
   isBot?: boolean;
+  /**
+   * Proves a returning client owns this seat. Player ids are public, so they
+   * cannot. Sent only to the owner, in ROOM_JOINED; never put it in a client
+   * state. Missing for bots and for seats from snapshots older than the field.
+   */
+  reconnectToken?: string;
 }
 
 export enum GamePhase {
@@ -187,6 +200,13 @@ export enum TurnPhase {
   ActionPending = "actionPending",
 }
 
+/** One target's Just Say No exchange with whoever played the action. */
+export interface JustSayNoChain {
+  targetPlayerId: string; // whoever said no last
+  initiatorTargetId: string; // the target who first played JSN in this chain
+  depth: number; // odd = target said no, even = source countered
+}
+
 export interface PendingAction {
   type:
     | "rent"
@@ -199,12 +219,25 @@ export interface PendingAction {
   targetPlayerIds: string[];
   amount?: number;
   respondedPlayerIds: string[];
-  /** For Just Say No chains: tracks which players have active JSN exchanges */
-  justSayNoChain?: {
-    targetPlayerId: string;
-    initiatorTargetId: string; // the target who first played JSN in this chain
-    depth: number; // odd = target said no, even = source countered
-  };
+  /** The colour rent is being charged for. */
+  color?: PropertyColor;
+  /** Open Just Say No exchanges, oldest first, at most one per target. */
+  justSayNoChains?: JustSayNoChain[];
+  /**
+   * Compatibility: the oldest open chain here, the chain relevant to the
+   * receiving player in a client state.
+   */
+  justSayNoChain?: JustSayNoChain;
+  /**
+   * When each unsettled target's open question gets answered automatically,
+   * by target id. Empty while the turn timer is off. Server only.
+   */
+  responseDeadlines?: Record<string, number>;
+  /**
+   * Client states only: the receiving player's own deadline, or the last one
+   * still running when the table is waiting on somebody else.
+   */
+  responseExpiresAt?: number | null;
   /** For sly deal / force deal / deal breaker — which cards are being targeted */
   selectedCards?: {
     sourceCardId?: string;
@@ -217,6 +250,73 @@ export interface PendingWildcardAssignment {
   playerId: string; // Player who needs to assign the wildcard
   cardId: string; // The wildcard card that needs assignment
   availableColors: PropertyColor[]; // Colors this wildcard can be assigned to
+  expiresAt?: number | null; // When it is assigned automatically (timer games)
+}
+
+/** A question the table is waiting on: who has to answer it, for which target. */
+export interface OpenResponse {
+  targetId: string;
+  responderId: string;
+  chain?: JustSayNoChain;
+}
+
+export function getJustSayNoChains(action: PendingAction): JustSayNoChain[] {
+  // Snapshots from before chains were per target carry only the single one.
+  return (
+    action.justSayNoChains ??
+    (action.justSayNoChain ? [action.justSayNoChain] : [])
+  );
+}
+
+/** Everything a pending action still needs an answer to, in answering order. */
+export function getOpenResponses(action: PendingAction): OpenResponse[] {
+  const chains = getJustSayNoChains(action);
+  const inChain = chains.map((chain) => ({
+    targetId: chain.initiatorTargetId,
+    responderId:
+      chain.targetPlayerId === action.sourcePlayerId
+        ? chain.initiatorTargetId
+        : action.sourcePlayerId,
+    chain,
+  }));
+  const unanswered = action.targetPlayerIds
+    .filter(
+      (id) =>
+        !action.respondedPlayerIds.includes(id) &&
+        !chains.some((c) => c.initiatorTargetId === id),
+    )
+    .map((id) => ({ targetId: id, responderId: id }));
+  return [...inChain, ...unanswered];
+}
+
+export type GameEventKind =
+  | "payment"
+  | "rentCharged"
+  | "debtCharged"
+  | "birthday"
+  | "slyDeal"
+  | "dealBreaker"
+  | "forceDeal"
+  | "justSayNo"
+  | "played"
+  | "banked"
+  | "discarded"
+  | "drew"
+  | "turnStarted"
+  | "won";
+
+/** Something that happened at the table. Everyone sees these: no hidden cards. */
+export interface GameEvent {
+  id: number;
+  at: number;
+  kind: GameEventKind;
+  actorId: string;
+  targetId?: string;
+  cards?: Card[];
+  amount?: number;
+  owed?: number;
+  color?: PropertyColor;
+  reason?: "rent" | "debtCollector" | "birthday";
 }
 
 export interface TurnState {
@@ -247,6 +347,11 @@ export interface GameState {
   gameEndedBroadcasted?: boolean;
   /** Public rooms are listed in the lobby browser and can be spectated. */
   isPublic: boolean;
+  /** Who runs the room. Never a bot; null only while no human is seated. */
+  hostId?: string | null;
+  /** The latest events, oldest first. Absent in older snapshots. */
+  events?: GameEvent[];
+  lastEventId?: number;
 }
 
 /** A public room as shown in the lobby browser. Never includes card data. */
@@ -271,8 +376,12 @@ export interface PublicRoomSummary {
   >;
 }
 
-export type ClientGameState = Omit<GameState, "deck" | "players"> & {
+export type ClientGameState = Omit<
+  GameState,
+  "deck" | "players" | "events" | "lastEventId" | "hostId"
+> & {
   deckCount: number;
+  events: GameEvent[];
   players: ClientPlayer[];
   // Server clock at the moment this snapshot was built. turn.expiresAt is a
   // server timestamp, so a client whose clock disagrees (a drifted container
@@ -290,15 +399,51 @@ export interface ClientPlayer {
   connected: boolean;
   hand?: Card[];
   isBot?: boolean;
+  isHost: boolean;
+}
+
+/** A pending action as one player should see it. */
+export function toClientAction(
+  action: PendingAction,
+  forPlayerId: string,
+): PendingAction {
+  const { responseDeadlines, ...rest } = action;
+  const chains = getJustSayNoChains(action);
+  const open = getOpenResponses(action);
+  const mine = open.find((r) => r.responderId === forPlayerId);
+
+  // A target who still owes an answer of their own must not be handed somebody
+  // else's exchange: the client would take it for the thing to respond to.
+  const relevantChain =
+    forPlayerId === action.sourcePlayerId
+      ? (mine?.chain ?? chains[0])
+      : chains.find((c) => c.initiatorTargetId === forPlayerId);
+
+  const deadlines = (mine ? [mine] : open)
+    .map((r) => responseDeadlines?.[r.targetId])
+    .filter((at) => at !== undefined);
+
+  return {
+    ...rest,
+    justSayNoChains: chains,
+    justSayNoChain: relevantChain,
+    responseExpiresAt: deadlines.length ? Math.max(...deadlines) : null,
+  };
 }
 
 export function toClientState(
   state: GameState,
   forPlayerId: string,
 ): ClientGameState {
-  const { deck, players, ...rest } = state;
+  const { deck, players, events, lastEventId, hostId, ...rest } = state;
+  const action = state.turn?.pendingAction;
   return {
     ...rest,
+    turn:
+      state.turn && action
+        ? { ...state.turn, pendingAction: toClientAction(action, forPlayerId) }
+        : state.turn,
+    events: events ?? [],
     deckCount: deck.length,
     serverNow: Date.now(),
     players: players.map((p) => ({
@@ -310,6 +455,7 @@ export function toClientState(
       connected: p.connected,
       hand: p.id === forPlayerId ? p.hand : undefined,
       isBot: p.isBot,
+      isHost: p.id === hostId,
     })),
   };
 }
@@ -319,9 +465,14 @@ export function toClientState(
 export type ClientMessage =
   | {
       type: "JOIN_ROOM";
-      // playerId is the caller's previous seat, if it has one. Optional: a
-      // first-time joiner has none, and an old client may not send it.
-      payload: { roomCode: string; playerName: string; playerId?: string };
+      // reconnectToken claims the caller's previous seat, if it has one.
+      // playerId only matters for seats that predate tokens.
+      payload: {
+        roomCode: string;
+        playerName: string;
+        playerId?: string;
+        reconnectToken?: string;
+      };
     }
   | { type: "REMOVE_PLAYER"; payload: { playerIdToRemove: string } }
   | { type: "START_GAME" }
@@ -443,7 +594,13 @@ export interface ServerNotice {
 export type ServerMessage =
   | {
       type: "ROOM_JOINED";
-      payload: { playerId: string; roomCode: string; state: ClientGameState };
+      payload: {
+        playerId: string;
+        /** Keep this private: it is what gets the seat back after a drop. */
+        reconnectToken?: string;
+        roomCode: string;
+        state: ClientGameState;
+      };
     }
   | { type: "GAME_STATE_UPDATE"; payload: { state: ClientGameState } }
   | { type: "ERROR"; payload: { message: string } }

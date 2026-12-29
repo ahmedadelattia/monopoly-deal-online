@@ -114,6 +114,7 @@ self-hosted instance exposes nothing it didn't before.
 | `ANALYTICS_DEBUG`   | `false`             | Log each event send and its response.                                          |
 | `ROOM_SNAPSHOT_PATH` | `./data/rooms.json` | Where live rooms are snapshotted so they survive a restart.                   |
 | `ROOM_PERSISTENCE`  | `true`              | Set to `false` to keep rooms in memory only.                                   |
+| `COOPOLY_DEV_TOOLS` | `false`             | Set to `true` to accept the developer messages that inject cards and money.     |
 | `ROOM_SNAPSHOT_INTERVAL_MS` | `0` (off)   | Also snapshot on a timer. Off by default — rooms are written once, on shutdown. |
 | `ADMIN_TOKEN`       | _(unset)_           | Bearer token for posting maintenance notices. **Unset means the write endpoints 404** — nothing to attack. |
 | `NOTICE_PATH`       | `./data/notice.json` | Where the maintenance notice is kept so it survives the restart it announces. |
