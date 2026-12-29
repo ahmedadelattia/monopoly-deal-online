@@ -1,70 +1,62 @@
-// Shared end-of-game quip pool. Used by the standings rows on the
-// game-over screen AND the share modal — both surfaces should show the
-// same quote for the same game so a player who reads "Lost the means,
-// kept the consciousness" in the standings sees the same line in their
-// share text.
+// End-of-game lines, by final rank (1-4). The standings and the share text
+// use the same pool, so both show the same line for the same game.
 //
-// Tone: Marxist-tinged, punchy. Pools are partitioned by final rank
-// (1-4) since "winner" deserves different framing from "last place".
+// Tone: friendly and short. No line may claim a fact about the game, because
+// the rules (sets to win, for example) can differ.
 
 import type { ClientPlayer } from "../types/game";
 import { isSetComplete } from "../types/game";
 
 export const QUIPS: Record<number, readonly string[]> = {
   1: [
-    "Sole owner of three city blocks. The board complies.",
-    "Built a property empire in 14 turns.",
-    "The first to three. Rent is, as ever, theft.",
-    "History will absolve them — for now.",
-    "Late capitalism, early dinner.",
-    "Vanguard of the parcel.",
-    "Means of production: secured.",
-    "The deeds are signed. Comrades, take note.",
-    "Primitive accumulation, completed in record time.",
-    "Three sets, one ruling class.",
-    "The board has spoken. Ownership is destiny.",
-    "Capital begets capital. The cycle continues.",
-    "A new bourgeoisie is born.",
+    "The deeds are signed. The keys are yours.",
+    "Moved in, set up, cashed out.",
+    "The whole street is looking at you.",
+    "Rent day is every day now.",
+    "Nicely dealt.",
+    "Every card in its place.",
+    "That is how you close a deal.",
+    "The neighbors would like a word.",
+    "Own the street, own the night.",
+    "Shuffled, dealt, delivered.",
+    "A set here, a set there, a win.",
+    "Somebody get this player a bigger bank.",
   ],
   2: [
-    "One set short. The Boardwalk awaits.",
     "Came up a deed shy. Rematch?",
     "Silver medal, gilded edges.",
-    "So close to vanguard. Cadre status confirmed.",
-    "Surplus value extracted, but not enough.",
     "Held the line. The line moved.",
-    "Almost — the dialectic isn't finished.",
-    "Runner-up in the great game of Monopoly Capital.",
-    "A footnote in the next edition of Capital.",
-    "The petite bourgeoisie's finest hour.",
     "Second place: the most painful place.",
-    "Theory was sound. Practice fell short.",
+    "One good draw away.",
+    "So close you could smell the fresh paint.",
+    "The plan was sound. The cards were not.",
+    "Next time, keep a Just Say No.",
+    "Runner-up, with a very nice garden.",
+    "Almost had the keys.",
   ],
   3: [
     "Built things. Lost things. Mostly built.",
     "Held the middle. The middle held back.",
-    "Petit bourgeois pretender, foiled.",
-    "Lumpenproletariat with property.",
-    "A slow descent into bourgeois mediocrity.",
-    "Played a fair game. Capitalism didn't.",
-    "Third-place revolutionary wears no laurels.",
-    "Some accumulated, some alienated. Net: middling.",
-    "Mid-cadre. Useful to the cause, statistically.",
-    "Class consciousness intact, holdings depleted.",
+    "Some collected, some handed over.",
+    "Paid a lot of rent today.",
+    "A solid street, a few gaps.",
+    "The cards had other plans.",
+    "Good neighbor, tough game.",
+    "Saving the big move for next time.",
+    "It was going so well.",
+    "Not the win. Still a good story.",
   ],
   4: [
     "Honored to participate.",
-    "Last place, first principles.",
-    "Lumpenproletariat. No deeds, no chains.",
-    "Lost the means, kept the consciousness.",
-    "The wretched of the earth — and this board.",
-    "Even Marx didn't win on his first try.",
-    "Reading Capital between turns.",
-    "Nothing to lose but their cards.",
-    "A specter haunts the board — the specter of last place.",
-    "The expropriators were expropriated.",
-    "Solidarity forever. Money, never.",
-    "Last shall be first, eventually. Not this game.",
+    "Everyone's favorite tenant.",
+    "Paid rent. Paid more rent.",
+    "The bank says hello. It is empty.",
+    "Great company, terrible cards.",
+    "Room to grow. Lots of it.",
+    "The deck owes you one.",
+    "Generous to a fault.",
+    "Next game starts at zero for everyone.",
+    "Somebody had to fund the winner.",
   ],
 };
 

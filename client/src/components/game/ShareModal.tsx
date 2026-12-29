@@ -75,15 +75,15 @@ function buildShareText(d: ShareData): string {
     lines.push(`"${d.quip}"`);
     if (d.streak >= 2) {
       lines.push(
-        `🚩 ${d.durationMin}m · ${d.playerCount} comrades · 🔥 ${d.streak}-game vanguard streak`,
+        `🏆 ${d.durationMin}m · ${d.playerCount} players · 🔥 ${d.streak}-game winning streak`,
       );
     } else {
-      lines.push(`🚩 ${d.durationMin}m · ${d.playerCount} comrades`);
+      lines.push(`🏆 ${d.durationMin}m · ${d.playerCount} players`);
     }
   } else {
     lines.push(`"${d.quip}"`);
     lines.push(
-      `${d.durationMin}m · ${d.playerCount} comrades · ${formatRecord(d.wins, d.losses)}`,
+      `${d.durationMin}m · ${d.playerCount} players · ${formatRecord(d.wins, d.losses)}`,
     );
   }
   lines.push("");
@@ -144,9 +144,7 @@ export function ShareModal({
 
   // Pick the same quip the standings row will display for this player —
   // shared util, same seed format ("playerId:gameSeed"), same rank
-  // bucket. So a 3rd-place comrade reading "Played a fair game.
-  // Capitalism didn't." in their card sees the exact same line in their
-  // share post.
+  // bucket.
   const playerRank = getPlayerRank(
     gameState.players,
     playerId,
@@ -203,9 +201,9 @@ export function ShareModal({
   // brand identity now that we dropped the title; URL footer reinforces.
   const metaLine = data.won
     ? data.streak >= 2
-      ? `🚩 ${data.durationMin}m · ${data.playerCount} comrades · 🔥 ${data.streak}-game vanguard streak`
-      : `🚩 ${data.durationMin}m · ${data.playerCount} comrades`
-    : `${data.durationMin}m · ${data.playerCount} comrades · ${formatRecord(data.wins, data.losses)}`;
+      ? `🏆 ${data.durationMin}m · ${data.playerCount} players · 🔥 ${data.streak}-game winning streak`
+      : `🏆 ${data.durationMin}m · ${data.playerCount} players`
+    : `${data.durationMin}m · ${data.playerCount} players · ${formatRecord(data.wins, data.losses)}`;
 
   return (
     <Sheet title={t.finished.shareTitle} onClose={onClose}>
