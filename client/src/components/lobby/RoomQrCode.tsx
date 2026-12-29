@@ -18,7 +18,7 @@ export function RoomQrCode({ roomCode, size = 160 }: RoomQrCodeProps) {
       width: size * 2, // 2x for retina
       margin: 2,
       color: {
-        dark: "#17211d",
+        dark: "#1d2b4f",
         light: "#ffffff",
       },
       errorCorrectionLevel: "M",

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useGameStore } from "../../hooks/useGameStore";
 import { useI18n } from "../../i18n";
+import { Town } from "../town/Town";
 import { PageBar } from "../common/PageBar";
 
 interface NameEntryDialogProps {
@@ -21,7 +22,7 @@ export function NameEntryDialog({ roomCode, onSubmit, onBack }: NameEntryDialogP
     if (trimmed) onSubmit(trimmed);
   };
   return (
-    <div className="page min-h-dynamic-screen lobby">
+    <div className="page min-h-dynamic-screen">
       <PageBar start={
         <button type="button" className="icon-btn" onClick={onBack}>
           <ArrowLeft size={21} className="flip-rtl" aria-hidden="true" />{t.common.back}
@@ -37,6 +38,8 @@ export function NameEntryDialog({ roomCode, onSubmit, onBack }: NameEntryDialogP
           <button type="submit" className="btn btn-lg btn-block btn-primary" disabled={!trimmed}>{t.lobby.joinGame}</button>
         </form>
       </main>
+      <Town van={trimmed} />
+      <div className="grass" style={{ height: 40 }} />
     </div>
   );
 }

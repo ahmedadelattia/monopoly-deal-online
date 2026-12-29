@@ -10,6 +10,11 @@ export function Plays({ left, total }: { left: number; total: number }) {
   );
 }
 
+/** Seconds left to act. */
+export const Clock = ({ seconds }: { seconds: number }) => (
+  <span className={`clock${seconds <= 5 ? " low" : ""}`} role="timer" aria-label={`${seconds}`}>{seconds}</span>
+);
+
 export type TurnView =
   | { kind: "waiting"; names: string[] }
   | { kind: "theirs"; name: string }
@@ -62,12 +67,12 @@ export function StatusStrip({ view, seconds, multiplier, onEndTurn, onDiscard, o
 
   const alert = view.kind === "over" || view.kind === "discard";
   return (
-    <div className={`status t-status on-shell${alert ? " alert" : ""}`} data-view={view.kind}>
+    <div className={`status t-status on-lot${alert ? " alert" : ""}`} data-view={view.kind}>
       <div className="status-text" role="status">
-        <strong>{title}{multiplier > 1 && <span className="tag tag-warn" style={{ marginInlineStart: 8, color: "var(--warn-ink)" }}>×{multiplier}</span>}</strong>
+        <strong className="sign">{title}{multiplier > 1 && <span className="tag tag-warn" style={{ marginInlineStart: 8 }}>×{multiplier}</span>}</strong>
         {detail && <span>{detail}</span>}
       </div>
-      {seconds !== null && <span className={`clock${seconds <= 5 ? " low" : ""}`} role="timer" aria-label={`${seconds}`}>{seconds}</span>}
+      {seconds !== null && <Clock seconds={seconds} />}
       {actions && <div className="status-actions">{actions}</div>}
     </div>
   );

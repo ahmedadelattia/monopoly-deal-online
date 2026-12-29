@@ -7,6 +7,7 @@ import { useI18n } from "../../i18n";
 import { GameCard } from "../cards/GameCard";
 import { MadeBy } from "../common/MadeBy";
 import { PageBar, type MusicProps } from "../common/PageBar";
+import { Town } from "../town/Town";
 import { QrScannerModal } from "./QrScannerModal";
 
 const SHOW: Card[] = [
@@ -14,7 +15,6 @@ const SHOW: Card[] = [
   { id: "l2", type: CardType.RentDual, value: 1, name: "Rent", colors: [PropertyColor.Red, PropertyColor.Yellow] },
   { id: "l3", type: CardType.Money, value: 10, name: "10M" },
   { id: "l4", type: CardType.JustSayNo, value: 4, name: "Just Say No" },
-  { id: "l5", type: CardType.Property, value: 3, name: "Marvin Gardens", colors: [PropertyColor.Yellow] },
 ];
 
 export function LobbyScreen({ onCreateRoom, onJoinRoom, musicControls, onlineCount, publicRoomCount = 0, onBrowsePublicGames }: {
@@ -38,14 +38,13 @@ export function LobbyScreen({ onCreateRoom, onJoinRoom, musicControls, onlineCou
   };
 
   return (
-    <div className="page min-h-dynamic-screen lobby">
+    <div className="page min-h-dynamic-screen">
       <PageBar music={musicControls} />
       <main className="lobby-main">
         <section className="lobby-title">
           <h1>{soc ? t.socialist.title : t.lobby.title}</h1>
           <p>{soc ? t.socialist.subtitle : t.lobby.subtitle}</p>
-          <div className="lobby-cards" aria-hidden="true">{SHOW.map((c) => <GameCard key={c.id} card={c} width={104} />)}</div>
-        </section>
+                  </section>
         <section className="panel lobby-panel">
           <label>
             <span className="field-label">{t.lobby.yourName}</span>
@@ -68,14 +67,15 @@ export function LobbyScreen({ onCreateRoom, onJoinRoom, musicControls, onlineCou
           )}
           {!trimmed && <p className="sheet-p" style={{ margin: 0 }}>{t.lobby.nameRequiredToJoin}</p>}
         </section>
-        <footer className="lobby-foot">
-          {!!onlineCount && <span>{onlineCount} {onlineCount === 1 ? t.common.player : t.common.players} {t.common.online}</span>}
-          <a className="link" href="https://buymeacoffee.com/alexwohlbruck" target="_blank" rel="noopener noreferrer"><Coffee size={16} aria-hidden="true" style={{ display: "inline", verticalAlign: "-3px" }} /> {t.lobby.buyMeACoffee}</a>
-          <MadeBy />
-          <button type="button" className="link" onClick={() => open("credits")}>{t.lobby.credits}</button>
-          <span>v{__APP_VERSION__}</span>
-        </footer>
       </main>
+      <Town van={trimmed}>{SHOW.map((c) => <GameCard key={c.id} card={c} width={52} />)}</Town>
+      <footer className="lobby-foot grass">
+        {!!onlineCount && <span>{onlineCount} {onlineCount === 1 ? t.common.player : t.common.players} {t.common.online}</span>}
+        <a className="link" href="https://buymeacoffee.com/alexwohlbruck" target="_blank" rel="noopener noreferrer"><Coffee size={16} aria-hidden="true" style={{ display: "inline", verticalAlign: "-3px" }} /> {t.lobby.buyMeACoffee}</a>
+        <MadeBy />
+        <button type="button" className="link" onClick={() => open("credits")}>{t.lobby.credits}</button>
+        <span>v{__APP_VERSION__}</span>
+      </footer>
       <QrScannerModal isOpen={modal === "qr-scan"} onClose={close} onCodeScanned={(code) => { setRoomCode(code); if (trimmed) onJoinRoom(code, trimmed); }} />
     </div>
   );

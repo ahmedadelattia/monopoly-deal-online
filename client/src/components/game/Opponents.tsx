@@ -12,7 +12,7 @@ import { fmt } from "../../i18n/format";
 import type { LayoutMode } from "../../hooks/useLayout";
 import { BankBlock, BankChip, SetBlock, SetChip } from "./SetBlock";
 import { Sheet } from "../common/Sheet";
-import { fitName } from "../cards/paint";
+import { FitText } from "../cards/FitText";
 import { ScrollArea } from "./ScrollArea";
 
 const oneAway = (p: ClientPlayer, s: GameSettings) =>
@@ -118,7 +118,7 @@ export function Opponents({ state, players, mode, fresh }: {
               aria-selected={p.id === active.id} tabIndex={p.id === active.id ? 0 : -1} data-turn={p.id === turnId || undefined}
               onClick={() => setPicked(p.id)} onKeyDown={(e) => onKey(e, i)}
             >
-              <strong style={{ fontSize: fitName(p.name, (box.w - 16) / players.length - 20, 16, 2, 11) }}>{p.name}</strong>
+              <FitText font="--font-sign" width={(box.w - 16) / players.length - 18} height={34} max={20} min={11} maxLines={2}>{p.name}</FitText>
               <span dir="ltr">{completeSetCount(p, state.settings.allowDuplicateSets)}/{state.settings.setsToWin} · {bankTotal(p)}M</span>
               {oneAway(p, state.settings) && <span className="tab-flag" role="img" aria-label={t.table.oneSetAway}><TriangleAlert size={12} /></span>}
             </button>

@@ -2,6 +2,7 @@ import { ArrowLeft, Bot, Eye, Timer, Users } from "lucide-react";
 import { GamePhase, type PublicRoomSummary } from "../../types/game";
 import { useI18n } from "../../i18n";
 import { fmt } from "../../i18n/format";
+import { Town } from "../town/Town";
 import { PageBar, type MusicProps } from "../common/PageBar";
 
 export function PublicGamesScreen({ rooms, onJoin, onSpectate, onBack, musicControls }: {
@@ -27,6 +28,8 @@ export function PublicGamesScreen({ rooms, onJoin, onSpectate, onBack, musicCont
           ) : rooms.map((r) => <Room key={r.roomCode} room={r} onJoin={onJoin} onSpectate={onSpectate} />)}
         </div>
       </main>
+      <Town />
+      <div className="grass" style={{ height: 40 }} />
     </div>
   );
 }
@@ -39,7 +42,7 @@ function Room({ room, onJoin, onSpectate }: { room: PublicRoomSummary; onJoin: (
   return (
     <div className="room-row">
       <div style={{ flex: 1, minWidth: 0 }}>
-        <strong style={{ fontSize: 17, overflowWrap: "anywhere" }}>{room.hostName}</strong>
+        <strong className="sign" style={{ fontSize: 23, lineHeight: 1.1, overflowWrap: "anywhere" }}>{room.hostName}</strong>
         <div className="room-facts">
           <span style={{ fontWeight: 600 }}>{status}</span>
           <span><Users size={16} aria-label={t.waiting.players} /> {room.playerCount}/{room.maxPlayers}</span>

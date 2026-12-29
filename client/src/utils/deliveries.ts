@@ -1,0 +1,140 @@
+// Turns the server's events into short scenes and plays them one at a time.
+// No React and no drawing in here, so the rules can be tested on their own.
+import type { Card, GameEvent, PropertyColor } from "../types/game";
+
+export interface Parcel {
+  playerId: string;
+  /** What this player sends. */
+  cards: Card[];
+  amount: number;
+}
+
+export interface Delivery {
+  id: number;
+  kind: "payment" | "nothing" | "slyDeal" | "forceDeal" | "dealBreaker" | "justSayNo";
+  /** Who ends up with the cards. For a refusal, who was refused. */
+  toId?: string;
+  parcels: Parcel[];
+  /** forceDeal: what the receiver hands over in return. */
+  back?: Card[];
+  color?: PropertyColor;
+  reason?: GameEvent["reason"];
+  ms: number;
+}
+
+const SHOWN: GameEvent["kind"][] = ["payment", "slyDeal", "forceDeal", "dealBreaker", "justSayNo"];
+/** Older than this when it reaches us, it is history and only in the log. */
+const FRESH_MS = 6000;
+/** Held back by a question the player had to answer, it may be a little older. */
+const HELD_MS = 20000;
+
+const TIME = { one: 1700, many: 2000, brief: 1200, hurry: 1200 };
+
+/** Takes the next scene off the front of the queue. Payments to the same
+ *  person arrive together, so a birthday is one scene and not five. */
+export function nextDelivery(queue: GameEvent[]): { scene: Delivery; rest: GameEvent[] } | null {
+  const [first, ...later] = queue;
+  if (!first) return null;
+  const busy = later.length > 0;
+  const base = { id: first.id, color: first.color, reason: first.reason };
+
+  if (first.kind === "payment") {
+    const together = [first, ...later.filter((e) => e.kind === "payment" && e.targetId === first.targetId && e.reason === first.reason)];
+    const rest = later.filter((e) => !together.includes(e));
+    const paid = together.filter((e) => (e.cards?.length ?? 0) > 0);
+    const parcels = (paid.length ? paid : together).map((e) => ({
+      playerId: e.actorId, cards: e.cards ?? [], amount: e.amount ?? 0,
+    }));
+    return {
+      scene: {
+        ...base, kind: paid.length ? "payment" : "nothing", toId: first.targetId, parcels,
+        ms: !paid.length ? TIME.brief : parcels.length > 1 ? TIME.many : rest.length ? TIME.hurry : TIME.one,
+      },
+      rest,
+    };
+  }
+  if (first.kind === "justSayNo") {
+    return { scene: { ...base, kind: "justSayNo", toId: first.targetId, parcels: [{ playerId: first.actorId, cards: first.cards ?? [], amount: 0 }], ms: TIME.brief }, rest: later };
+  }
+  const cards = first.cards ?? [];
+  const swap = first.kind === "forceDeal";
+  return {
+    scene: {
+      ...base, kind: first.kind as "slyDeal", toId: first.actorId,
+      parcels: [{ playerId: first.targetId ?? "", cards: swap ? cards.slice(0, 1) : cards, amount: 0 }],
+      back: swap ? cards.slice(1) : undefined,
+      ms: busy ? TIME.hurry : swap || first.kind === "dealBreaker" ? TIME.many : TIME.one,
+    },
+    rest: later,
+  };
+}
+
+export class DeliveryQueue {
+  private queue: GameEvent[] = [];
+  private seen: number | null = null;
+  private room = "";
+  private held = false;
+  private clock = 0;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private listeners = new Set<() => void>();
+  private scene: Delivery | null = null;
+
+  /** Extra time per scene, for people who get a still picture instead. */
+  private readonly extra: number;
+  constructor(extra = 0) { this.extra = extra; }
+
+  current = () => this.scene;
+  subscribe = (fn: () => void) => {
+    this.listeners.add(fn);
+    return () => { this.listeners.delete(fn); };
+  };
+
+  /** Whatever is in the first list was there before we were, so it is skipped. */
+  push(room: string, events: GameEvent[], serverNow: number) {
+    const latest = events.at(-1)?.id ?? 0;
+    this.clock = serverNow;
+    if (this.seen === null || this.room !== room) {
+      this.room = room;
+      this.seen = latest;
+      return;
+    }
+    const since = this.seen;
+    this.seen = Math.max(since, latest);
+    this.queue.push(...events.filter((e) => e.id > since && SHOWN.includes(e.kind) && serverNow - e.at < FRESH_MS));
+    this.play();
+  }
+
+  /** While held nothing new starts: someone is waiting for this player. */
+  hold(held: boolean) {
+    this.held = held;
+    if (!held) {
+      this.queue = this.queue.filter((e) => this.clock - e.at < HELD_MS);
+      this.play();
+    }
+  }
+
+  stop() {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    this.scene = null;
+    this.queue = [];
+    this.seen = null;
+  }
+
+  private play() {
+    if (this.scene || this.held) return;
+    const next = nextDelivery(this.queue);
+    if (!next) return;
+    this.queue = next.rest;
+    this.show({ ...next.scene, ms: next.scene.ms + this.extra });
+    this.timer = setTimeout(() => {
+      this.show(null);
+      this.play();
+    }, next.scene.ms + this.extra);
+  }
+
+  private show(scene: Delivery | null) {
+    this.scene = scene;
+    this.listeners.forEach((l) => l());
+  }
+}

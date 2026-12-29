@@ -8,8 +8,10 @@ const FOCUSABLE = "button:not(:disabled), a[href], input:not(:disabled), select:
 /** The one dialog. It rises from the bottom on phones, docks to the side on
  *  short landscape screens and centres on larger ones. Leave out `onClose`
  *  when an answer is required. */
-export function Sheet({ title, onClose, footer, wide, children }: {
+export function Sheet({ title, aside, onClose, footer, wide, children }: {
   title: string;
+  /** Beside the title, for example a countdown. */
+  aside?: ReactNode;
   onClose?: () => void;
   footer?: ReactNode;
   wide?: boolean;
@@ -56,6 +58,7 @@ export function Sheet({ title, onClose, footer, wide, children }: {
       >
         <div className="sheet-head">
           <h2 id={id}>{title}</h2>
+          {aside}
           {onClose ? (
             <button type="button" className="icon-btn" onClick={onClose} aria-label={t.ui.close}><X size={24} /></button>
           ) : <span style={{ height: 44 }} />}

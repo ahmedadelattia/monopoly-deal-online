@@ -17,10 +17,10 @@ export function TopBar({ roomCode, deckCount, isSpectating, onLog, onRules, onSe
   const { t } = useCardText();
   const [asking, setAsking] = useState(false);
   return (
-    <header className="topbar t-top on-shell">
+    <header className="topbar t-top on-lot">
       <span className="sign" style={{ fontSize: 20 }} dir="ltr">{roomCode}</span>
       {isSpectating && <span className="tag tag-warn" style={{ marginInlineStart: 8 }}><Eye size={15} aria-hidden="true" />{t.spectate.badge}</span>}
-      <span style={{ marginInlineStart: 12, fontSize: 14, color: "var(--shell-ink-2)" }}>{t.game.deck}: {deckCount}</span>
+      <span style={{ marginInlineStart: 12, fontSize: 14, color: "var(--road-ink-2)" }}>{t.game.deck}: {deckCount}</span>
       <span style={{ flex: 1 }} />
       {onDev && <button type="button" className="icon-btn" onClick={onDev} aria-label={t.game.dev}><Wrench size={20} /></button>}
       {onLog && <button type="button" className="icon-btn" onClick={onLog} aria-label={t.table.log} title={t.table.log}><History size={22} /></button>}

@@ -15,6 +15,7 @@ import {
 import { useSoundManager, useSoundSettings } from "../../hooks/useSoundManager";
 import { useTurnTimer } from "../../hooks/useTurnTimer";
 import { useGameStore } from "../../hooks/useGameStore";
+import { useDeliveries } from "../../hooks/useDeliveries";
 import { useHandLimit } from "../../hooks/useHandLimit";
 import { useLayout, useSmallPhone } from "../../hooks/useLayout";
 import { useModalParam } from "../../hooks/useModalParam";
@@ -27,7 +28,8 @@ import { CreditsModal } from "../common/CreditsModal";
 import { GameRulesModal } from "../common/GameRulesModal";
 import { Sheet } from "../common/Sheet";
 import { GameCard } from "../cards/GameCard";
-import { ActionNotice } from "./ActionNotice";
+import { DeliveryScene } from "./DeliveryScene";
+import { RequestBoard } from "./RequestBoard";
 import { ColorPicker } from "./ColorPicker";
 import { EndGameSummary } from "./EndGameSummary";
 import { EventLog, Piles } from "./EventLog";
@@ -133,7 +135,6 @@ function LiveTable({
   const [openSet, setOpenSet] = useState<PropertySet["color"] | "bank" | null>(null);
   const [dragging, setDragging] = useState<Card | null>(null);
   const [nope, setNope] = useState<string | null>(null);
-  const [dismissed, setDismissed] = useState<GameEvent["id"] | null>(null);
   const [showLog, setShowLog] = useState(false);
   const [showDev, setShowDev] = useState(false);
 
@@ -151,7 +152,7 @@ function LiveTable({
   );
 
   const fresh = useMemo(() => {
-    const recent = (state.events ?? []).filter((e) => FRESH.includes(e.kind)).slice(-3);
+    const recent = (state.events).filter((e) => FRESH.includes(e.kind)).slice(-3);
     return new Set(recent.flatMap((e) => (e.cards ?? []).map((c) => c.id)));
   }, [state.events]);
 
@@ -274,6 +275,7 @@ function LiveTable({
   const mySets = me?.properties.filter((s) => s.cards.length > 0) ?? [];
   const inspected = openSet === "bank" ? (me?.bank ?? []) : mySets.filter((s) => s.color === openSet).flatMap(setCards);
   const iMustAnswer = !!pending && !!me && mustAnswer(pending, me.id) !== null;
+  const delivery = useDeliveries(state, iMustAnswer);
   const resigned = me?.connected === false;
   const answerKey = pending ? `${pending.type}${pending.sourcePlayerId}${openChains(pending).map((c) => c.depth).join()}` : "";
   const selected = new Set(discarding ? chosen : picked ? [picked.id] : []);
@@ -294,7 +296,8 @@ function LiveTable({
 
       <div className="t-others" style={{ position: "relative" }}>
         <Opponents state={state} players={others} mode={mode} fresh={fresh} />
-        {!iMustAnswer && <ActionNotice state={state} playerId={playerId} dismissed={dismissed} onDismiss={setDismissed} />}
+        {!iMustAnswer && <RequestBoard state={state} playerId={playerId} />}
+        {delivery && <DeliveryScene key={delivery.id} delivery={delivery} state={state} playerId={playerId} style={{ bottom: 0 }} />}
       </div>
 
       <StatusStrip
@@ -303,7 +306,7 @@ function LiveTable({
       />
 
       {me && (
-        <section className="mine t-mine on-shell" aria-label={x.yourSide}>
+        <section className="mine t-mine on-lot" aria-label={x.yourSide}>
           <ScrollArea className="mine-scroll" style={{ height: "100%", maxHeight: "inherit" }}>
             <div className="mine-head">
               <strong>{x.yourSide}</strong>
@@ -328,7 +331,7 @@ function LiveTable({
       )}
 
       {me && (
-        <section className="hand t-hand on-shell" aria-label={`${x.yourHand}, ${hand.length}`}>
+        <section className="hand t-hand on-lot" aria-label={`${x.yourHand}, ${hand.length}`}>
           {picked && !sheetCard && (
             <Tray
               card={picked} reason={blocked(picked)} canBank={isMyTurn && !busy && left > 0 && !isProperty(picked) && picked.value > 0}
@@ -352,6 +355,7 @@ function LiveTable({
       )}
       {me && myAssignment && !iMustAnswer && onAssignReceivedWildcard && (
         <Sheet title={t.game.assignWildcardColor}>
+          <p className="sheet-p">{x.helpColor}</p>
           <ColorPicker colors={myAssignment.availableColors} player={me} onPick={(c) => onAssignReceivedWildcard(myAssignment.cardId, c)} />
         </Sheet>
       )}

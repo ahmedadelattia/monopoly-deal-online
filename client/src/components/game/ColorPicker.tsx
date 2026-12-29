@@ -57,7 +57,7 @@ export function ColorPicker({ colors, player, current, onPick }: {
             <span className="choice-flags">
               {color === current && <span className="tag">{t.common.current}</span>}
               {completes && color !== current && <span className="tag">{t.common.completesSet}</span>}
-              {color === best && <span className="tag tag-warn">{t.common.best}</span>}
+              {color === best && <span className="tag">{t.common.best}</span>}
             </span>
             <span style={{ display: "flex", padding: "0 10px 10px", gap: 4 }}>
               {RENT_VALUES[color].map((rent, i) => (

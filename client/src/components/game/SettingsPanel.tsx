@@ -35,7 +35,7 @@ export function SettingsPanel({ isOpen, onClose, sfxEnabled, onToggleSfx, musicC
               key={id} type="button" className={`swatch ${themes[id].feltClass}`} aria-pressed={theme === id}
               aria-label={themes[id].name} title={themes[id].name} onClick={() => setTheme(id)}
             >
-              <i /><i /><i />{theme === id && <Check size={20} aria-hidden="true" />}
+              <i /><i />{theme === id && <Check size={20} aria-hidden="true" />}
             </button>
           ))}
         </div>

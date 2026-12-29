@@ -5,7 +5,6 @@ import {
   type GameSettings,
   DEFAULT_SETTINGS as DEFAULT_GAME_SETTINGS,
 } from "../types/game";
-import { mergeEvents } from "../utils/events";
 import { themes, type ThemeName } from "../theme/colors";
 
 /** Default to dialectical mode on the coopoly.deal domain. */
@@ -91,7 +90,7 @@ export const useGameStore = create<GameStore>()(
       setReconnectToken: (token) => set({ reconnectToken: token }),
       setRoomCode: (code) => set({ roomCode: code }),
       setGameState: (state) =>
-        set((prev) => ({ gameState: mergeEvents(prev.gameState, state) })),
+        set({ gameState: state }),
       setSpectating: (spectating) => set({ isSpectating: spectating }),
       setError: (error) => set({ error }),
       setToast: (toast) => set({ toast }),

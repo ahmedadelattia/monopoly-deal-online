@@ -1,4 +1,4 @@
-import { RotateCcw, Share2, Trophy } from "lucide-react";
+import { RotateCcw, Share2 } from "lucide-react";
 import {
   PROPERTY_COLOR_HEX, bankTotal, completeSetCount, isSetComplete,
   type ClientPlayer, type GameSettings,
@@ -6,6 +6,9 @@ import {
 import { useCardText } from "../../utils/card-text";
 import { fmt } from "../../i18n/format";
 import { quipForRank, sortPlayersByRank } from "../../utils/endGameQuips";
+import { House, HouseMark } from "../town/House";
+import { lookOf } from "../town/looks";
+import { SetPile } from "./Pile";
 import { SetBlock } from "./SetBlock";
 
 const PAPER = Object.values(PROPERTY_COLOR_HEX).slice(0, 8);
@@ -54,31 +57,30 @@ export function EndGameSummary({ players, winnerId, currentPlayerId, settings, g
   return (
     <div className="page min-h-dynamic-screen end" data-started={gameStartedAt}>
       <Confetti />
-      <header className="end-hero on-shell">
-        <Trophy size={44} strokeWidth={1.75} aria-hidden="true" />
-        <div>
-          <h1>{won ? f.youWin : fmt(t.table.evWon, { name: winner.name })}</h1>
-          <p><q>{quipForRank(1, won, winner.id, gameSeed)}</q></p>
-        </div>
-        <div className="blocks end-sets" style={{ "--block": "132px" } as React.CSSProperties}>
-          {winner.properties.filter(isSetComplete).map((s, i) => <SetBlock key={i} set={s} nameRoom={92} />)}
-        </div>
+      <header className="end-hero">
+        <h1>{won ? f.youWin : fmt(t.table.evWon, { name: winner.name })}</h1>
+        <p><q>{quipForRank(1, won, winner.id, gameSeed)}</q></p>
+        <House look={lookOf(players, winner.id)} roof={64}>
+          <span className="end-sets">{winner.properties.filter(isSetComplete).map((s, i) => <SetPile key={i} set={s} width={92} />)}</span>
+        </House>
       </header>
-      <main className="page-main" style={{ maxWidth: 900 }}>
-        <h2 style={{ margin: "0 0 10px", fontSize: 22 }}>{f.finalStandings}</h2>
+      <div className="town-road" aria-hidden="true" />
+      <main className="grass"><div className="page-main" style={{ maxWidth: 900 }}>
+        <h2 className="sign" style={{ margin: "0 0 10px", fontSize: 30, lineHeight: 1 }}>{f.finalStandings}</h2>
         <ol className="panel standings">
           {ranked.map((p, i) => (
             <li key={p.id}>
               <span className="sign rank">{i + 1}</span>
+              <HouseMark look={lookOf(players, p.id)} size={40} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <strong style={{ fontSize: 18, overflowWrap: "anywhere" }}>{p.name}</strong>
+                <strong>{p.name}</strong>
                 <div className="room-facts" style={{ marginTop: 0 }}>
                   <span>{fmt(t.table.setsProgress, { n: completeSetCount(p, settings.allowDuplicateSets), max: settings.setsToWin })}</span>
                   <span>{f.bank}: <span dir="ltr">{bankTotal(p)}M</span></span>
                 </div>
                 <p className="muted" style={{ margin: "2px 0 0" }}><q>{quipForRank(i + 1, p.id === currentPlayerId, p.id, gameSeed)}</q></p>
                 {i > 0 && p.properties.length > 0 && (
-                  <div className="blocks" style={{ "--block": "112px", marginTop: 8 } as React.CSSProperties}>{p.properties.map((s, n) => <SetBlock key={n} set={s} nameRoom={76} />)}</div>
+                  <div className="blocks" style={{ "--block": "124px", marginTop: 8 } as React.CSSProperties}>{p.properties.map((s, n) => <SetBlock key={n} set={s} />)}</div>
                 )}
               </div>
             </li>
@@ -87,9 +89,9 @@ export function EndGameSummary({ players, winnerId, currentPlayerId, settings, g
         {sessionStats && sessionStats.gamesPlayed > 0 && (
           <p style={{ marginTop: 14 }}>{f.wins}: {sessionStats.wins}, {f.losses}: {sessionStats.losses}{sessionStats.streak > 1 && `, ${f.streak}: ${sessionStats.streak}`}</p>
         )}
-      </main>
+      </div></main>
       {(onRematch || onGoHome) && (
-        <footer className="end-actions on-shell">
+        <footer className="end-actions on-lot">
           {!onRematch && <p>{fmt(t.table.hostRestarts, { name: host.name })}</p>}
           {onRematch && <button type="button" className="btn btn-lg btn-primary" onClick={onRematch}><RotateCcw size={19} aria-hidden="true" />{f.rematch}</button>}
           {onShare && <button type="button" className="btn btn-lg btn-secondary" onClick={onShare}><Share2 size={19} aria-hidden="true" />{f.share}</button>}

@@ -426,32 +426,32 @@ export function getPropertyName(
 
 /** Property colours, used everywhere a colour group is drawn. */
 export const PROPERTY_COLOR_HEX: Record<PropertyColor, string> = {
-  [PropertyColor.Brown]: "#7a4a2b",
-  [PropertyColor.LightBlue]: "#8fd0ea",
-  [PropertyColor.Pink]: "#c93b82",
-  [PropertyColor.Orange]: "#f08a24",
-  [PropertyColor.Red]: "#cf2f2b",
-  [PropertyColor.Yellow]: "#f7d038",
-  [PropertyColor.Green]: "#1b7f45",
-  [PropertyColor.DarkBlue]: "#1f3f9a",
-  [PropertyColor.Railroad]: "#22262a",
-  [PropertyColor.Utility]: "#a9b4ba",
+  [PropertyColor.Brown]: "#7b4a2b",
+  [PropertyColor.LightBlue]: "#8fd3f0",
+  [PropertyColor.Pink]: "#cb2f80",
+  [PropertyColor.Orange]: "#f28c1e",
+  [PropertyColor.Red]: "#db2b2b",
+  [PropertyColor.Yellow]: "#f9d71c",
+  [PropertyColor.Green]: "#1b8141",
+  [PropertyColor.DarkBlue]: "#1f3fa0",
+  [PropertyColor.Railroad]: "#1d1d1f",
+  [PropertyColor.Utility]: "#b9d6a3",
   [PropertyColor.Unassigned]: "#ffffff",
 };
 
 /** Readable text colour on each property colour (all at least 4.5:1). */
 export const PROPERTY_COLOR_FG: Record<PropertyColor, string> = {
   [PropertyColor.Brown]: "#ffffff",
-  [PropertyColor.LightBlue]: "#17211d",
+  [PropertyColor.LightBlue]: "#141414",
   [PropertyColor.Pink]: "#ffffff",
-  [PropertyColor.Orange]: "#17211d",
+  [PropertyColor.Orange]: "#141414",
   [PropertyColor.Red]: "#ffffff",
-  [PropertyColor.Yellow]: "#17211d",
+  [PropertyColor.Yellow]: "#141414",
   [PropertyColor.Green]: "#ffffff",
   [PropertyColor.DarkBlue]: "#ffffff",
   [PropertyColor.Railroad]: "#ffffff",
-  [PropertyColor.Utility]: "#17211d",
-  [PropertyColor.Unassigned]: "#17211d",
+  [PropertyColor.Utility]: "#141414",
+  [PropertyColor.Unassigned]: "#141414",
 };
 
 export const CARD_TYPE_LABEL: Record<CardType, string> = {

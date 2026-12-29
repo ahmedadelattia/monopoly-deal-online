@@ -1,6 +1,10 @@
-import { GameCard, CardBack } from "../cards/GameCard";
-import { PropertyColor, CardType } from "../../types/game";
-import type { Card } from "../../types/game";
+import { PropertyColor, CardType, type Card, type PropertySet } from "../../types/game";
+import { CardBack, GameCard } from "../cards/GameCard";
+import { FitText } from "../cards/FitText";
+import { BankPile, SetPile } from "../game/Pile";
+import { House } from "../town/House";
+import { Van } from "../town/Van";
+import { lookOf } from "../town/looks";
 
 const NAMES_BY_COLOR: Record<string, string> = {
   brown: "Mediterranean Avenue",
@@ -137,25 +141,63 @@ const ALL_PROPERTIES: [PropertyColor, string[]][] = [
   [PropertyColor.Utility, ["Electric Company", "Water Works"]],
 ];
 
-/** Every card in the deck, for checking artwork and names. `?w=` sets the
- *  width, so the smallest hand size can be checked too. */
+const NAMES = ["Ben", "Cleo", "Dev", "Maximiliana Obermeier", "Bot 4", "Zoë"];
+
+/** Every card in the deck and the pieces built from it, for checking artwork
+ *  and names. `?w=` sets the card width; `?part=` shows one section. */
 export function CardTestScreen() {
-  const width = Number(new URLSearchParams(window.location.search).get("w")) || 116;
-  const row = (title: string, cards: Card[]) => (
+  const query = new URLSearchParams(window.location.search);
+  const width = Number(query.get("w")) || 116;
+  const part = query.get("part");
+  const properties = ALL_PROPERTIES.flatMap(([color, names]) => names.map((name) => ({ ...propertyCard(color), name })));
+  const row = (title: string, cards: Card[], form?: "full" | "strip" | "compact") => (
     <section>
       <h2>{title}</h2>
-      <div className="card-row">{cards.map((c) => <GameCard key={c.id} card={c} width={width} />)}</div>
+      <div className="card-row">{cards.map((c) => <GameCard key={c.id} card={c} width={width} form={form} />)}</div>
     </section>
   );
+  const everything = [...moneyCards, ...rentCards, ...actionCards, ...wildcards, ...rainbow, ...properties];
+  const set = (color: PropertyColor, cards: Card[], more: Partial<PropertySet> = {}): PropertySet => ({ color, cards, house: null, hotel: null, ...more });
+  const reds = properties.filter((c) => c.colors?.[0] === PropertyColor.Red);
+  const rails = properties.filter((c) => c.colors?.[0] === PropertyColor.Railroad);
+  const players = NAMES.map((name, id) => ({ id: String(id), name }));
   return (
-    <div className="cards-sheet felt-emerald">
-      {row("Money", moneyCards)}
-      {row("Rent", rentCards)}
-      {row("Actions", actionCards)}
-      {row("Wild properties", [...wildcards, ...rainbow])}
-      {row("Properties", ALL_PROPERTIES.flatMap(([color, names]) => names.map((name) => ({ ...propertyCard(color), name }))))}
-      <h2>Card back</h2>
-      <CardBack width={width} />
+    <div className="cards-sheet felt-emerald on-lot">
+      {(!part || part === "full") && (
+        <>
+          {row("Money", moneyCards)}
+          {row("Rent", rentCards)}
+          {row("Actions", actionCards)}
+          {row("Wild properties", [...wildcards, ...rainbow])}
+          {row("Properties", properties)}
+          <h2>Card back</h2>
+          <CardBack width={width} />
+        </>
+      )}
+      {part === "compact" && row("Tickets", everything, "compact")}
+      {part === "town" && (
+        <>
+          <h2>Stacks</h2>
+          <div className="card-row" style={{ gap: 18, alignItems: "flex-start" }}>
+            <BankPile bank={[...moneyCards.slice(0, 4), actionCards[3], rentCards[2]]} width={width} />
+            <SetPile set={set(PropertyColor.Red, reds.slice(0, 1))} width={width} />
+            <SetPile set={set(PropertyColor.Red, [reds[0], wildcards[2]])} width={width} />
+            <SetPile set={set(PropertyColor.Red, reds, { house: actionCards[8], hotel: actionCards[9] })} width={width} />
+            <SetPile set={set(PropertyColor.Railroad, [...rails.slice(0, 2), rainbow[0]])} width={width} />
+          </div>
+          <h2>Houses and vans</h2>
+          <div className="card-row" style={{ background: "var(--sky)", padding: 12 }}>
+            {players.map((p) => (
+              <House key={p.id} look={lookOf(players, p.id)} style={{ width: 112 }}>
+                <FitText font="--font-sign" width={96} height={40} max={28} min={12} maxLines={2}>{p.name}</FitText>
+              </House>
+            ))}
+          </div>
+          <div className="card-row" style={{ background: "var(--road)", padding: 12 }}>
+            {players.map((p) => <Van key={p.id} name={p.name} color={lookOf(players, p.id).color} />)}
+          </div>
+        </>
+      )}
     </div>
   );
 }

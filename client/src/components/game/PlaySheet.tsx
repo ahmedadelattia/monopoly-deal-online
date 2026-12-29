@@ -6,41 +6,62 @@ import {
   type Card,
   type ClientGameState,
   type ClientPlayer,
+  type PropertySet,
 } from "../../types/game";
-import { calculateRent } from "../../utils/rent-calculator";
-import { isRent, isRainbow, useCardText } from "../../utils/card-text";
+import { isRainbow, useCardText } from "../../utils/card-text";
 import { fmt } from "../../i18n/format";
 import { Sheet } from "../common/Sheet";
 import { GameCard } from "../cards/GameCard";
 import { SetBlock } from "./SetBlock";
 import { Choice, ColorPicker } from "./ColorPicker";
 import { ColorTag } from "../cards/ColorTag";
-import { COLORS, buildableSets, fullSets, looseCards, rainbowColors } from "./rules";
+import { HouseMark } from "../town/House";
+import { lookOf } from "../town/looks";
+import { aimPayload, presetAim, targetsFor, type Aim } from "./aim";
+import { fullSets, rainbowColors } from "./rules";
 
 export type Send = (payload: Record<string, unknown>) => void;
 
 const Heading = ({ children }: { children: ReactNode }) => <h3 className="sheet-h">{children}</h3>;
 
 /** Everything about an opponent that matters when choosing one. */
-function PlayerChoice({ player, on, onClick }: { player: ClientPlayer; on: boolean; onClick: () => void }) {
+function PlayerChoice({ state, player, on, onClick }: { state: ClientGameState; player: ClientPlayer; on: boolean; onClick: () => void }) {
   const text = useCardText();
   const x = text.t.table;
   return (
     <Choice on={on} onClick={onClick}>
-      <span style={{ display: "flex", flexWrap: "wrap", gap: "2px 14px", padding: "10px 12px", alignItems: "baseline", textAlign: "start" }}>
-        <strong style={{ fontSize: 18, flex: "1 1 100%" }}>{player.name}</strong>
-        <span style={{ textTransform: "capitalize" }}>{text.vars.bank}: <b dir="ltr">{bankTotal(player)}M</b></span>
-        <span>{fmt(x.inHand, { n: player.hand?.length ?? player.handCount })}</span>
-        <span style={{ textTransform: "capitalize" }}>{text.t.common.sets}: <b>{fullSets(player).length}</b></span>
+      <span className="person-choice">
+        <HouseMark look={lookOf(state.players, player.id)} size={40} />
+        <span>
+          <strong className="sign">{player.name}</strong>
+          <span>{text.t.common.bank} <b dir="ltr">{bankTotal(player)}M</b></span>
+          <span>{text.t.common.sets} <b>{fullSets(player).length}</b></span>
+          <span>{fmt(x.inHand, { n: player.hand?.length ?? player.handCount })}</span>
+        </span>
       </span>
     </Choice>
   );
 }
 
-function CardChoices({ cards, value, onChange }: { cards: Card[]; value: string | null; onChange: (id: string) => void }) {
+function CardChoices({ cards, value, onChange }: { cards: Card[]; value?: string; onChange: (id: string) => void }) {
   return (
     <div className="card-row">
       {cards.map((c) => <GameCard key={c.id} card={c} width={92} selected={value === c.id} onClick={() => onChange(c.id)} />)}
+    </div>
+  );
+}
+
+const Owner = ({ state, player, children }: { state: ClientGameState; player: ClientPlayer; children: ReactNode }) => (
+  <section className="owner">
+    <h3><HouseMark look={lookOf(state.players, player.id)} size={28} />{player.name}</h3>
+    {children}
+  </section>
+);
+
+function SetChoices({ sets, on, onPick }: { sets: PropertySet[]; on?: PropertyColor; onPick: (color: PropertyColor) => void }) {
+  return (
+    <div className="blocks" style={{ "--block": "132px" } as React.CSSProperties}>
+      {sets.map((s, i) => <div key={i} className="pick-block" data-on={on === s.color || undefined}><SetBlock set={s} onOpen={() => onPick(s.color)} /></div>)}
     </div>
   );
 }
@@ -58,143 +79,80 @@ export function PlaySheet({ card, state, me, onClose, onSend, onPlace }: {
   const text = useCardText();
   const { t } = text;
   const x = t.table;
-  const others = state.players.filter((p) => p.id !== me.id && p.connected !== false);
-  const [target, setTarget] = useState<string | null>(others.length === 1 ? others[0].id : null);
-  const [theirs, setTheirs] = useState<string | null>(null);
-  const [mine, setMine] = useState<string | null>(null);
-  const [setPick, setSetPick] = useState<string | null>(null);
-
-  const done = (payload: Record<string, unknown>) => {
-    onSend(payload);
+  const targets = targetsFor(card, state, me);
+  const [aim, setAim] = useState<Aim>(() => presetAim(card, targets));
+  const [doublers, setDoublers] = useState<string[]>([]);
+  const set = (change: Aim) => setAim((a) => ({ ...a, ...change }));
+  const payload = aimPayload(card, aim, targets);
+  const go = () => {
+    doublers.forEach((id) => onSend({ action: "doubleTheRent", cardId: id }));
+    if (payload) onSend(payload);
     onClose();
   };
-  const frame = (title: string, body: ReactNode, label: string, ready: boolean, go: () => void, wide = false) => (
-    <Sheet title={title} onClose={onClose} wide={wide} footer={<button type="button" className="btn btn-lg btn-block btn-primary" disabled={!ready} onClick={go}>{label}</button>}>
+  const frame = (help: string, label: string, body: ReactNode, wide = false) => (
+    <Sheet title={text.type(card.type)} onClose={onClose} wide={wide} footer={<button type="button" className="btn btn-lg btn-block btn-primary" disabled={!payload} onClick={go}>{label}</button>}>
+      <p className="sheet-p">{help}</p>
       {body}
     </Sheet>
   );
+  const people = (
+    <div className="stack">{targets.players.map((p) => <PlayerChoice key={p.id} state={state} player={p} on={aim.player === p.id} onClick={() => set({ player: p.id })} />)}</div>
+  );
 
-  if (isRent(card)) {
-    return <RentSheet {...{ card, state, me, others, target, setTarget, onClose, onSend }} />;
+  switch (card.type) {
+    case CardType.PropertyWildcard:
+      return (
+        <Sheet title={text.type(card.type)} onClose={onClose}>
+          <p className="sheet-p">{x.helpColor}</p>
+          <ColorPicker colors={isRainbow(card) ? rainbowColors(card, me, state.settings) : (card.colors ?? [])} player={me} onPick={(c) => { onPlace(card.id, c); onClose(); }} />
+        </Sheet>
+      );
+    case CardType.DebtCollector:
+      return frame(x.helpWho, fmt(x.charge, { n: 5 }), people);
+    case CardType.SlyDeal:
+    case CardType.ForceDeal: {
+      const swap = card.type === CardType.ForceDeal;
+      return frame(swap ? x.helpSwap : x.helpSly, text.name(card), (
+        <>
+          {swap && (
+            <>
+              <Heading>{x.youGive}</Heading>
+              <CardChoices cards={targets.myCards} value={aim.mine} onChange={(mine) => set({ mine })} />
+              <Heading>{x.youGet}</Heading>
+            </>
+          )}
+          {targets.cards.map(({ player, cards }) => (
+            <Owner key={player.id} state={state} player={player}><CardChoices cards={cards} value={aim.theirs} onChange={(theirs) => set({ theirs })} /></Owner>
+          ))}
+        </>
+      ), true);
+    }
+    case CardType.DealBreaker:
+      return frame(x.helpBreaker, text.name(card), targets.sets.map(({ player, sets }) => (
+        <Owner key={player.id} state={state} player={player}>
+          <SetChoices sets={sets} on={aim.player === player.id ? aim.color : undefined} onPick={(color) => set({ player: player.id, color })} />
+        </Owner>
+      )), true);
+    case CardType.House:
+    case CardType.Hotel:
+      return frame(`${text.describe(card)} ${x.helpBuild}`, x.play, <SetChoices sets={targets.mySets} on={aim.color} onPick={(color) => set({ color })} />);
   }
 
-  if (card.type === CardType.PropertyWildcard) {
-    const colors = isRainbow(card) ? rainbowColors(card, me, state.settings) : (card.colors ?? []);
-    return (
-      <Sheet title={text.type(card.type)} onClose={onClose}>
-        <p className="sheet-p">{t.game.playAsColor}</p>
-        <ColorPicker colors={colors} player={me} onPick={(c) => { onPlace(card.id, c); onClose(); }} />
-      </Sheet>
-    );
-  }
-
-  if (card.type === CardType.DebtCollector) {
-    return frame(text.name(card), (
-      <div className="stack">{others.map((p) => <PlayerChoice key={p.id} player={p} on={target === p.id} onClick={() => setTarget(p.id)} />)}</div>
-    ), fmt(x.charge, { n: 5 }), !!target, () => done({ action: "debtCollector", cardId: card.id, targetPlayerId: target }));
-  }
-
-  if (card.type === CardType.SlyDeal || card.type === CardType.ForceDeal) {
-    const swap = card.type === CardType.ForceDeal;
-    const owner = others.find((p) => looseCards(p).some((c) => c.id === theirs));
-    return frame(text.name(card), (
-      <>
-        {swap && (
-          <>
-            <Heading>{x.youGive}</Heading>
-            <CardChoices cards={looseCards(me)} value={mine} onChange={setMine} />
-            <hr className="rule" />
-          </>
-        )}
-        {swap && <Heading>{x.youGet}</Heading>}
-        {others.filter((p) => looseCards(p).length > 0).map((p) => (
-          <div key={p.id} style={{ marginBottom: 14 }}>
-            <p className="sheet-p" style={{ fontWeight: 700, color: "var(--ink)" }}>{p.name}</p>
-            <CardChoices cards={looseCards(p)} value={theirs} onChange={setTheirs} />
-          </div>
-        ))}
-      </>
-    ), text.name(card), !!owner && (!swap || !!mine), () => done(swap
-      ? { action: "forceDeal", cardId: card.id, myCardId: mine, targetPlayerId: owner?.id, targetCardId: theirs }
-      : { action: "slyDeal", cardId: card.id, targetPlayerId: owner?.id, targetCardId: theirs }), true);
-  }
-
-  if (card.type === CardType.DealBreaker) {
-    const [owner, color] = setPick?.split("|") ?? [];
-    return frame(text.name(card), others.filter((p) => fullSets(p).length > 0).map((p) => (
-      <div key={p.id} style={{ marginBottom: 14 }}>
-        <p className="sheet-p" style={{ fontWeight: 700, color: "var(--ink)" }}>{p.name}</p>
-        <div className="blocks" style={{ "--block": "128px" } as React.CSSProperties}>
-          {fullSets(p).map((s, i) => {
-            const key = `${p.id}|${s.color}|${i}`;
-            return <div key={key} className="pick-block" data-on={setPick === key || undefined}><SetBlock set={s} nameRoom={92} onOpen={() => setSetPick(key)} /></div>;
-          })}
-        </div>
-      </div>
-    )), text.name(card), !!setPick, () => done({ action: "dealBreaker", cardId: card.id, targetPlayerId: owner, targetSetColor: color }), true);
-  }
-
-  // House or Hotel.
-  const sets = buildableSets(me, card.type, state.settings);
-  return frame(text.name(card), (
-    <>
-      <p className="sheet-p">{text.describe(card)}</p>
-      <div className="blocks" style={{ "--block": "128px" } as React.CSSProperties}>
-        {sets.map((s, i) => <div key={i} className="pick-block" data-on={setPick === s.color || undefined}><SetBlock set={s} nameRoom={92} onOpen={() => setSetPick(s.color)} /></div>)}
-      </div>
-    </>
-  ), x.play, !!setPick, () => done({ action: card.type === CardType.House ? "house" : "hotel", cardId: card.id, setColor: setPick }));
-}
-
-function RentSheet({ card, state, me, others, target, setTarget, onClose, onSend }: {
-  card: Card;
-  state: ClientGameState;
-  me: ClientPlayer;
-  others: ClientPlayer[];
-  target: string | null;
-  setTarget: (id: string) => void;
-  onClose: () => void;
-  onSend: Send;
-}) {
-  const text = useCardText();
-  const { t } = text;
-  const x = t.table;
-  const wild = card.type === CardType.RentWild;
-  const options = (wild ? COLORS : (card.colors ?? []))
-    .map((color) => ({ color, rent: calculateRent(me, color) }))
-    .filter((o) => o.rent > 0)
-    .sort((a, b) => b.rent - a.rent);
-  const [color, setColor] = useState<PropertyColor | null>(options.length === 1 ? options[0].color : null);
-  const [doublers, setDoublers] = useState<string[]>([]);
-
+  // Rent, with any doublers played along with it.
   const left = state.settings.movesPerTurn - (state.turn?.cardsPlayed ?? 0);
   const inHand = (me.hand ?? []).filter((c) => c.type === CardType.DoubleTheRent);
   const usable = Math.min(inHand.length, left - 1);
   const factor = (state.turn?.rentMultiplier ?? 1) * 2 ** doublers.length;
-  const amount = (options.find((o) => o.color === color)?.rent ?? 0) * factor;
-  const ready = !!color && (!wild || !!target);
-
-  const go = () => {
-    doublers.forEach((id) => onSend({ action: "doubleTheRent", cardId: id }));
-    onSend(wild
-      ? { action: "rentWild", cardId: card.id, color, targetPlayerId: target }
-      : { action: "rentDual", cardId: card.id, color });
-    onClose();
-  };
-
-  return (
-    <Sheet title={text.type(card.type)} onClose={onClose} footer={
-      <button type="button" className="btn btn-lg btn-block btn-primary" disabled={!ready} onClick={go}>
-        {color ? fmt(x.charge, { n: amount }) : t.game.selectColor}
-      </button>
-    }>
+  const amount = (targets.rents.find((o) => o.color === aim.color)?.rent ?? 0) * factor;
+  return frame(x.helpRent, aim.color ? fmt(x.charge, { n: amount }) : t.game.selectColor, (
+    <>
       <div className="stack">
-        {options.map((o, i) => (
-          <Choice key={o.color} on={color === o.color} onClick={() => setColor(o.color)}>
-            <span style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px" }}>
+        {targets.rents.map((o, i) => (
+          <Choice key={o.color} on={aim.color === o.color} onClick={() => set({ color: o.color })}>
+            <span className="rent-choice">
               <ColorTag color={o.color} />
-              {i === 0 && options.length > 1 && <span className="tag tag-warn">{t.common.best}</span>}
-              <strong className="sign" style={{ marginInlineStart: "auto", fontSize: 24 }} dir="ltr">{o.rent * factor}M</strong>
+              {i === 0 && targets.rents.length > 1 && <span className="tag">{t.common.best}</span>}
+              <strong className="sign" dir="ltr">{o.rent * factor}M</strong>
             </span>
           </Choice>
         ))}
@@ -208,23 +166,16 @@ function RentSheet({ card, state, me, others, target, setTarget, onClose, onSend
               const on = doublers.includes(c.id);
               return (
                 <Choice key={c.id} on={on} disabled={!on && doublers.length >= usable} onClick={() => setDoublers((d) => (on ? d.filter((id) => id !== c.id) : [...d, c.id]))}>
-                  <span style={{ display: "flex", justifyContent: "space-between", padding: "12px", fontWeight: 700 }}>
-                    <span>{text.name(c)}</span><span dir="ltr">×2</span>
-                  </span>
+                  <span className="rent-choice"><b>{text.name(c)}</b><strong className="sign" dir="ltr">×2</strong></span>
                 </Choice>
               );
             })}
           </div>
         </>
       )}
-      {wild && (
-        <>
-          <Heading>{t.game.selectPlayer}</Heading>
-          <div className="stack">{others.map((p) => <PlayerChoice key={p.id} player={p} on={target === p.id} onClick={() => setTarget(p.id)} />)}</div>
-        </>
-      )}
-    </Sheet>
-  );
+      {card.type === CardType.RentWild && <><Heading>{x.helpWho}</Heading>{people}</>}
+    </>
+  ));
 }
 
 /** Places a property and gathers undecided rainbow wildcards into its set. */

@@ -7,34 +7,42 @@ import {
   RENT_VALUES,
   type Card,
 } from "../../types/game";
-import { isRainbow, useCardText } from "../../utils/card-text";
-import { BackPattern, Emblem, NotePattern, RentRing } from "./art";
-import { ACTION_GROUND, MONEY_GROUND, cardTint, fitName } from "./paint";
+import { fitText, useFontVersion } from "../../utils/fit-text";
+import { isRainbow, isRent, useCardText, type CardText } from "../../utils/card-text";
+import { BackArt, BuildingArt, ColorRing } from "./art";
+import { FitText } from "./FitText";
+import { compactHeight, measures } from "./size";
+import { ACTION_GROUND, ALL_COLORS, MONEY_GROUND } from "./paint";
 
 export interface GameCardProps {
   card: Card;
   width?: number;
+  /** `strip` prints the name at the top, for cards that another card covers.
+   *  `compact` is a low ticket with the value and the whole name. */
+  form?: "full" | "strip" | "compact";
   selected?: boolean;
   disabled?: boolean;
   onClick?: () => void;
   onPointerDown?: (e: PointerEvent<HTMLElement>) => void;
   onKeyDown?: (e: KeyboardEvent<HTMLElement>) => void;
   style?: CSSProperties;
+  className?: string;
   /** Added to the spoken name, for example the set the card sits in. */
   hint?: string;
 }
 
-export function GameCard({ card, width = 96, selected, disabled, onClick, onPointerDown, onKeyDown, style, hint }: GameCardProps) {
+export function GameCard({ card, width = 96, form = "full", selected, disabled, onClick, onPointerDown, onKeyDown, style, className, hint }: GameCardProps) {
   const text = useCardText();
   const label = [text.name(card), card.type === CardType.Money ? "" : `${card.value}M`, text.face(card), hint].filter(Boolean).join(", ");
+  const compact = form === "compact";
   const props = {
-    className: "card",
+    className: `card${compact ? " card-compact" : ""}${className ? ` ${className}` : ""}`,
     "data-on": selected || undefined,
     "data-card": card.id,
-    style: { "--w": `${width}px`, ...style } as CSSProperties,
+    style: { "--w": `${width}px`, ...(compact ? { height: compactHeight(text.name(card)) } : {}), ...style } as CSSProperties,
   };
-  const face = <Face card={card} width={width} />;
-  if (!onClick) return <div {...props} role="img" aria-label={label}>{face}</div>;
+  const face = compact ? <CompactFace card={card} width={width} text={text} /> : <Face card={card} width={width} strip={form === "strip"} text={text} />;
+  if (!onClick) return <div {...props} role="img" aria-label={label} onPointerDown={onPointerDown}>{face}</div>;
   return (
     <button type="button" {...props} aria-label={label} aria-pressed={!!selected} disabled={disabled} onClick={onClick} onPointerDown={onPointerDown} onKeyDown={onKeyDown}>
       {face}
@@ -42,158 +50,179 @@ export function GameCard({ card, width = 96, selected, disabled, onClick, onPoin
   );
 }
 
-const Coin = ({ value, style }: { value: number; style?: CSSProperties }) => (
-  <span className="card-coin" style={style}>{value}M</span>
+const Coin = ({ value, bottom }: { value: number; bottom?: boolean }) => (
+  <b className={`card-coin${bottom ? " bottom" : ""}${value > 9 ? " wide" : ""}`} aria-hidden="true">{value}M</b>
 );
 
-function Name({ children, width, room = 0.92, max = 0.155, style }: { children: string; width: number; room?: number; max?: number; style?: CSSProperties }) {
-  return (
-    <div className="card-name" style={{ fontSize: fitName(children, width * room, width * max), ...style }}>
-      {children}
-    </div>
-  );
-}
+const paint = (color: PropertyColor): CSSProperties => ({ background: PROPERTY_COLOR_HEX[color], color: PROPERTY_COLOR_FG[color] });
 
-function Ladder({ color, narrow }: { color: PropertyColor; narrow?: boolean }) {
+const Rows = ({ color, room, u, plain, caption }: { color: PropertyColor; room: number; u: number; plain?: boolean; caption?: string }) => {
+  const rents = RENT_VALUES[color];
+  const small = Math.max(8, Math.min(u * 0.9, 12));
+  const head = caption ? small * 1.35 : 0;
+  const size = Math.min(u * 1.2, (room - head) / rents.length / 1.2);
   return (
-    <div className={`card-ladder${narrow ? " narrow" : ""}`}>
-      {RENT_VALUES[color].map((rent, i) => (
-        <div key={i}>
-          {narrow ? <span>{i + 1}</span> : (
-            <span className="card-pips">{Array.from({ length: i + 1 }, (_, n) => <i key={n} style={{ background: PROPERTY_COLOR_HEX[color] }} />)}</span>
-          )}
-          <span dir="ltr">{rent}M</span>
-        </div>
+    <span className={`card-rents${plain ? " plain" : ""}`} style={{ fontSize: size, "--c": PROPERTY_COLOR_HEX[color] } as CSSProperties}>
+      {caption && <small style={{ fontSize: small }}>{caption}</small>}
+      {rents.map((rent, i) => (
+        <span key={i} dir="ltr"><i>{i + 1}</i><s /><span>{rent}M</span></span>
       ))}
-    </div>
+    </span>
   );
-}
+};
 
-const band = (color: PropertyColor): CSSProperties => ({
-  background: PROPERTY_COLOR_HEX[color], color: PROPERTY_COLOR_FG[color],
-});
-const STRIPES = `linear-gradient(90deg, ${Object.values(PropertyColor)
-  .filter((c) => c !== PropertyColor.Unassigned)
-  .map((c, i) => `${PROPERTY_COLOR_HEX[c]} ${i * 10}% ${(i + 1) * 10}%`)
-  .join(", ")})`;
+const upper = (s: string) => s.toLocaleUpperCase();
 
-function Face({ card, width }: { card: Card; width: number }) {
-  const text = useCardText();
-  const wrap = (children: ReactNode, background?: string) => (
-    <span className="card-face" style={{ background }}>{children}</span>
+function Face({ card, width, strip, text }: { card: Card; width: number; strip: boolean; text: CardText }) {
+  useFontVersion();
+  const name = text.name(card);
+  const m = measures(width, name);
+  const { u } = m;
+  const inner = u * 8.7;
+  const frame = (children: ReactNode, background = "#fff", bottom = false) => (
+    <>
+      <span className="card-in" style={{ background }}>{children}</span>
+      {!(isRainbow(card) && card.value === 0) && <Coin value={card.value} />}
+      {bottom && !strip && width >= 60 && <Coin value={card.value} bottom />}
+    </>
   );
 
   if (card.type === CardType.Money) {
-    return wrap(
-      <>
-        <NotePattern value={card.value} />
-        <span className="card-top"><Coin value={card.value} /></span>
-        <span style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontWeight: 700, fontSize: width * 0.44, direction: "ltr" }}>
-          {card.value}M
-        </span>
-      </>,
-      MONEY_GROUND[card.value] ?? "#e9ece6",
+    return frame(
+      <span className="card-ring" style={{ marginTop: u * 2.1 }}><b dir="ltr" style={{ fontSize: u * (card.value > 9 ? 2.35 : 2.9) }}>{card.value}M</b></span>,
+      MONEY_GROUND[card.value] ?? "#e9ece6", true,
     );
   }
 
-  if (card.type === CardType.PropertyWildcard) {
-    if (isRainbow(card)) {
-      return wrap(
-        <>
-          <span style={{ background: STRIPES, borderBottom: "2px solid var(--ink)" }}>
-            <span className="card-top"><Coin value={card.value} /></span>
-            <span style={{ display: "block", background: "#fff", borderTop: "2px solid var(--ink)", paddingTop: width * 0.04 }}>
-              <Name width={width}>{text.name(card)}</Name>
-            </span>
-          </span>
-          <span className="card-art"><RentRing colors={[]} /></span>
-          <span className="card-note">{text.t.cardFaces.anyColor}</span>
-        </>,
-      );
-    }
-    const [a, b] = card.colors ?? [];
-    return wrap(
-      <>
-        <span style={{ ...band(a), display: "flex", alignItems: "center", gap: 2, padding: width * 0.045, minHeight: width * 0.36 }}>
-          <Coin value={card.value} />
-          <Name width={width} room={0.6} style={{ flex: 1, padding: 0 }}>{text.color(a)}</Name>
-        </span>
-        <span style={{ ...band(b), borderBlock: "2px solid var(--ink)", padding: `${width * 0.045}px 0 0` }}>
-          <Name width={width}>{text.color(b)}</Name>
-        </span>
-        <span style={{ flex: 1, display: "grid", gridTemplateColumns: "1fr 1fr", alignItems: "stretch" }}>
-          {[a, b].map((c, i) => (
-            <span key={c} style={{ display: "flex", flexDirection: "column", background: `color-mix(in srgb, ${PROPERTY_COLOR_HEX[c]} 22%, #fff)`, borderInlineStart: i ? "1px solid var(--ink)" : undefined }}>
-              <Ladder color={c} narrow />
-            </span>
-          ))}
-        </span>
-      </>,
-    );
-  }
+  const label = (value: string, height: number) => <FitText width={inner - u * 0.5} height={height} max={u * 1.34}>{value}</FitText>;
 
   if (card.type === CardType.Property) {
     const color = card.colors?.[0] ?? PropertyColor.Brown;
-    return wrap(
+    return frame(
       <>
-        <span style={{ ...band(color), borderBottom: "2px solid var(--ink)" }}>
-          <span className="card-top"><Coin value={card.value} /></span>
-          <Name width={width}>{text.name(card)}</Name>
-        </span>
-        <Ladder color={color} />
+        <span className="card-band" style={{ ...paint(color), height: m.band, paddingTop: m.top - u * 0.1 }}>{label(name, m.nameHeight)}</span>
+        <Rows color={color} u={u} room={u * 13 - m.band} caption={width >= 66 ? text.type(CardType.RentDual) : undefined} />
       </>,
     );
   }
 
-  if (card.type === CardType.RentDual || card.type === CardType.RentWild) {
-    const dual = card.type === CardType.RentDual ? (card.colors ?? []) : [];
-    return wrap(
+  const rainbow = isRainbow(card);
+  if (card.type === CardType.PropertyWildcard && !rainbow) {
+    const [a, b] = card.colors ?? [];
+    const bare = width < 60;
+    const one = Math.max(u * 1.55, m.nameHeight / 2, bare ? (u * 13 - m.top) / 2 - u * 0.4 : 0);
+    const first = m.top + one + u * 0.15;
+    // Covered, both names share the strip that stays in sight.
+    return frame(
       <>
-        <span className="card-top">
-          <Coin value={card.value} />
-          <span style={{ display: "flex", gap: 2 }}>
-            {dual.map((c) => <i key={c} style={{ width: width * 0.17, height: width * 0.2, background: PROPERTY_COLOR_HEX[c], border: "1px solid var(--ink)" }} />)}
+        <span className="card-band" style={{ ...paint(a), height: first, paddingTop: m.top - u * 0.1 }}>{label(text.color(a), one)}</span>
+        <span className="card-band" style={{ ...paint(b), height: one + u * 0.4 }}>{label(text.color(b), one)}</span>
+        {!bare && (
+          <span className="card-pair">
+            {[a, b].map((c) => <Rows key={c} color={c} u={u} plain room={u * 12.6 - first - one} />)}
           </span>
-        </span>
-        <Name width={width}>{text.type(card.type)}</Name>
-        <span className="card-art"><RentRing colors={dual} /></span>
-        <span className="card-note">{dual.length ? text.colors(card) : text.t.cardFaces.anyColor}</span>
+        )}
       </>,
-      "#fff",
     );
   }
 
-  const roomy = width >= 86;
-  return wrap(
+  const ground = ACTION_GROUND[card.type];
+  if (strip) {
+    return frame(
+      <>
+        {rainbow && <Rainbow height={m.top - u * 0.6} />}
+        <span className="card-band open" style={{ height: rainbow ? m.nameHeight + u * 0.8 : m.band, paddingTop: rainbow ? 0 : m.top - u * 0.1 }}>{label(name, m.nameHeight)}</span>
+      </>, ground,
+    );
+  }
+
+  const building = card.type === CardType.House || card.type === CardType.Hotel;
+  const ringed = rainbow || isRent(card);
+  const roomy = width >= 60;
+  const colors = card.type === CardType.RentDual ? (card.colors ?? []) : [];
+  const note = colors.length ? text.colors(card) : ringed ? text.t.cardFaces.anyColor : text.face(card);
+  const short = ringed ? text.type(isRent(card) ? CardType.RentDual : card.type) : name;
+
+  // The name sits inside the ring when it can be read there, otherwise on a
+  // plate across it, so long names in other languages stay whole.
+  const chord = { width: u * (ringed ? 3.7 : 6.1), height: u * (building ? 1.7 : ringed ? 2.2 : 4.3), max: u * 1.5, weight: 800, maxLines: building ? 1 : 3 };
+  const inRing = fitText(upper(short), { ...chord, min: 7 });
+  const across = { width: inner - u * 0.5, height: Math.max(u * 4, 24), max: u * 1.4, weight: 800 };
+  const plate = (inRing.squeeze < 1 || inRing.size < 9) && fitText(short, across).size > inRing.size * inRing.squeeze;
+  const top = rainbow ? u * 1.2 : u * 2.1;
+  // On two lines the note stays clear of the second value; when that makes it
+  // too small, the value gives way.
+  const noteBox = (wide: number) => ({ width: u * wide, height: u * 3, max: Math.max(9.5, u * 1.02), min: 9, weight: 600 });
+  const readable = (f: ReturnType<typeof fitText>) => f.squeeze > 0.85 && f.size >= 8;
+  const free = fitText(note, noteBox(7.4));
+  const beside = fitText(note, noteBox(5.9));
+  const clear = width >= 84 && free.lines.length > 1 && readable(beside);
+  const box = noteBox(clear ? 5.9 : 7.4);
+  const noted = roomy && readable(clear ? beside : free);
+  return frame(
     <>
-      <span className="card-top"><Coin value={card.value} /></span>
-      <Name width={width}>{text.name(card)}</Name>
-      <span className="card-art"><Emblem type={card.type} socialist={text.soc} /></span>
-      {roomy && <span className="card-note">{text.face(card)}</span>}
+      {rainbow && <Rainbow height={u * 1.9} />}
+      <span className={`card-ring${ringed ? " open" : ""}`} style={{ marginTop: top }}>
+        {ringed && <ColorRing colors={colors} />}
+        {building && <BuildingArt type={card.type} socialist={text.soc} />}
+        {!plate && <FitText {...chord} min={7}>{upper(short)}</FitText>}
+      </span>
+      {plate && (
+        <span className="card-plate" style={{ top: top + u * (building ? 4.6 : 3.5) + (rainbow ? u * 1.9 : 0) }}>
+          <FitText {...across}>{short}</FitText>
+        </span>
+      )}
+      {noted && (
+        <span className={`card-note${clear ? " beside" : ""}`}><FitText {...box}>{note}</FitText></span>
+      )}
     </>,
-    ACTION_GROUND[card.type],
+    ground, !rainbow && (!noted || (width >= 84 && (clear || free.lines.length === 1))),
   );
 }
 
-export function CardBack({ width = 60 }: { width?: number }) {
+const Rainbow = ({ height }: { height: number }) => (
+  <span className="card-rainbow" style={{ height }}>{ALL_COLORS.map((c) => <i key={c} style={{ background: PROPERTY_COLOR_HEX[c] }} />)}</span>
+);
+
+/** The top of a card on its own: value, colours and the whole name. */
+function CompactFace({ card, width, text }: { card: Card; width: number; text: CardText }) {
+  const height = compactHeight(text.name(card)) - 6;
+  const room = width - 33;
+  const line = (value: string, h: number, lines = 2) => <FitText align="start" width={room} height={h} max={13} min={9} maxLines={lines}>{value}</FitText>;
+  const coin = <b className={`card-coin${card.value > 9 ? " wide" : ""}`} aria-hidden="true">{card.value}M</b>;
+  if (card.type === CardType.PropertyWildcard && !isRainbow(card)) {
+    const [a, b] = card.colors ?? [];
+    return (
+      <>
+        <span className="compact-in two">{[a, b].map((c) => <span key={c} style={paint(c)}>{line(text.color(c), height / 2, 1)}</span>)}</span>
+        {coin}
+      </>
+    );
+  }
+  const color = card.type === CardType.Property ? card.colors?.[0] : undefined;
+  const dual = card.type === CardType.RentDual ? (card.colors ?? []) : [];
+  const chips = isRainbow(card) || card.type === CardType.RentWild ? ALL_COLORS : dual;
+  const word = isRent(card) ? text.type(CardType.RentDual) : text.name(card);
+  const full = dual.length ? `${word}: ${text.colors(card)}` : word;
+  // The colours are painted behind the coin, so on a tiny ticket "Rent" will do.
+  const fit = fitText(full, { width: room, height, max: 13, min: 9, maxLines: 2 });
+  const name = fit.size * fit.squeeze < 7.5 ? word : full;
   return (
-    <div className="card card-back" aria-hidden="true" style={{ "--w": `${width}px` } as CSSProperties}>
-      <BackPattern />
-    </div>
+    <>
+      <span className="compact-in" style={color ? paint(color) : { background: card.type === CardType.Money ? MONEY_GROUND[card.value] : ACTION_GROUND[card.type] }}>
+        {card.type === CardType.Money ? <b className="compact-money">{text.t.cardTypes.money}</b> : line(name, height)}
+        {chips.length > 0 && <span className="card-rainbow">{chips.map((c) => <i key={c} style={{ background: PROPERTY_COLOR_HEX[c] }} />)}</span>}
+      </span>
+      {!(isRainbow(card) && card.value === 0) && coin}
+    </>
   );
 }
 
-/** A card named in a list or notice. */
-export function MiniCard({ card, index = 0 }: { card: Card; index?: number }) {
-  const text = useCardText();
-  return (
-    <span className="mini" style={{ animationDelay: `${index * 90}ms` }}>
-      <i style={cardTint(card)}>{card.value}M</i>
-      {card.type !== CardType.Money && <span>{text.name(card)}</span>}
-    </span>
-  );
+export function CardBack({ width = 60, style }: { width?: number; style?: CSSProperties }) {
+  return <div className="card card-back" aria-hidden="true" style={{ "--w": `${width}px`, ...style } as CSSProperties}><BackArt /></div>;
 }
 
-export function MiniCards({ cards }: { cards: Card[] }) {
-  return <span className="mini-cards">{cards.map((c, i) => <MiniCard key={c.id} card={c} index={i} />)}</span>;
+/** Cards named in a list or a notice. */
+export function MiniCards({ cards, width = 104 }: { cards: Card[]; width?: number }) {
+  return <span className="mini-cards">{cards.map((c) => <GameCard key={c.id} card={c} width={width} form="compact" />)}</span>;
 }

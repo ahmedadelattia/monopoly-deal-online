@@ -21,7 +21,7 @@ export function PageBar({ music, settings = DEFAULT_SETTINGS, start }: { music?:
   const { sfxEnabled, toggleSfx } = useSoundSettings();
   return (
     <>
-      <header className="page-bar on-shell">
+      <header className="page-bar on-lot">
         {start}
         <span style={{ flex: 1 }} />
         <button type="button" className="icon-btn" onClick={() => open("rules")}><BookOpen size={21} aria-hidden="true" />{t.common.rules}</button>
