@@ -4,6 +4,7 @@ import {
   PropertyColor,
   RENT_VALUES,
   SET_SIZE,
+  completeSetCount,
   isSetComplete,
   type Card,
   type ClientGameState,
@@ -24,6 +25,9 @@ export const looseSets = (p: ClientPlayer) =>
   p.properties.filter((s) => !isSetComplete(s) && s.cards.length > 0);
 export const looseCards = (p: ClientPlayer) => looseSets(p).flatMap((s) => s.cards);
 export const fullSets = (p: ClientPlayer) => p.properties.filter(isSetComplete);
+
+export const isOneAway = (p: ClientPlayer, s: GameSettings) =>
+  completeSetCount(p, s.allowDuplicateSets) === s.setsToWin - 1;
 
 export const setCards = (s: PropertySet): Card[] =>
   [...s.cards, s.house, s.hotel].filter((c): c is Card => !!c);

@@ -117,3 +117,23 @@ export function payment(me: ClientPlayer, due: number, picked: string[]): Paymen
   const short = worth <= due;
   return { bank, lands, worth, total, spare: total - due, short, ready: worth === 0 || (short ? chosen.length === all.length : total >= due) };
 }
+
+/** A card taken out of the hand and what has been decided about it. */
+export interface Play {
+  key: string;
+  id: string;
+  stage: "look" | "aim";
+  aim: Aim;
+  doublers: string[];
+}
+
+/** Doublers in hand that there are still plays for. */
+export function doublersFor(state: ClientGameState, me: ClientPlayer) {
+  const left = state.settings.movesPerTurn - (state.turn?.cardsPlayed ?? 0);
+  return (me.hand ?? []).filter((c) => c.type === CardType.DoubleTheRent).slice(0, Math.max(0, left - 1));
+}
+
+export function rentNow(state: ClientGameState, targets: Targets, play: Pick<Play, "aim" | "doublers">) {
+  const rent = targets.rents.find((r) => r.color === play.aim.color)?.rent ?? 0;
+  return rent * (state.turn?.rentMultiplier ?? 1) * 2 ** play.doublers.length;
+}

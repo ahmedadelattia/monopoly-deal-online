@@ -1,34 +1,9 @@
-import { useSyncExternalStore } from "react";
-
 /**
- * Table arrangement, picked from width and height together.
+ * How the table is arranged, from its own width and height.
  *
- * - `phone`: one opponent board at a time, chosen from tabs.
- * - `split`: short landscape screens. Opponents beside your side, not above.
- * - `wide`:  every opponent at once.
- * - `rail`:  wide, plus a side rail with the piles and the event log.
+ * - `stack`: the houses, the road, my lot and my hand from top to bottom.
+ * - `side`:  wide screens. The houses on one side, the rest on the other.
  */
-export type LayoutMode = "phone" | "split" | "wide" | "rail";
+export type LayoutMode = "stack" | "side";
 
-export function pickLayout(w: number, h: number): LayoutMode {
-  if (h < 560 && w > h) return "split";
-  if (w < 700) return "phone";
-  return w >= 1100 ? "rail" : "wide";
-}
-
-const subscribe = (notify: () => void) => {
-  window.addEventListener("resize", notify);
-  return () => window.removeEventListener("resize", notify);
-};
-const read = () => pickLayout(window.innerWidth, window.innerHeight);
-
-export function useLayout(): LayoutMode {
-  return useSyncExternalStore(subscribe, read);
-}
-
-const readShort = () => window.innerWidth < 700 && window.innerHeight < 620;
-
-/** Small phones, where full set blocks would push the hand off screen. */
-export function useSmallPhone(): boolean {
-  return useSyncExternalStore(subscribe, readShort);
-}
+export const pickLayout = (w: number, h: number): LayoutMode => (w >= 600 && w > h * 1.12 ? "side" : "stack");

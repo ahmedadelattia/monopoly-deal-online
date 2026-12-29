@@ -28,6 +28,11 @@ export function House({ look, roof = 44, children, style, className }: {
   );
 }
 
+/** Only the roof, to stand on a sign. */
+export const Roof = ({ look, height }: { look: Look; height: number }) => (
+  <svg className="roof" viewBox="0 4 120 40" height={height} preserveAspectRatio="none" aria-hidden="true"><path d={ROOFS[look.roof]} fill={look.color} /></svg>
+);
+
 /** The same house as a small sign beside a name. */
 export function HouseMark({ look, size = 34, children }: { look: Look; size?: number; children?: ReactNode }) {
   return (

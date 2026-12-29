@@ -139,6 +139,26 @@ export interface Translations {
     helpBuild: string;
     fullSet: string;
     nOfMax: string;
+    cardsOf: string;
+    menu: string;
+    picked: string;
+    others: string;
+    exRent: string;
+    exRentOne: string;
+    exProperty: string;
+    exBank: string;
+    aimCard: string;
+    aimSet: string;
+    aimPlayer: string;
+    aimMine: string;
+    takeIt: string;
+    swapIt: string;
+    chargeWho: string;
+    safeSet: string;
+    notFull: string;
+    noTake: string;
+    playing: string;
+    doubleIt: string;
   };
   lobby: {
     title: string;

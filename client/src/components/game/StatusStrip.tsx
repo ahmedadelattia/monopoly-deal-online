@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
+import { Menu } from "lucide-react";
 import { useCardText } from "../../utils/card-text";
 import { fmt } from "../../i18n/format";
+import { textWidth, useFontVersion } from "../../utils/fit-text";
+import { FitText } from "../cards/FitText";
 
 export function Plays({ left, total }: { left: number; total: number }) {
   return (
@@ -22,58 +25,68 @@ export type TurnView =
   | { kind: "over"; left: number; total: number; count: number; max: number }
   | { kind: "discard"; excess: number; chosen: number };
 
-/** The one place that says whose move it is and what they may do. */
-export function StatusStrip({ view, seconds, multiplier, onEndTurn, onDiscard, onBack }: {
+/** The one place that says whose move it is and what they may do. It always
+ *  has the same height; only choosing what to discard adds a row of buttons. */
+export function StatusStrip({ view, width, seconds, multiplier, badge, onEndTurn, onDiscard, onBack, onMenu }: {
   view: TurnView;
+  width: number;
   seconds: number | null;
   multiplier: number;
+  /** For example that this person is only watching. */
+  badge?: string;
   onEndTurn: () => void;
   onDiscard: () => void;
   /** Absent when discarding can no longer be put off. */
   onBack?: () => void;
+  onMenu: () => void;
 }) {
   const { t } = useCardText();
   const x = t.table;
+  useFontVersion();
   const playsText = (n: number) => (n === 0 ? x.noPlaysLeft : n === 1 ? x.playsLeftOne : fmt(x.playsLeft, { n }));
-  let title: ReactNode;
-  let detail: ReactNode = null;
-  let actions: ReactNode = null;
+  let title: string;
+  let detail = badge ?? "";
+  let hint = "";
+  let pips: ReactNode = null;
+  let main: { label: string; act: () => void; off?: boolean } | null = null;
 
-  if (view.kind === "waiting") {
-    title = fmt(x.waitingFor, { names: view.names.join(", ") });
-  } else if (view.kind === "theirs") {
-    title = fmt(x.isPlaying, { name: view.name });
-  } else if (view.kind === "discard") {
+  if (view.kind === "waiting") title = fmt(x.waitingFor, { names: view.names.join(", ") });
+  else if (view.kind === "theirs") title = fmt(x.isPlaying, { name: view.name });
+  else if (view.kind === "discard") {
     title = fmt(x.chooseDiscard, { n: view.excess });
-    detail = onBack
-      ? fmt(x.chosen, { n: view.chosen, total: view.excess })
-      : `${fmt(x.forcedDiscard, { n: view.excess })} ${fmt(x.chosen, { n: view.chosen, total: view.excess })}`;
-    actions = (
-      <>
-        {onBack && <button type="button" className="btn btn-secondary" onClick={onBack}>{x.keepPlaying}</button>}
-        <button type="button" className="btn btn-primary" disabled={view.chosen !== view.excess} onClick={onDiscard}>
-          {fmt(x.discardN, { n: view.excess })}
-        </button>
-      </>
-    );
+    detail = `${onBack ? "" : `${fmt(x.forcedDiscard, { n: view.excess })} `}${fmt(x.chosen, { n: view.chosen, total: view.excess })}`;
+    main = { label: fmt(x.discardN, { n: view.excess }), act: onDiscard, off: view.chosen !== view.excess };
   } else {
     const over = view.kind === "over";
     title = over ? fmt(x.overLimit, { n: view.count, max: view.max }) : t.game.yourTurn;
-    detail = over
-      ? fmt(x.overLimitHint, { n: view.left })
-      : <><Plays left={view.left} total={view.total} /> {playsText(view.left)}</>;
-    actions = <button type="button" className="btn btn-primary" onClick={onEndTurn}>{t.game.endTurn}</button>;
+    detail = playsText(view.left);
+    pips = <Plays left={view.left} total={view.total} />;
+    if (over) hint = fmt(x.overLimitHint, { n: view.left });
+    main = { label: t.game.endTurn, act: onEndTurn };
   }
 
-  const alert = view.kind === "over" || view.kind === "discard";
+  // The words get whatever the buttons leave.
+  const twoRows = view.kind === "discard" && !!onBack;
+  const small = width < 400;
+  const button = main && !twoRows ? Math.min(width * 0.36, textWidth(main.label, small ? 16 : 17) + 32) : 0;
+  const pipRoom = pips ? 15 * (view as { total: number }).total + 4 : 0;
+  const room = Math.max(90, width - 64 - (seconds !== null ? 48 : 0) - (button ? button + 8 : 0) - (multiplier > 1 ? 44 : 0));
   return (
-    <div className={`status t-status on-lot${alert ? " alert" : ""}`} data-view={view.kind}>
+    <div className="status" data-view={view.kind}>
+      <button type="button" className="icon-btn" onClick={onMenu} aria-label={x.menu} title={x.menu}><Menu size={24} /></button>
       <div className="status-text" role="status">
-        <strong className="sign">{title}{multiplier > 1 && <span className="tag tag-warn" style={{ marginInlineStart: 8 }}>×{multiplier}</span>}</strong>
-        {detail && <span>{detail}</span>}
+        <strong><FitText font="--font-sign" align="start" width={room} height={detail ? 27 : 46} max={25} min={12} maxLines={detail ? 1 : 2}>{title}</FitText></strong>
+        {detail && <span>{pips}<FitText font="--font-ui" align="start" weight={600} width={room - pipRoom} height={pips ? 19 : 30} max={15} min={10.5} maxLines={pips ? 1 : 2}>{detail}</FitText></span>}
+        {hint && <span className="status-hint"><FitText font="--font-ui" weight={600} width={width - 20} height={26} max={15} min={10.5} maxLines={2}>{hint}</FitText></span>}
       </div>
+      {multiplier > 1 && <span className="tag tag-warn">x{multiplier}</span>}
       {seconds !== null && <Clock seconds={seconds} />}
-      {actions && <div className="status-actions">{actions}</div>}
+      {main && (
+        <div className="status-actions">
+          {onBack && view.kind === "discard" && <button type="button" className="btn btn-secondary" onClick={onBack}>{x.keepPlaying}</button>}
+          <button type="button" className="btn btn-primary" style={button ? { width: button, paddingInline: 6, fontSize: small ? 16 : 17 } : undefined} disabled={main.off} onClick={main.act}>{main.label}</button>
+        </div>
+      )}
     </div>
   );
 }

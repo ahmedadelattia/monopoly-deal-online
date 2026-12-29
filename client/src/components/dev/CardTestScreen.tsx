@@ -1,7 +1,7 @@
 import { PropertyColor, CardType, type Card, type PropertySet } from "../../types/game";
 import { CardBack, GameCard } from "../cards/GameCard";
 import { FitText } from "../cards/FitText";
-import { BankPile, SetPile } from "../game/Pile";
+import { SetStack } from "../game/Pile";
 import { House } from "../town/House";
 import { Van } from "../town/Van";
 import { lookOf } from "../town/looks";
@@ -179,11 +179,10 @@ export function CardTestScreen() {
         <>
           <h2>Stacks</h2>
           <div className="card-row" style={{ gap: 18, alignItems: "flex-start" }}>
-            <BankPile bank={[...moneyCards.slice(0, 4), actionCards[3], rentCards[2]]} width={width} />
-            <SetPile set={set(PropertyColor.Red, reds.slice(0, 1))} width={width} />
-            <SetPile set={set(PropertyColor.Red, [reds[0], wildcards[2]])} width={width} />
-            <SetPile set={set(PropertyColor.Red, reds, { house: actionCards[8], hotel: actionCards[9] })} width={width} />
-            <SetPile set={set(PropertyColor.Railroad, [...rails.slice(0, 2), rainbow[0]])} width={width} />
+            <SetStack set={set(PropertyColor.Red, reds.slice(0, 1))} width={width} />
+            <SetStack set={set(PropertyColor.Red, [reds[0], wildcards[2]])} width={width} />
+            <SetStack set={set(PropertyColor.Red, reds, { house: actionCards[8], hotel: actionCards[9] })} width={width} />
+            <SetStack set={set(PropertyColor.Railroad, [...rails.slice(0, 2), rainbow[0]])} width={width} />
           </div>
           <h2>Houses and vans</h2>
           <div className="card-row" style={{ background: "var(--sky)", padding: 12 }}>

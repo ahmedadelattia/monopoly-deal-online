@@ -135,3 +135,7 @@ function balance(n: number, k: number, span: (a: number, b: number) => number): 
   }
   return best;
 }
+
+/** Width of a line of text in px. */
+export const textWidth = (text: string, size: number, font = "--font-ui", weight = 700) =>
+  (measure(text, font, weight) * size) / UNIT;

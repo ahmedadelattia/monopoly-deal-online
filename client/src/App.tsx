@@ -234,14 +234,12 @@ function AppMain() {
           if (msg.payload.playerId === playerId) {
             play("turnStart");
             haptic("select");
-            setToast(useI18n.getState().t.game.yourTurn);
           }
           break;
 
         case "GAME_ENDED":
           // A spectator neither won nor lost — don't touch session stats.
           if (isSpectatingNow()) {
-            setToast(fmt(useI18n.getState().t.table.evWon, { name: msg.payload.winnerName }));
             break;
           }
           if (msg.payload.winnerId === playerId) {

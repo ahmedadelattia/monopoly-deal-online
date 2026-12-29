@@ -8,8 +8,7 @@ import { fmt } from "../../i18n/format";
 import { quipForRank, sortPlayersByRank } from "../../utils/endGameQuips";
 import { House, HouseMark } from "../town/House";
 import { lookOf } from "../town/looks";
-import { SetPile } from "./Pile";
-import { SetBlock } from "./SetBlock";
+import { SetStack } from "./Pile";
 
 const PAPER = Object.values(PROPERTY_COLOR_HEX).slice(0, 8);
 
@@ -61,7 +60,7 @@ export function EndGameSummary({ players, winnerId, currentPlayerId, settings, g
         <h1>{won ? f.youWin : fmt(t.table.evWon, { name: winner.name })}</h1>
         <p><q>{quipForRank(1, won, winner.id, gameSeed)}</q></p>
         <House look={lookOf(players, winner.id)} roof={64}>
-          <span className="end-sets">{winner.properties.filter(isSetComplete).map((s, i) => <SetPile key={i} set={s} width={92} />)}</span>
+          <span className="end-sets">{winner.properties.filter(isSetComplete).map((s, i) => <SetStack key={i} set={s} width={92} column={112} named />)}</span>
         </House>
       </header>
       <div className="town-road" aria-hidden="true" />
@@ -80,7 +79,7 @@ export function EndGameSummary({ players, winnerId, currentPlayerId, settings, g
                 </div>
                 <p className="muted" style={{ margin: "2px 0 0" }}><q>{quipForRank(i + 1, p.id === currentPlayerId, p.id, gameSeed)}</q></p>
                 {i > 0 && p.properties.length > 0 && (
-                  <div className="blocks" style={{ "--block": "124px", marginTop: 8 } as React.CSSProperties}>{p.properties.map((s, n) => <SetBlock key={n} set={s} />)}</div>
+                  <div className="end-loose">{p.properties.map((s, n) => <SetStack key={n} set={s} width={118} style="compact" />)}</div>
                 )}
               </div>
             </li>

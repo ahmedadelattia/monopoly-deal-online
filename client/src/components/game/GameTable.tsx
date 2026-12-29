@@ -1,49 +1,60 @@
-import { useCallback, useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
 import {
   CardType,
   GamePhase,
   PropertyColor,
   TurnPhase,
   completeSetCount,
+  isSetComplete,
   mustAnswer,
   openChains,
   type Card,
   type ClientGameState,
+  type ClientPlayer,
   type GameEvent,
-  type PropertySet,
 } from "../../types/game";
 import { useSoundManager, useSoundSettings } from "../../hooks/useSoundManager";
 import { useTurnTimer } from "../../hooks/useTurnTimer";
 import { useGameStore } from "../../hooks/useGameStore";
+import { useBox } from "../../hooks/useBox";
 import { useDeliveries } from "../../hooks/useDeliveries";
+import { useHoldings } from "../../hooks/useHoldings";
+import { useHouse } from "../../hooks/useHouse";
 import { useHandLimit } from "../../hooks/useHandLimit";
-import { useLayout, useSmallPhone } from "../../hooks/useLayout";
+import { pickLayout } from "../../hooks/useLayout";
 import { useModalParam } from "../../hooks/useModalParam";
 import { usePointerCardDrag } from "../../hooks/usePointerCardDrag";
 import type { TouchDropSpec } from "../../utils/drop-zone";
-import { isProperty, isRainbow, useCardText } from "../../utils/card-text";
+import { HouseView } from "../../utils/house-view";
+import { isProperty, isRainbow, isRent, useCardText } from "../../utils/card-text";
 import { fmt } from "../../i18n/format";
 import { DevTools } from "../dev/DevTools";
 import { CreditsModal } from "../common/CreditsModal";
 import { GameRulesModal } from "../common/GameRulesModal";
 import { Sheet } from "../common/Sheet";
 import { GameCard } from "../cards/GameCard";
+import { FitText } from "../cards/FitText";
 import { DeliveryScene } from "./DeliveryScene";
 import { RequestBoard } from "./RequestBoard";
 import { ColorPicker } from "./ColorPicker";
 import { EndGameSummary } from "./EndGameSummary";
-import { EventLog, Piles } from "./EventLog";
+import { GameMenu } from "./GameMenu";
 import { Hand } from "./Hand";
-import { Opponents } from "./Opponents";
-import { GroupSheet, PlaySheet } from "./PlaySheet";
+import { Holdings } from "./Holdings";
+import { HouseRow } from "./HouseRow";
+import { Houses } from "./Houses";
+import { PickPanel } from "./PickPanel";
+import type { Picking } from "./Pile";
+import { ColorSheet, GroupSheet } from "./PlaySheet";
 import { ResponseSheet } from "./ResponseSheet";
-import { ScrollArea } from "./ScrollArea";
-import { BankBlock, BankChip, SetBlock, SetChip } from "./SetBlock";
 import { SettingsPanel } from "./SettingsPanel";
 import { ShareModal } from "./ShareModal";
 import { StatusStrip, type TurnView } from "./StatusStrip";
-import { TopBar } from "./TopBar";
-import { rainbowColors, setCards, whyNot } from "./rules";
+import { aimPayload, doublersFor, needsOf, presetAim, rentNow, targetsFor, type Aim, type Play } from "./aim";
+import { topsHeight } from "./holdings";
+import { HOUSE_TRIM, housesAcross } from "./house-size";
+import { useRack } from "./rack";
+import { setCards, whyNot } from "./rules";
 
 interface GameTableProps {
   gameState: ClientGameState;
@@ -92,6 +103,12 @@ export function GameTable(props: GameTableProps) {
 }
 
 const FRESH: GameEvent["kind"][] = ["payment", "slyDeal", "forceDeal", "dealBreaker", "banked", "played"];
+/** Height of the row of names. */
+const TABS = 78;
+/** The road keeps this place in the layout and widens over its neighbours. */
+const ROAD = 66;
+const LOT_HEAD = 24;
+const LOT_PAD = 14;
 
 function LiveTable({
   gameState: state, playerId, isSpectating = false, onPlayToBank, onPlayToProperty, onPlayAction,
@@ -101,9 +118,8 @@ function LiveTable({
   const text = useCardText();
   const { t } = text;
   const x = t.table;
-  const mode = useLayout();
-  const small = useSmallPhone();
-  const { modal, open: openModal, close: closeModal } = useModalParam();
+  const [rootRef, root] = useBox<HTMLElement>(window.innerWidth, window.innerHeight);
+    const { modal, open: openModal, close: closeModal } = useModalParam();
   const { sfxEnabled, toggleSfx } = useSoundSettings();
   const { play } = useSoundManager();
   const setToast = useGameStore((s) => s.setToast);
@@ -115,6 +131,8 @@ function LiveTable({
   // Seated order, starting with whoever plays after you.
   const others = me ? [...state.players.slice(meIndex + 1), ...state.players.slice(0, meIndex)] : state.players;
   const hand = useMemo(() => me?.hand ?? [], [me]);
+  const [houses] = useState(() => new HouseView());
+  const place = useHouse(houses);
   const pending = turn?.pendingAction;
   const assignments = turn?.pendingWildcardAssignments ?? (turn?.pendingWildcardAssignment ? [turn.pendingWildcardAssignment] : []);
   const myAssignment = assignments.find((a) => a.playerId === playerId);
@@ -126,16 +144,22 @@ function LiveTable({
   const handLimit = useHandLimit(state, playerId);
   const { excess } = handLimit;
 
+  const mode = me ? pickLayout(root.width, root.height) : "stack";
+  const side = mode === "side";
+  const nearWidth = side ? Math.round(Math.max(330, root.width * 0.44)) : root.width;
+  const across = housesAcross(side ? root.width - nearWidth : root.width, others.length);
+  const inFront = across >= others.length ? others : Array.from({ length: across }, (_, i) => others[HouseView.seat(place + i, others.length)]);
+
   // Choices below belong to one turn, so they carry the turn they were made in
   // and expire with it.
   const turnKey = `${turn?.playerId}:${isMyTurn}`;
-  const [pick, setPick] = useState<{ key: string; id: string } | null>(null);
+  const [plan, setPlay] = useState<Play | null>(null);
   const [sheet, setSheet] = useState<{ key: string; card: Card; kind: "play" | "group" | "recolor" } | null>(null);
   const [trash, setTrash] = useState<{ key: string; ids: string[] } | null>(null);
-  const [openSet, setOpenSet] = useState<PropertySet["color"] | "bank" | null>(null);
+  const [looking, setLooking] = useState<{ title: string; ids: string[]; owner: string } | null>(null);
   const [dragging, setDragging] = useState<Card | null>(null);
   const [nope, setNope] = useState<string | null>(null);
-  const [showLog, setShowLog] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
   const [showDev, setShowDev] = useState(false);
 
   const discarding = canAct && handLimit.isDiscarding;
@@ -144,7 +168,8 @@ function LiveTable({
     ? () => { handLimit.cancelDiscard(); setTrash(null); }
     : undefined;
   const chosen = (trash?.key === turnKey ? trash.ids : []).filter((id) => hand.some((c) => c.id === id));
-  const picked = !discarding && pick ? (hand.find((c) => c.id === pick.id) ?? null) : null;
+  const inPlay = !discarding && plan && !(plan.stage === "aim" && (plan.key !== turnKey || !canAct)) ? plan : null;
+  const picked = inPlay ? (hand.find((c) => c.id === inPlay.id) ?? null) : null;
   const sheetCard = sheet && sheet.key === turnKey && canAct ? sheet : null;
 
   const seconds = useTurnTimer(
@@ -171,7 +196,7 @@ function LiveTable({
   };
 
   const bank = (card: Card) => {
-    setPick(null);
+    setPlay(null);
     onPlayToBank(card.id);
   };
 
@@ -181,15 +206,41 @@ function LiveTable({
     if (reason) return refuse(card, reason);
     if (card.type === CardType.Money || card.type === CardType.JustSayNo) return bank(card);
     if (card.type === CardType.Property && card.colors?.[0]) {
-      setPick(null);
+      setPlay(null);
       return onPlayToProperty(card.id, card.colors[0]);
     }
     const now: Partial<Record<CardType, string>> = { [CardType.PassGo]: "passGo", [CardType.Birthday]: "birthday" };
     if (now[card.type]) {
-      setPick(null);
+      setPlay(null);
       return onPlayAction({ action: now[card.type], cardId: card.id });
     }
-    setSheet({ key: turnKey, card, kind: "play" });
+    if (card.type === CardType.PropertyWildcard) return setSheet({ key: turnKey, card, kind: "play" });
+    if (!me) return;
+    const targets = targetsFor(card, state, me);
+    // Dropped on the table without being picked first.
+    const current = picked?.id === card.id && inPlay ? inPlay : { ...look(card), stage: isRent(card) ? "look" as const : "aim" as const };
+    const aim = current.aim;
+    const payload = aimPayload(card, aim, targets);
+    if (payload && (current.stage === "aim" || !needsOf(card).includes("player") || targets.players.length === 1) && picked?.id === card.id) return send(current, payload);
+    setPlay({ ...current, stage: picked?.id === card.id ? "aim" : current.stage });
+    // Start at a house where there is something to choose.
+    const useful = (p: ClientPlayer) => (needsOf(card).includes("theirs") ? targets.cards : needsOf(card).includes("theirSet") ? targets.sets : targets.players.map((player) => ({ player }))).some((o) => o.player.id === p.id);
+    if (needsOf(card).some((n) => n === "theirs" || n === "theirSet" || n === "player") && !inFront.some(useful)) {
+      const seat = others.findIndex(useful);
+      if (seat >= 0) houses.jump(seat, others.length);
+    }
+  };
+
+  const look = (card: Card): Play => {
+    const targets = me && targetsFor(card, state, me);
+    const aim = me && targets ? presetAim(card, targets) : {};
+    return { key: turnKey, id: card.id, stage: "look", aim: isRent(card) ? { ...aim, color: aim.color ?? targets?.rents[0]?.color } : aim, doublers: [] };
+  };
+
+  const send = (from: Play, payload: Record<string, unknown>) => {
+    from.doublers.forEach((id) => onPlayAction({ action: "doubleTheRent", cardId: id }));
+    onPlayAction(payload);
+    setPlay(null);
   };
 
   const tapCard = (card: Card) => {
@@ -200,13 +251,13 @@ function LiveTable({
       setTrash({ key: turnKey, ids });
       return;
     }
-    if (picked?.id !== card.id) return setPick({ key: turnKey, id: card.id });
-    if (tapToConfirm) playCard(card);
-    else setPick(null);
+    if (picked?.id !== card.id) return setPlay(look(card));
+    if (tapToConfirm && inPlay?.stage === "look") playCard(card);
+    else setPlay(null);
   };
 
   const endTurn = () => {
-    setPick(null);
+    setPlay(null);
     if (excess > 0) handLimit.startDiscard();
     else onEndTurn();
   };
@@ -236,7 +287,7 @@ function LiveTable({
     }
     if (color === PropertyColor.Unassigned && !isRainbow(card)) return setSheet({ key: turnKey, card, kind: "group" });
     if (card.colors?.includes(color) || isRainbow(card)) {
-      setPick(null);
+      setPlay(null);
       return onPlayToProperty(card.id, color);
     }
     refuse(card, text.describe(card));
@@ -245,7 +296,7 @@ function LiveTable({
 
   const handDrag = usePointerCardDrag({
     onDrop: (card, spec) => drop(card, spec, false),
-    onDragStart: (card) => { setPick(null); setDragging(card); },
+    onDragStart: (card) => { setPlay(null); setDragging(card); },
     onDragEnd: () => setDragging(null),
   });
   const wildDrag = usePointerCardDrag({
@@ -273,81 +324,152 @@ function LiveTable({
   else view = { kind: "mine", left, total: settings.movesPerTurn };
 
   const mySets = me?.properties.filter((s) => s.cards.length > 0) ?? [];
-  const inspected = openSet === "bank" ? (me?.bank ?? []) : mySets.filter((s) => s.color === openSet).flatMap(setCards);
   const iMustAnswer = !!pending && !!me && mustAnswer(pending, me.id) !== null;
   const delivery = useDeliveries(state, iMustAnswer);
   const resigned = me?.connected === false;
   const answerKey = pending ? `${pending.type}${pending.sourcePlayerId}${openChains(pending).map((c) => c.depth).join()}` : "";
-  const selected = new Set(discarding ? chosen : picked ? [picked.id] : []);
+
+  // The house in front goes to whoever is playing, but never while this
+  // player is touching, choosing or paying, nor after they chose a house.
+  const occupied = !!picked || !!sheetCard || !!looking || iMustAnswer || !!myAssignment || showMenu || !!modal;
+  const actor = others.findIndex((p) => p.id === (pending && pending.sourcePlayerId !== playerId ? pending.sourcePlayerId : turn?.playerId));
+  const turnMark = `${turn?.playerId}:${state.events.filter((e) => e.kind === "turnStarted").at(-1)?.id ?? 0}`;
+  useEffect(() => {
+    houses.busy(occupied);
+    houses.follow(actor, others.length, turnMark);
+  }, [houses, occupied, actor, others.length, turnMark]);
+
+  // Sizes. The hand comes first, my lot takes what it needs up to a share of
+  // the rest, and the house in front gets everything that is left.
+  const handWidth = nearWidth - 20;
+  // When someone has so much that even card tops would not fit above or below
+  // a full hand, the hand steps back to its tops. That depends on the game and
+  // not on the house in front, so nothing jumps while swiping.
+  const need = (p: ClientPlayer, width: number) => topsHeight(p.properties, p.bank, width, text.name, t.common.bank + " 10M");
+  const rest = root.height - ROAD - TABS - 16;
+  const handShare = root.height * (side ? 0.36 : 0.235);
+  const houseNeed = Math.max(0, ...others.map((p) => need(p, root.width - 60))) + HOUSE_TRIM;
+  const lotNeed = me ? need(me, root.width - 20) + LOT_HEAD + LOT_PAD : 0;
+  const crowded = !side && (houseNeed > (rest - handShare) * 0.57 || lotNeed > (rest - handShare) * 0.56);
+  const rack = useRack(hand, handWidth, handShare, side ? (root.height > 900 ? 176 : 140) : root.width > 600 ? 124 : 100, crowded);
+  const handHeight = me ? rack.height + 16 : 0;
+  const free = root.height - ROAD - handHeight - (side ? 0 : TABS);
+  const lotRoom = side ? free : Math.max(free * 0.3, Math.min(free * 0.43, free - houseNeed));
+  // Card tops may take more, as long as the house keeps what it needs.
+  const lotMost = Math.max(free * 0.56, Math.min(free * 0.66, free - houseNeed));
+  const lotWidth = nearWidth - 20;
+  const lot = useHoldings(mySets, me?.bank ?? [], {
+    width: lotWidth, height: lotRoom - LOT_HEAD - LOT_PAD, tall: (side ? free : lotMost) - LOT_HEAD - LOT_PAD,
+    max: side ? Math.min(200, Math.round(free * 0.36)) : root.width > 600 ? 120 : 92, min: 66, bankAside: true,
+  });
+  const lotHeight = side ? free : Math.min(Math.max(lot.height, 60) + LOT_HEAD + LOT_PAD, lotMost);
+
+  // Picking a target happens on the real cards.
+  const targets = picked && me ? targetsFor(picked, state, me) : null;
+  const aiming = inPlay?.stage === "aim" && picked && targets ? { card: picked, targets, needs: needsOf(picked) } : null;
+  const front = inFront[0];
+  const aim: Aim = aiming?.needs.includes("player") && !inPlay?.aim.player
+    ? { ...inPlay?.aim, player: aiming.targets.players.some((p) => p.id === front?.id) ? front?.id : undefined }
+    : (inPlay?.aim ?? {});
+  const payload = aiming ? aimPayload(aiming.card, aim, aiming.targets) : null;
+  const setAim = (change: Aim) => setPlay((p) => p && { ...p, aim: { ...p.aim, ...change } });
+  const pickFor = (p: ClientPlayer): Picking | undefined => {
+    if (!aiming) return undefined;
+    if (aiming.needs.includes("theirs")) {
+      const can = new Set(aiming.targets.cards.find((o) => o.player.id === p.id)?.cards.map((c) => c.id));
+      return {
+        card: (c) => can.has(c.id), chosen: new Set(aim.theirs ? [aim.theirs] : []), onCard: (c) => setAim({ theirs: c.id }),
+        why: (s) => (isSetComplete(s) ? x.safeSet : x.noTake),
+      };
+    }
+    if (aiming.needs.includes("theirSet")) {
+      const can = aiming.targets.sets.find((o) => o.player.id === p.id)?.sets ?? [];
+      return {
+        set: (s) => can.some((o) => o.color === s.color) && isSetComplete(s), chosen: new Set(aim.player === p.id && aim.color ? [`set:${aim.color}`] : []),
+        onSet: (s) => setAim({ player: p.id, color: s.color }), why: (s) => (isSetComplete(s) ? x.noTake : x.notFull),
+      };
+    }
+    return undefined;
+  };
+  const pickMine: Picking | undefined = aiming?.needs.includes("mine") ? {
+    card: (c) => aiming.targets.myCards.some((o) => o.id === c.id), chosen: new Set(aim.mine ? [aim.mine] : []), onCard: (c) => setAim({ mine: c.id }), why: () => x.safeSet,
+  } : aiming?.needs.includes("mySet") ? {
+    set: (s) => aiming.targets.mySets.includes(s), chosen: new Set(aim.color ? [`set:${aim.color}`] : []), onSet: (s) => setAim({ color: s.color }),
+    why: (s) => (isSetComplete(s) ? x.fullSet : x.notFull),
+  } : undefined;
+  const cardNamed = (id?: string) => {
+    const card = state.players.flatMap((p) => p.properties.flatMap((s) => s.cards)).find((c) => c.id === id);
+    return card ? text.name(card) : "";
+  };
+  let help = "";
+  let confirm: string | null = null;
+  if (aiming) {
+    const type = aiming.card.type;
+    const v = { name: nameOf(aim.player ?? ""), card: type === CardType.DealBreaker ? text.color(aim.color ?? PropertyColor.Unassigned) : cardNamed(aim.theirs), mine: cardNamed(aim.mine) };
+    help = aiming.needs.includes("mine") && !aim.mine ? x.aimMine : aiming.needs.includes("theirs") ? x.aimCard : aiming.needs.includes("theirSet") ? x.aimSet : aiming.needs.includes("mySet") ? x.helpBuild : x.aimPlayer;
+    if (payload) {
+      confirm = type === CardType.SlyDeal || type === CardType.DealBreaker ? fmt(x.takeIt, v)
+        : type === CardType.ForceDeal ? fmt(x.swapIt, v)
+          : type === CardType.DebtCollector ? fmt(x.chargeWho, { ...v, n: 5 })
+            : type === CardType.RentWild && inPlay ? fmt(x.chargeWho, { ...v, n: rentNow(state, aiming.targets, inPlay) }) : x.play;
+    }
+  }
+  const openCards = (title: string, cards: Card[], owner: ClientPlayer) => setLooking({ title, ids: cards.map((c) => c.id), owner: owner.id });
+  const owner = state.players.find((p) => p.id === looking?.owner);
+  const inspected = owner ? [...owner.bank, ...owner.properties.flatMap(setCards)].filter((c) => looking?.ids.includes(c.id)) : [];
 
   return (
     <main
-      className={`table-root table-${mode} h-dynamic-screen no-text-select${me ? "" : " table-spectate"}`}
-      onKeyDown={(e: KeyboardEvent) => { if (e.key === "Escape") setPick(null); }}
+      ref={rootRef} className="table-root h-dynamic-screen no-text-select" data-arrange={mode} data-watching={!me || undefined}
+      style={{ "--near": `${nearWidth}px` } as React.CSSProperties}
+      onKeyDown={(e: KeyboardEvent) => { if (e.key === "Escape") setPlay(null); }}
     >
-      <TopBar
-        roomCode={state.id} deckCount={state.deckCount} isSpectating={isSpectating}
-        onLog={mode === "rail" ? undefined : () => setShowLog(true)}
-        onRules={() => openModal("rules")} onSettings={() => openModal("settings")}
-        onResign={!isSpectating && !resigned && state.phase === GamePhase.Playing ? onResign : undefined}
-        onLeave={resigned || isSpectating ? onGoHome : undefined}
-        onDev={import.meta.env.MODE === "development" && onDevInjectCard ? () => setShowDev(true) : undefined}
-      />
-
-      <div className="t-others" style={{ position: "relative" }}>
-        <Opponents state={state} players={others} mode={mode} fresh={fresh} />
-        {!iMustAnswer && <RequestBoard state={state} playerId={playerId} />}
-        {delivery && <DeliveryScene key={delivery.id} delivery={delivery} state={state} playerId={playerId} style={{ bottom: 0 }} />}
+      <div className="t-street">
+        <HouseRow state={state} players={others} shown={inFront.map((p) => p.id)} joined={across === 1 || across === others.length} delivery={delivery} onGo={(seat) => houses.jump(seat, others.length)} />
+        <Houses state={state} players={others} view={houses} fresh={fresh} pickFor={aiming ? pickFor : undefined} onOpen={openCards} />
       </div>
 
-      <StatusStrip
-        view={view} seconds={seconds} multiplier={turn?.rentMultiplier ?? 1}
-        onEndTurn={endTurn} onDiscard={discard} onBack={onCancelDiscard}
-      />
+      <div className="t-road on-lot" style={{ height: ROAD }}><div className="road-in">
+        <StatusStrip
+          width={nearWidth} view={view} seconds={seconds} multiplier={turn?.rentMultiplier ?? 1} badge={isSpectating ? t.spectate.badge : undefined}
+          onEndTurn={endTurn} onDiscard={discard} onBack={onCancelDiscard} onMenu={() => setShowMenu(true)}
+        />
+        {!iMustAnswer && <RequestBoard state={state} playerId={playerId} />}
+        {delivery && <DeliveryScene key={delivery.id} delivery={delivery} state={state} playerId={playerId} big={side && root.height > 600 ? 84 : 66} />}
+      </div></div>
 
       {me && (
-        <section className="mine t-mine on-lot" aria-label={x.yourSide}>
-          <ScrollArea className="mine-scroll" style={{ height: "100%", maxHeight: "inherit" }}>
-            <div className="mine-head">
-              <strong>{x.yourSide}</strong>
-              <span>{fmt(x.setsProgress, { n: completeSetCount(me, settings.allowDuplicateSets), max: settings.setsToWin })}</span>
-            </div>
-            <div className={`blocks${small ? " tight" : ""}`} style={{ "--block": small ? "82px" : mode === "rail" ? "116px" : "100px" } as React.CSSProperties}>
-              {small
-                ? <BankChip bank={me.bank} dropId="bank" onOpen={() => setOpenSet("bank")} />
-                : <BankBlock bank={me.bank} fresh={fresh} dropId="bank" onOpen={() => setOpenSet("bank")} />}
-              {mySets.map((s, i) => small ? (
-                <SetChip key={`${s.color}${i}`} set={s} fresh={fresh} dropId={`set:${s.color}`} onOpen={() => setOpenSet(s.color)} />
-              ) : (
-                <SetBlock
-                  key={`${s.color}${i}`} set={s} fresh={fresh} dropId={`set:${s.color}`} onOpen={() => setOpenSet(s.color)}
-                  onDragWild={canAct && onRearrangeProperty ? wildDrag.startDrag : undefined}
-                />
-              ))}
-              {dragging && isProperty(dragging) && <div className="drop-slot" data-touch-drop="new-set">{t.game.newSet}</div>}
-            </div>
-          </ScrollArea>
+        <section className="t-lot on-lot" aria-label={x.yourSide} style={{ height: lotHeight }}>
+          <h2 className="lot-head" style={{ height: LOT_HEAD }}>
+            <FitText font="--font-sign" align="start" width={lotWidth / 2 - 4} height={LOT_HEAD - 3} max={18} maxLines={1}>{x.yourSide}</FitText>
+            <FitText font="--font-ui" align="end" width={lotWidth / 2 - 4} height={LOT_HEAD - 3} max={14} maxLines={1}>{fmt(x.setsProgress, { n: completeSetCount(me, settings.allowDuplicateSets), max: settings.setsToWin })}</FitText>
+          </h2>
+          <div className="lot-cards">
+            <Holdings
+              plan={lot} bank={me.bank} width={lotWidth} fresh={fresh} pick={pickMine} drops
+              onOpenSet={pickMine ? undefined : (s) => openCards(text.color(s.color), setCards(s), me)} onOpenBank={() => openCards(t.common.bank, me.bank, me)}
+              onDragWild={canAct && onRearrangeProperty ? wildDrag.startDrag : undefined}
+            />
+            {dragging && isProperty(dragging) && <div className="drop-slot" data-touch-drop="new-set">{t.game.newSet}</div>}
+          </div>
         </section>
       )}
 
       {me && (
-        <section className="hand t-hand on-lot" aria-label={`${x.yourHand}, ${hand.length}`}>
-          {picked && !sheetCard && (
-            <Tray
-              card={picked} reason={blocked(picked)} canBank={isMyTurn && !busy && left > 0 && !isProperty(picked) && picked.value > 0}
-              onPlay={() => playCard(picked)} onBank={() => bank(picked)} onClose={() => setPick(null)}
+        <section className="t-hand on-lot" aria-label={`${x.yourHand}, ${hand.length}`} style={{ height: handHeight }}>
+          <Hand
+            cards={hand} rack={rack} width={handWidth} selected={new Set(discarding ? chosen : [])} picked={picked?.id ?? null} quiet={!canAct}
+            nopeId={nope} onPick={tapCard} onDragCard={dragCard}
+          />
+          {picked && inPlay && targets && !sheetCard && (
+            <PickPanel
+              card={picked} state={state} me={me} play={inPlay} targets={targets} reason={blocked(picked)} width={root.height < 700 ? 72 : root.width > 600 ? 116 : 84} minHeight={side ? undefined : lotHeight}
+              canBank={isMyTurn && !busy && left > 0 && !isProperty(picked) && picked.value > 0} help={help} confirm={confirm}
+              onChange={(change) => setPlay((p) => p && { ...p, ...change, doublers: (change.doublers ?? p.doublers).slice(0, doublersFor(state, me).length) })}
+              onPlay={() => (aiming ? payload && send(inPlay, payload) : playCard(picked))} onBank={() => bank(picked)} onClose={() => setPlay(null)}
             />
           )}
-          <Hand cards={hand} mode={mode} selected={selected} disabledLook={!canAct} nopeId={nope} onPick={tapCard} onDragCard={dragCard} />
         </section>
-      )}
-
-      {mode === "rail" && (
-        <aside className="t-rail">
-          <div style={{ padding: "12px 14px" }}><Piles state={state} width={104} /></div>
-          <h2>{x.log}</h2>
-          <ScrollArea style={{ flex: 1 }}><div style={{ padding: "0 14px 12px" }}><EventLog state={state} /></div></ScrollArea>
-        </aside>
       )}
 
       {me && iMustAnswer && (
@@ -359,8 +481,17 @@ function LiveTable({
           <ColorPicker colors={myAssignment.availableColors} player={me} onPick={(c) => onAssignReceivedWildcard(myAssignment.cardId, c)} />
         </Sheet>
       )}
-      {me && sheetCard?.kind === "play" && hand.some((c) => c.id === sheetCard.card.id) && (
-        <PlaySheet key={sheetCard.card.id} card={sheetCard.card} state={state} me={me} onClose={() => { setSheet(null); setPick(null); }} onSend={onPlayAction} onPlace={onPlayToProperty} />
+      {me && sheetCard && sheetCard.kind !== "group" && (sheetCard.kind === "recolor" || hand.some((c) => c.id === sheetCard.card.id)) && (
+        <ColorSheet
+          card={sheetCard.card} state={state} me={me} title={sheetCard.kind === "recolor" ? t.game.changeWildcardColor : text.name(sheetCard.card)}
+          current={mySets.find((s) => s.cards.some((c) => c.id === sheetCard.card.id))?.color} onClose={() => { setSheet(null); setPlay(null); }}
+          onPick={(c) => {
+            if (sheetCard.kind === "recolor") onRearrangeProperty?.(sheetCard.card.id, c);
+            else onPlayToProperty(sheetCard.card.id, c);
+            setSheet(null);
+            setPlay(null);
+          }}
+        />
       )}
       {me && sheetCard?.kind === "group" && (
         <GroupSheet card={sheetCard.card} me={me} onClose={() => setSheet(null)} onConfirm={(color, wilds) => {
@@ -369,35 +500,28 @@ function LiveTable({
           setSheet(null);
         }} />
       )}
-      {me && sheetCard?.kind === "recolor" && (
-        <Sheet title={t.game.changeWildcardColor} onClose={() => setSheet(null)}>
-          <ColorPicker
-            colors={isRainbow(sheetCard.card) ? rainbowColors(sheetCard.card, me, settings) : (sheetCard.card.colors ?? [])} player={me}
-            current={mySets.find((s) => s.cards.some((c) => c.id === sheetCard.card.id))?.color}
-            onPick={(c) => { onRearrangeProperty?.(sheetCard.card.id, c); setSheet(null); }}
-          />
-        </Sheet>
-      )}
-      {openSet && inspected.length > 0 && !sheetCard && (
-        <Sheet title={openSet === "bank" ? (text.soc ? t.socialist.bank : t.common.bank) : text.color(openSet)} onClose={() => setOpenSet(null)}>
+      {looking && inspected.length > 0 && !sheetCard && (
+        <Sheet title={looking.owner === playerId ? looking.title : `${nameOf(looking.owner)}: ${looking.title}`} onClose={() => setLooking(null)}>
           <div className="card-row">
             {inspected.map((c) => (
               <div key={c.id} style={{ display: "grid", gap: 8, justifyItems: "center" }}>
                 <GameCard card={c} width={112} />
-                {openSet !== "bank" && c.type === CardType.PropertyWildcard && canAct && onRearrangeProperty && (
-                  <button type="button" className="btn btn-secondary" onClick={() => { setOpenSet(null); setSheet({ key: turnKey, card: c, kind: "recolor" }); }}>{x.changeColor}</button>
+                {looking.owner === playerId && c.type === CardType.PropertyWildcard && canAct && onRearrangeProperty && (
+                  <button type="button" className="btn btn-secondary" onClick={() => { setLooking(null); setSheet({ key: turnKey, card: c, kind: "recolor" }); }}>{x.changeColor}</button>
                 )}
               </div>
             ))}
           </div>
         </Sheet>
       )}
-      {showLog && mode !== "rail" && (
-        <Sheet title={x.log} onClose={() => setShowLog(false)}>
-          <Piles state={state} />
-          <hr className="rule" />
-          <EventLog state={state} />
-        </Sheet>
+      {showMenu && (
+        <GameMenu
+          state={state} onClose={() => setShowMenu(false)}
+          onRules={() => { setShowMenu(false); openModal("rules"); }} onSettings={() => { setShowMenu(false); openModal("settings"); }}
+          onResign={!isSpectating && !resigned && state.phase === GamePhase.Playing ? onResign : undefined}
+          onLeave={resigned || isSpectating ? onGoHome : undefined}
+          onDev={import.meta.env.MODE === "development" && onDevInjectCard ? () => { setShowMenu(false); setShowDev(true); } : undefined}
+        />
       )}
 
       <CreditsModal isOpen={modal === "credits"} onClose={closeModal} />
@@ -407,33 +531,5 @@ function LiveTable({
         <DevTools isOpen={showDev} onClose={() => setShowDev(false)} players={state.players} currentPlayerId={playerId} onInjectCard={onDevInjectCard} onGiveCompleteSet={onDevGiveCompleteSet} onSetMoney={onDevSetMoney} />
       )}
     </main>
-  );
-}
-
-/** What the tapped card does, with every choice as a labelled button. */
-function Tray({ card, reason, canBank, onPlay, onBank, onClose }: {
-  card: Card;
-  reason: string | null;
-  canBank: boolean;
-  onPlay: () => void;
-  onBank: () => void;
-  onClose: () => void;
-}) {
-  const text = useCardText();
-  const x = text.t.table;
-  const bankOnly = card.type === CardType.Money || card.type === CardType.JustSayNo;
-  return (
-    <div className="tray" style={{ color: "var(--ink)" }}>
-      <div role="status">
-        <h3>{text.name(card)}</h3>
-        <p>{text.describe(card)}</p>
-        {reason && <p style={{ fontWeight: 700, color: "var(--ink)" }}>{reason}</p>}
-      </div>
-      <div className="tray-row">
-        {!bankOnly && !reason && <button type="button" className="btn btn-primary" onClick={onPlay}>{x.play}</button>}
-        {canBank && <button type="button" className={`btn ${bankOnly ? "btn-primary" : "btn-secondary"}`} onClick={onBank}>{fmt(x.bankFor, { n: card.value })}</button>}
-        <button type="button" className="btn btn-quiet" onClick={onClose}>{reason && !canBank ? text.t.ui.close : text.t.common.cancel}</button>
-      </div>
-    </div>
   );
 }
