@@ -15,7 +15,7 @@ Friends playing together online, each on their own phone, tablet or laptop, ofte
 A free online version of a property-trading card game for 2 to 6 people. Collect full colour sets, charge rent, steal sets, and be first to the target number of sets. Success is a full game where nobody has to ask "what just happened?" or "who am I waiting for?"
 
 ## Positioning
-Join from a link or room code with no account, add bots, let others watch, and switch the whole table to a second, satirical co-operative theme with its own names and art.
+Join from a link or room code with no account, add bots, and let others watch.
 
 ## Operating Context
 Turns last about 30 seconds. Phones are held in one hand, mostly upright. Other players' actions interrupt you: rent, steals, birthday payments. Rooms are shared by link, code or QR.
@@ -30,7 +30,6 @@ Turns last about 30 seconds. Phones are held in one hand, mostly upright. Other 
 ## Brand Commitments
 - Cards must read at a glance as the classic property-trading card game's families: value in the corners, title band and rent ladder, two-colour rent ring, central action emblem, one colour per money denomination.
 - All artwork is original. No publisher logo, mascot or illustration.
-- The alternate Co-Opoly theme stays.
 - Rejected by the owner: gradients, pill shapes, tiny uppercase monospace, dark translucent panels with gold accents.
 
 ## Evidence on Hand
