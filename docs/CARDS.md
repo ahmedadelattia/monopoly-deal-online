@@ -1,8 +1,7 @@
 # Monopoly Deal — Complete Deck Documentation
 
 **Game:** Monopoly Deal  
-**Total Cards:** 110 (106 playable + 4 rule cards)  
-**Playable Cards:** 106  
+**Total Cards:** 106 (the house-rules deck; No Mercy has its own)  
 **Goal:** Complete 3 full property sets  
 
 ---
@@ -16,7 +15,7 @@
 | Rent Cards          | 13    |
 | Action Cards        | 34    |
 | Money Cards         | 20    |
-| **Total Playable**  | **106** |
+| **Total**           | **106** |
 
 ---
 

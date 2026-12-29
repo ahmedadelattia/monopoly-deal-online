@@ -1,6 +1,6 @@
-# Co-Opoly Deal — Game Rules Reference
+# Monopoly Deal — Game Rules Reference
 
-This document is a comprehensive reference for all Monopoly Deal rules, adapted for the Co-Opoly Deal implementation. Rules are sourced from the official Monopoly Deal rulebook and community FAQ.
+This is a reference for the rules as this game plays them with the default settings. Many numbers (plays per turn, hand limit, sets to win, cards drawn, turn timer) can be changed in the lobby. The No Mercy mode has its own deck and rules, shown in the game under Rules.
 
 ---
 
@@ -25,17 +25,17 @@ This document is a comprehensive reference for all Monopoly Deal rules, adapted 
 
 ## Overview
 
-Co-Opoly Deal is a card game for 2–6 players. The goal is to be the first player to collect **3 complete property sets** on the table in front of you. Players take turns drawing cards, playing cards, and using action cards to collect rent, steal properties, and block opponents.
+Monopoly Deal is a card game for 2–6 players. The goal is to be the first player to collect **3 complete property sets** on the table in front of you. Players take turns drawing cards, playing cards, and using action cards to collect rent, steal properties, and block opponents.
 
 ---
 
 ## Setup
 
-1. Shuffle the full 106-card deck (110 minus 4 quick-start rule cards).
+1. Shuffle the full 106-card deck.
 2. Deal **5 cards** face-down to each player.
 3. Place the remaining cards face-down in the center as the **draw pile**.
 4. Players may look at their own cards but must not show them to others.
-5. The youngest player (or random selection) goes first. Play proceeds clockwise.
+5. The first player in the room goes first; after a rematch, the last winner does. Play proceeds clockwise.
 
 ---
 
@@ -62,21 +62,22 @@ Each turn consists of the following steps, in order:
 
 ### 4. End Turn
 
-- Play passes clockwise to the next player.
+- Your turn goes on, even after your last play, until you press **End Turn** or the turn timer runs out.
+- Play then passes clockwise to the next player.
 
 ---
 
 ## Winning the Game
 
 - The first player to have **3 complete property sets** on the table in front of them wins immediately.
-- You can win with duplicate colors (e.g., two complete blue sets and one green set).
+- By default you can win with duplicate colors (e.g., two complete blue sets and one green set). The host can turn this off.
 - Property sets must be **on the table** — cards in your hand do not count.
 
 ---
 
 ## Card Types
 
-The deck contains **110 cards** (106 playable + 4 quick-start rule cards):
+The deck contains **106 cards**:
 
 | Category            | Count |
 |---------------------|-------|
@@ -85,7 +86,6 @@ The deck contains **110 cards** (106 playable + 4 quick-start rule cards):
 | Property Wildcards  | 11    |
 | Action Cards        | 34    |
 | Rent Cards          | 13    |
-| Quick-Start Rules   | 4     |
 
 ### Money Cards (20)
 
@@ -169,7 +169,7 @@ All action cards are played into the center discard pile to activate their effec
 
 - Steal an opponent's **entire complete property set**, including any houses and hotels on it.
 - Can only target a **complete** set.
-- If played against a player with no complete set, the card is wasted (a card laid is a card played).
+- It cannot be played unless an opponent has a complete set.
 
 ### Debt Collector (3 cards) — Value: 3M
 
@@ -184,7 +184,7 @@ All action cards are played into the center discard pile to activate their effec
 - Must be played **together with a rent card** in the same turn (uses 2 of your 3 plays).
 - Doubles the rent amount charged.
 - Two Double the Rent cards can be stacked on one rent card (tripling is not standard; each doubles the original amount, so two = 4x the base rent, using all 3 plays).
-- The Double the Rent card itself can be negated by Just Say No (the base rent still applies).
+- A Just Say No against the rent cancels the whole charge for that player, doubling included.
 
 ### Just Say No (3 cards) — Value: 4M
 
@@ -273,7 +273,7 @@ All action cards are played into the center discard pile to activate their effec
 
 ### Hotels (2 cards) — Value: 4M
 
-- Can only be placed on a complete property set that **already has a house**.
+- Can only be placed on a complete property set that **already has a house** (the host can turn this requirement off).
 - Adds **4M** to the rent for that set (on top of the house's 3M, for a total of +7M).
 - Cannot be placed on Railroad or Utility sets.
 
@@ -281,12 +281,10 @@ All action cards are played into the center discard pile to activate their effec
 
 - A **Deal Breaker** takes the entire complete set **including** any houses and hotels.
 - A **Sly Deal** or **Force Deal** **cannot** take a house or hotel from a complete set.
-- If a house or hotel is on the table but **not** attached to a complete set (because the set was broken up by payment), it can be taken by Sly Deal or Force Deal.
 
-### Orphaned Houses/Hotels
+### Broken Sets
 
-- If you pay with property cards from a complete set that has a house/hotel, the house/hotel remains on the table unattached.
-- It stays in your property area until you complete another set and can place it on top.
+- If a payment or a steal breaks up a set with a house or hotel, the house or hotel moves to its owner's bank.
 - You may also choose to pay with the house or hotel card itself.
 
 ---
@@ -307,7 +305,6 @@ All action cards are played into the center discard pile to activate their effec
 - Deal Breaker
 - Debt Collector
 - It's My Birthday
-- Double the Rent (negates the doubling; base rent still applies)
 - Another Just Say No
 
 ### Chaining Just Say No Cards
@@ -327,14 +324,14 @@ All action cards are played into the center discard pile to activate their effec
 
 - Steal one **complete property set** from any opponent.
 - Includes any houses and hotels on the set.
-- If played against a player with no complete set, the card is wasted and discarded.
+- Cannot be played unless an opponent has a complete set.
 - The target player can block it with Just Say No.
 
 ---
 
 ## Card Inventory
 
-Full list of all 110 cards in the deck:
+Full list of all 106 cards in the deck:
 
 ### Money (20 cards)
 

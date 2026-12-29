@@ -1,8 +1,10 @@
-# Co-Opoly Deal
+# Monopoly Deal
 
 > Based on a fork of [Coopoly Deal](https://github.com/alexwohlbruck/coopoly-deal) by Alex Wohlbruck.
 
-A multiplayer online card game inspired by Monopoly Deal. Seize the means of property collection.
+A multiplayer online card game inspired by Monopoly Deal, for friends on their
+own phones, tablets or laptops. It has a harsher **No Mercy** mode, bots,
+spectating, 15 languages, and an alternate socialist theme called Co-Opoly.
 
 ## Quick Start
 
@@ -110,10 +112,6 @@ self-hosted instance exposes nothing it didn't before.
 | Variable            | Default             | Description                                                                 |
 | ------------------- | ------------------- | --------------------------------------------------------------------------- |
 | `PORT`              | `3000`              | HTTP/WebSocket port.                                                          |
-| `UMAMI_WEBSITE_ID`  | _(unset)_           | Umami website ID for server-side game events. **Analytics are off unless this is set** — self-hosted instances never report anywhere. |
-| `UMAMI_API_URL`     | Umami Cloud         | Collector endpoint, for a self-hosted Umami.                                  |
-| `ANALYTICS_ENABLED` | `true`              | Set to `false` to force analytics off even with a website ID set.              |
-| `ANALYTICS_DEBUG`   | `false`             | Log each event send and its response.                                          |
 | `ROOM_SNAPSHOT_PATH` | `./data/rooms.json` | Where live rooms are snapshotted so they survive a restart.                   |
 | `ROOM_PERSISTENCE`  | `true`              | Set to `false` to keep rooms in memory only.                                   |
 | `COOPOLY_DEV_TOOLS` | `false`             | Set to `true` to accept the developer messages that inject cards and money.     |
@@ -121,18 +119,14 @@ self-hosted instance exposes nothing it didn't before.
 | `ADMIN_TOKEN`       | _(unset)_           | Bearer token for posting maintenance notices. **Unset means the write endpoints 404** — nothing to attack. |
 | `NOTICE_PATH`       | `./data/notice.json` | Where the maintenance notice is kept so it survives the restart it announces. |
 
-Browser-side analytics are additionally restricted by `data-domains` on the
-Umami script tag in `client/index.html`, so a self-hosted or local build sends
-no pageviews.
-
 ## How to Play
 
 1. One player creates a room and shares the 6-digit code
-2. Other players join with the code (2-6 players)
-3. The host starts the game
-4. Be the first to collect 3 complete property sets!
+2. Others join with the code, the link or the QR code (2-6 players, or 2-5 in No Mercy); the host can add bots
+3. The host picks the rules and starts the game
+4. Be the first to collect 3 complete property sets! (House rules can change the number.)
 
-See [docs/GAME_RULES.md](docs/GAME_RULES.md) for the full rules reference.
+See [docs/GAME_RULES.md](docs/GAME_RULES.md) for the house rules reference. No Mercy's rules are in the game, under Rules.
 
 ## Tech Stack
 
