@@ -289,6 +289,8 @@ button.card { transition: transform 160ms var(--ease), box-shadow 160ms; }
 .stack-set[data-off] > .stack-label { font-style: normal; }
 .card.can { outline: 3px solid var(--go); outline-offset: 0; box-shadow: 0 0 0 4px var(--road); z-index: 1; }
 .card.can[data-on="true"] { outline: 5px solid var(--go); z-index: 2; }
+/* A covered card stays covered, so the ones in front keep their names. */
+.stack-cards .card.can[data-on="true"] { z-index: 1; }
 .stack-set[data-can] { outline: 4px solid var(--go); outline-offset: 3px; box-shadow: 0 0 0 8px var(--road); }
 .stack-set[data-on] { outline-width: 7px; }
 

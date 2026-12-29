@@ -86,7 +86,7 @@ export function SetStack({ set, width, column = width, style = "big", named, fre
       <span className="stack-cards" style={{ width, height: s.height }}>
         {Array.from({ length: missing }, (_, i) => <i key={i} className="pile-slot" style={{ top: s.last + (missing - i) * s.peek, height: s.full }} />)}
         {cards.map((c, i) => (
-          <GameCard key={c.id} card={c} width={width} snug={isSnug(width)} form={i === cards.length - 1 ? "full" : "strip"} style={{ position: "absolute", top: s.tops[i], left: 0 }} {...extra(c, i === cards.length - 1)} />
+          <GameCard key={c.id} card={c} width={width} snug={isSnug(width)} form={i === cards.length - 1 ? "full" : "strip"} style={{ position: "absolute", top: s.tops[i], left: 0, ...(i < cards.length - 1 ? { height: s.tops[i + 1] - s.tops[i] + width * 0.07 + 2 } : {}) }} {...extra(c, i === cards.length - 1)} />
         ))}
       </span>
     );
