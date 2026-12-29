@@ -13,6 +13,7 @@ export const en: Translations = {
     orJoin: "or join",
     roomCodePlaceholder: "Game code · 6 digits",
     buyMeACoffee: "Buy me a coffee",
+    madeWithLoveBy: "Made with ♥ by",
     credits: "Credits",
     scanQrTitle: "Scan QR Code",
     scanQrHint: "Point your camera at a game QR code",
