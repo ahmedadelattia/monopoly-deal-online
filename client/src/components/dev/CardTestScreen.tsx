@@ -1,17 +1,3 @@
-// CardTestScreen — every card variant rendered side-by-side so we can
-// eyeball whether new card-design tweaks broke any case. Mounted via
-// `?test=cards` on the root URL (see App.tsx).
-//
-// Sections:
-//   • Money (1, 2, 3, 4, 5, 10)
-//   • Properties (one card per color)
-//   • 2-color wildcards (a few representative pairs)
-//   • Rainbow / property wildcard
-//   • Action cards (every CardType.*)
-//   • Rent cards (a few dual-color + wild)
-//   • Card backs
-//   • States: rest / selected / disabled (sample card)
-
 import { GameCard, CardBack } from "../cards/GameCard";
 import { PropertyColor, CardType } from "../../types/game";
 import type { Card } from "../../types/game";
@@ -108,7 +94,6 @@ function rentWildCard(): Card {
 }
 
 const moneyCards = [1, 2, 3, 4, 5, 10].map(moneyCard);
-const propertyCards = rainbowColors.map(propertyCard);
 const wildcards = [
   wildcardCard(PropertyColor.Brown, PropertyColor.LightBlue),
   wildcardCard(PropertyColor.Pink, PropertyColor.Orange),
@@ -139,153 +124,38 @@ const rentCards = [
   rentWildCard(),
 ];
 
-function Section({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section style={{ marginBottom: 24 }}>
-      <h2
-        style={{
-          fontFamily: "var(--font-mono)",
-          fontSize: 11,
-          letterSpacing: "0.08em",
-          color: "rgba(245,234,208,0.7)",
-          textTransform: "uppercase",
-          marginBottom: 8,
-        }}
-      >
-        {title}
-      </h2>
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: 12,
-          padding: 8,
-          background: "rgba(0,0,0,0.18)",
-          borderRadius: 10,
-          border: "1px solid rgba(255,255,255,0.05)",
-        }}
-      >
-        {children}
-      </div>
+const ALL_PROPERTIES: [PropertyColor, string[]][] = [
+  [PropertyColor.Brown, ["Baltic Avenue", "Mediterranean Avenue"]],
+  [PropertyColor.LightBlue, ["Connecticut Avenue", "Oriental Avenue", "Vermont Avenue"]],
+  [PropertyColor.Pink, ["St. Charles Place", "Virginia Avenue", "States Avenue"]],
+  [PropertyColor.Orange, ["New York Avenue", "St. James Place", "Tennessee Avenue"]],
+  [PropertyColor.Red, ["Illinois Avenue", "Indiana Avenue", "Kentucky Avenue"]],
+  [PropertyColor.Yellow, ["Atlantic Avenue", "Marvin Gardens", "Ventnor Avenue"]],
+  [PropertyColor.Green, ["North Carolina Avenue", "Pacific Avenue", "Pennsylvania Avenue"]],
+  [PropertyColor.DarkBlue, ["Boardwalk", "Park Place"]],
+  [PropertyColor.Railroad, ["B&O Railroad", "Pennsylvania Railroad", "Reading Railroad", "Short Line"]],
+  [PropertyColor.Utility, ["Electric Company", "Water Works"]],
+];
+
+/** Every card in the deck, for checking artwork and names. `?w=` sets the
+ *  width, so the smallest hand size can be checked too. */
+export function CardTestScreen() {
+  const width = Number(new URLSearchParams(window.location.search).get("w")) || 116;
+  const row = (title: string, cards: Card[]) => (
+    <section>
+      <h2>{title}</h2>
+      <div className="card-row">{cards.map((c) => <GameCard key={c.id} card={c} width={width} />)}</div>
     </section>
   );
-}
-
-export function CardTestScreen() {
   return (
-    <div
-      className="felt-emerald felt-surface no-text-select"
-      style={{
-        minHeight: "100vh",
-        padding: 24,
-        color: "#f5ead0",
-        fontFamily: "var(--font-ui)",
-        position: "relative",
-      }}
-    >
-      <h1
-        style={{
-          fontFamily: "var(--font-display)",
-          fontSize: 28,
-          fontWeight: 800,
-          letterSpacing: "-0.01em",
-          marginBottom: 4,
-        }}
-      >
-        Card Designs · Test Screen
-      </h1>
-      <p
-        style={{
-          fontFamily: "var(--font-mono)",
-          fontSize: 11,
-          letterSpacing: "0.06em",
-          color: "rgba(245,234,208,0.55)",
-          textTransform: "uppercase",
-          marginBottom: 24,
-        }}
-      >
-        Every card variant — eyeball check
-      </p>
-
-      <Section title="Money">
-        {moneyCards.map((c) => (
-          <GameCard key={c.id} card={c} width={96} disableHover />
-        ))}
-      </Section>
-
-      <Section title="Properties (one per color)">
-        {propertyCards.map((c) => (
-          <GameCard key={c.id} card={c} width={96} disableHover />
-        ))}
-      </Section>
-
-      <Section title="Two-color wildcards">
-        {wildcards.map((c) => (
-          <GameCard key={c.id} card={c} width={96} disableHover />
-        ))}
-      </Section>
-
-      <Section title="Two-color wildcards (large 116px)">
-        {wildcards.slice(0, 3).map((c) => (
-          <GameCard key={c.id} card={c} width={116} disableHover />
-        ))}
-      </Section>
-
-      <Section title="Rainbow / property wildcard">
-        {rainbow.map((c) => (
-          <GameCard key={c.id} card={c} width={96} disableHover />
-        ))}
-      </Section>
-
-      <Section title="Action cards">
-        {actionCards.map((c) => (
-          <GameCard key={c.id} card={c} width={96} disableHover />
-        ))}
-      </Section>
-
-      <Section title="Rent cards">
-        {rentCards.map((c) => (
-          <GameCard key={c.id} card={c} width={96} disableHover />
-        ))}
-      </Section>
-
-      <Section title="Card back">
-        <CardBack width={96} />
-        <CardBack width={116} />
-        <CardBack width={96} useSocialistTheme />
-      </Section>
-
-      <Section title="States (sample property)">
-        <GameCard
-          card={propertyCards[3]!}
-          width={96}
-          disableHover
-        />
-        <GameCard
-          card={propertyCards[3]!}
-          width={96}
-          selected
-          disableHover
-        />
-        <GameCard
-          card={propertyCards[3]!}
-          width={96}
-          disabled
-          disableHover
-        />
-      </Section>
-
-      <Section title="States (sample action)">
-        <GameCard card={actionCards[1]!} width={96} disableHover />
-        <GameCard card={actionCards[1]!} width={96} selected disableHover />
-        <GameCard card={actionCards[1]!} width={96} disabled disableHover />
-      </Section>
+    <div className="cards-sheet felt-emerald">
+      {row("Money", moneyCards)}
+      {row("Rent", rentCards)}
+      {row("Actions", actionCards)}
+      {row("Wild properties", [...wildcards, ...rainbow])}
+      {row("Properties", ALL_PROPERTIES.flatMap(([color, names]) => names.map((name) => ({ ...propertyCard(color), name }))))}
+      <h2>Card back</h2>
+      <CardBack width={width} />
     </div>
   );
 }
