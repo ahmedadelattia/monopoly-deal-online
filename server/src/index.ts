@@ -1,10 +1,12 @@
 import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
+import { basicAuth } from "hono/basic-auth";
 import { RoomManager } from "./rooms/room-manager.ts";
 import { createApiRoutes } from "./routes/api.ts";
 import { createWebSocketHandlers } from "./ws/websocket-handler.ts";
 import { FileRoomStore, NullRoomStore } from "./rooms/room-store.ts";
 import { NoticeService } from "./notice.ts";
+import { Analytics } from "./analytics.ts";
 
 const PORT = Number(process.env.PORT) || 3000;
 
@@ -28,8 +30,10 @@ const roomManager = new RoomManager(roomStore, undefined, SNAPSHOT_INTERVAL_MS);
 const notices = new NoticeService(process.env.NOTICE_PATH || "./data/notice.json");
 notices.load();
 
+const analytics = new Analytics(process.env.ANALYTICS_PATH || "./data/analytics.json");
+
 const { handlers: wsHandlers, resumeBotTurns, stopBroadcasting } =
-  createWebSocketHandlers(roomManager, notices);
+  createWebSocketHandlers(roomManager, notices, analytics);
 
 // Pick up where the previous process left off. Clients reconnect on their own
 // (the socket retries after 2s and re-sends JOIN_ROOM from stored credentials),
@@ -40,7 +44,16 @@ resumeBotTurns(restoredRooms);
 const app = new Hono();
 
 // API routes
-app.route("/api", createApiRoutes(roomManager, notices));
+app.route("/api", createApiRoutes(roomManager, notices, analytics));
+
+// The stats page only exists on a server that has been given a password for it.
+const STATS_PASSWORD = process.env.STATS_PASSWORD;
+if (STATS_PASSWORD) {
+  app.get("/stats", basicAuth({ username: "stats", password: STATS_PASSWORD }), (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.html(analytics.report());
+  });
+}
 
 // Health check
 app.get("/health", (c) => c.json({ status: "ok", rooms: roomManager.getRoomCount() }));
@@ -57,6 +70,12 @@ const server = Bun.serve({
   hostname: "0.0.0.0", // Listen on all network interfaces
   fetch(req, server) {
     const url = new URL(req.url);
+
+    // One address for search engines: www goes to the bare domain.
+    const host = req.headers.get("host") ?? "";
+    if (host.startsWith("www.")) {
+      return Response.redirect(`https://${host.slice(4)}${url.pathname}${url.search}`, 301);
+    }
 
     if (url.pathname === "/ws") {
       const upgraded = server.upgrade(req, {
@@ -100,6 +119,7 @@ function shutdown() {
   roomManager.persist();
   stopBroadcasting();
   notices.destroy();
+  analytics.destroy();
   roomManager.destroy();
   server.stop();
   process.exit(0);

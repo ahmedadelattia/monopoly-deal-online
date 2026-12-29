@@ -3,3 +3,6 @@ Allow: /
 Disallow: /game/
 Disallow: /room/
 Disallow: /join/
+Disallow: /api/
+
+Sitemap: https://monopolydealonline.com/sitemap.xml

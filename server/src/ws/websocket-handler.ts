@@ -1,3 +1,4 @@
+import type { Analytics } from "../analytics.ts";
 import type { ServerWebSocket } from "bun";
 import {
   type ClientMessage,
@@ -52,6 +53,7 @@ const seatHoldTimers = new Map<string, Timer>();
 export function createWebSocketHandlers(
   roomManager: RoomManager,
   notices?: NoticeService,
+  analytics?: Analytics,
 ) {
   function send(ws: GameWebSocket, message: ServerMessage): void {
     ws.send(JSON.stringify(message));
@@ -556,6 +558,7 @@ export function createWebSocketHandlers(
     if (game.phase === GamePhase.Waiting) requireTwoPresent(game);
 
     roomManager.startGame(roomCode);
+    analytics?.game(`started ${modeOf(game)}`);
     broadcastToRoom(roomCode, { type: "GAME_STARTED" });
     sendStateToAll(roomCode);
 
@@ -968,6 +971,7 @@ export function createWebSocketHandlers(
     requireTwoPresent(game);
 
     roomManager.getEngine().rematchGame(game);
+    analytics?.game(`started ${modeOf(game)}`);
 
     broadcastToRoom(roomCode, { type: "GAME_STARTED" });
     sendStateToAll(roomCode);
@@ -998,6 +1002,10 @@ export function createWebSocketHandlers(
     checkBotTurn(roomCode);
   }
 
+  function modeOf(game: GameState): string {
+    return game.settings.mode === "noMercy" ? "No Mercy" : "classic";
+  }
+
   function checkGameEnd(roomCode: string): void {
     const game = roomManager.getRoom(roomCode);
     if (!game) return;
@@ -1007,6 +1015,7 @@ export function createWebSocketHandlers(
       !game.gameEndedBroadcasted
     ) {
       game.gameEndedBroadcasted = true;
+      analytics?.game(`finished ${modeOf(game)}`);
       const winner = game.players.find((p) => p.id === game.winner);
       broadcastToRoom(roomCode, {
         type: "GAME_ENDED",

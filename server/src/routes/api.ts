@@ -3,12 +3,13 @@ import type { Context } from "hono";
 import { timingSafeEqual } from "node:crypto";
 import { RoomManager } from "../rooms/room-manager.ts";
 import { sanitizeSettings, toClientState, type ServerNotice } from "../models/types.ts";
+import type { Analytics } from "../analytics.ts";
 import { MAX_MESSAGE_LENGTH, NoticeService } from "../notice.ts";
 
 /** A notice can be announced at most this far ahead — a typo guard, mostly. */
 const MAX_LEAD_MS = 7 * 24 * 60 * 60 * 1000;
 
-export function createApiRoutes(roomManager: RoomManager, notices: NoticeService) {
+export function createApiRoutes(roomManager: RoomManager, notices: NoticeService, analytics?: Analytics) {
   const api = new Hono();
 
   // The body is optional: a client may pass the settings and visibility it
@@ -26,7 +27,22 @@ export function createApiRoutes(roomManager: RoomManager, notices: NoticeService
       settings: sanitizeSettings(prefs.settings),
       isPublic: prefs.isPublic === true,
     });
+    analytics?.game("created");
     return c.json({ roomCode: game.id });
+  });
+
+  // One beacon per page load. Sent by the app rather than counted on the server
+  // because the service worker answers repeat visits without asking us.
+  api.post("/visit", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { referrer?: unknown } | null;
+    analytics?.visit({
+      ip: c.req.header("cf-connecting-ip") ?? (c.env as { ip?: { address?: string } })?.ip?.address ?? "",
+      userAgent: c.req.header("user-agent") ?? "",
+      referrer: typeof body?.referrer === "string" ? body.referrer.slice(0, 300) : "",
+      country: c.req.header("cf-ipcountry") ?? "",
+      host: (c.req.header("host") ?? "").replace(/^www\./, ""),
+    });
+    return c.body(null, 204);
   });
 
   // How many people are playing right now, for status pages. A count and
