@@ -58,7 +58,7 @@ export function EndGameSummary({ players, winnerId, currentPlayerId, settings, g
       <Confetti />
       <header className="end-hero">
         <h1>{won ? f.youWin : fmt(t.table.evWon, { name: winner.name })}</h1>
-        <p><q>{quipForRank(1, won, winner.id, gameSeed)}</q></p>
+        <p><q dir="auto">{quipForRank(1, won, winner.id, gameSeed)}</q></p>
         <House look={lookOf(players, winner.id)} roof={64}>
           <span className="end-sets">{winner.properties.filter(isSetComplete).map((s, i) => <SetStack key={i} set={s} width={92} column={112} named />)}</span>
         </House>
@@ -77,7 +77,7 @@ export function EndGameSummary({ players, winnerId, currentPlayerId, settings, g
                   <span>{fmt(t.table.setsProgress, { n: completeSetCount(p, settings.allowDuplicateSets), max: settings.setsToWin })}</span>
                   <span>{f.bank}: <span dir="ltr">{bankTotal(p)}M</span></span>
                 </div>
-                <p className="muted" style={{ margin: "2px 0 0" }}><q>{quipForRank(i + 1, p.id === currentPlayerId, p.id, gameSeed)}</q></p>
+                <p className="muted" style={{ margin: "2px 0 0" }}><q dir="auto">{quipForRank(i + 1, p.id === currentPlayerId, p.id, gameSeed)}</q></p>
                 {i > 0 && p.properties.length > 0 && (
                   <div className="end-loose">{p.properties.map((s, n) => <SetStack key={n} set={s} width={118} style="compact" />)}</div>
                 )}

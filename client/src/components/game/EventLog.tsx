@@ -32,7 +32,7 @@ export function Piles({ state, width = 78 }: { state: ClientGameState; width?: n
         <figcaption style={{ marginTop: 5, fontSize: 14, fontWeight: 600 }}>{t.game.deck}: {state.deckCount}</figcaption>
       </figure>
       <figure style={{ margin: 0 }}>
-        {top ? <GameCard card={top} width={width} /> : <div className="block-lot empty" style={{ width, height: width * 1.46, margin: 0 }} />}
+        {top ? <GameCard card={top} width={width} /> : <div style={{ width, height: width * 1.46, border: "2px dashed currentColor", borderRadius: 6, opacity: 0.5 }} />}
         <figcaption style={{ marginTop: 5, fontSize: 14, fontWeight: 600 }}>{t.game.discardPile}: {state.discardPile.length}</figcaption>
       </figure>
     </div>

@@ -236,7 +236,7 @@ export function ShareModal({
             {setColors.map((c, i) => <i key={i} style={{ width: 38, height: 38, background: PROPERTY_COLOR_HEX[c], border: "1.5px solid var(--ink)" }} />)}
           </div>
         )}
-        <p style={{ fontSize: 19, fontWeight: 700 }}><q>{quip}</q></p>
+        <p style={{ fontSize: 19, fontWeight: 700 }}><q dir="auto">{quip}</q></p>
         <p>{metaLine}</p>
         <p>{window.location.hostname}</p>
       </div>

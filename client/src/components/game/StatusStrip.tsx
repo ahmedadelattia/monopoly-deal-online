@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Menu } from "lucide-react";
 import { useCardText } from "../../utils/card-text";
-import { fmt } from "../../i18n/format";
+import { comma, fmt } from "../../i18n/format";
 import { textWidth, useFontVersion } from "../../utils/fit-text";
 import { FitText } from "../cards/FitText";
 
@@ -50,7 +50,7 @@ export function StatusStrip({ view, width, seconds, multiplier, badge, onEndTurn
   let pips: ReactNode = null;
   let main: { label: string; act: () => void; off?: boolean } | null = null;
 
-  if (view.kind === "waiting") title = fmt(x.waitingFor, { names: view.names.join(", ") });
+  if (view.kind === "waiting") title = fmt(x.waitingFor, { names: view.names.join(comma()) });
   else if (view.kind === "theirs") title = fmt(x.isPlaying, { name: view.name });
   else if (view.kind === "discard") {
     title = fmt(x.chooseDiscard, { n: view.excess });

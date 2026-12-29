@@ -52,14 +52,14 @@ export function LobbyScreen({ onCreateRoom, onJoinRoom, musicControls, onlineCou
           </label>
           <button type="button" className="btn btn-lg btn-block btn-primary" disabled={!trimmed} onClick={() => onCreateRoom(trimmed)}>{t.lobby.createRoom}</button>
           <hr className="rule" style={{ margin: 0 }} />
-          <form onSubmit={join} className="join-row">
+          <form onSubmit={join}><label className="field-label" htmlFor="room-code">{t.lobby.roomCodePlaceholder}</label><div className="join-row">
             <input
-              className="field tabular" type="text" inputMode="numeric" maxLength={6} value={roomCode} aria-label={t.lobby.roomCodePlaceholder}
-              onChange={(e) => setRoomCode(e.target.value.replace(/\D/g, ""))} placeholder={t.lobby.roomCodePlaceholder}
+              id="room-code" className="field tabular" type="text" inputMode="numeric" maxLength={6} value={roomCode}
+              onChange={(e) => setRoomCode(e.target.value.replace(/\D/g, ""))}
             />
             <button type="button" className="btn btn-secondary" onClick={() => open("qr-scan")} aria-label={t.lobby.scanQrTitle} title={t.lobby.scanQrTitle}><ScanLine size={22} /></button>
             <button type="submit" className="btn btn-secondary" disabled={!canJoin}>{t.lobby.join}</button>
-          </form>
+          </div></form>
           {onBrowsePublicGames && (
             <button type="button" className="btn btn-block btn-secondary" disabled={!trimmed} onClick={() => onBrowsePublicGames(trimmed)}>
               <Globe size={19} aria-hidden="true" />{t.lobby.findPublicGame}{publicRoomCount > 0 && ` (${publicRoomCount})`}

@@ -505,6 +505,7 @@ button.card { transition: transform 160ms var(--ease), box-shadow 160ms; }
 .town-road { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 9px 12px 15px; background: var(--road); overflow: hidden; }
 .town-road::after { content: ""; position: absolute; inset: auto 0 4px; border-top: 4px dashed rgb(255 255 255 / 0.45); }
 .town-road .van { align-self: flex-end; }
+@media (max-width: 379px) { .town-road { gap: 6px; } .town-road > :nth-child(5) { display: none; } }
 .grass { flex: none; background: var(--lot); color: var(--lot-ink); --focus: #fff; }
 
 /* Houses with something written on them. */
@@ -512,6 +513,7 @@ button.card { transition: transform 160ms var(--ease), box-shadow 160ms; }
 .house > svg { display: block; width: 100%; flex: none; margin-bottom: -1px; }
 .house-wall { flex: 1; display: block; margin-inline: 3.3%; color: var(--ink); }
 .house-mark { flex: none; }
+.panel .house-mark .house-wall, .sheet .house-mark .house-wall { border: solid var(--road); border-width: 0 1.5px 1.5px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
@@ -548,6 +550,7 @@ button.card { transition: transform 160ms var(--ease), box-shadow 160ms; }
 @media (min-width: 760px) {
   .lobby-main { grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); }
   .lobby-title { text-align: start; align-self: center; }
+  .lobby-title h1 { font-size: min(104px, 10.6vw); }
 }
 /* Short screens keep the road and drop the houses, then drop both. */
 @media (max-height: 779px) { .town:not(.town-always) .street { display: none; } }

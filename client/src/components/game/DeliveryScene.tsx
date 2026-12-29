@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { CardType, type Card, type ClientGameState } from "../../types/game";
 import type { Delivery } from "../../utils/deliveries";
 import { useCardText, type CardText } from "../../utils/card-text";
-import { fmt } from "../../i18n/format";
+import { comma, fmt } from "../../i18n/format";
 import { GameCard } from "../cards/GameCard";
 import { ColorTag } from "../cards/ColorTag";
 import { NoteCard } from "./Holdings";
@@ -24,7 +24,7 @@ function sentence(d: Delivery, me: string, nameOf: (id?: string) => string, text
       return d.toId === me ? fmt(x.paysYou, { name: nameOf(from), n: total })
         : from === me ? fmt(x.youPay, { name: nameOf(d.toId), n: total })
           : fmt(x.evPaid, { name: nameOf(from), target: nameOf(d.toId), n: total });
-    case "nothing": return fmt(x.hasNothing, { name: d.parcels.map((p) => nameOf(p.playerId)).join(", ") });
+    case "nothing": return fmt(x.hasNothing, { name: d.parcels.map((p) => nameOf(p.playerId)).join(comma()) });
     case "slyDeal": return pick(x.takesYours, x.youTake, x.evTook);
     case "forceDeal": return pick(x.swapsYou, x.youSwap, x.evSwapped);
     case "dealBreaker": return pick(x.takesYourSet, x.youTakeSet, x.evTookSet);

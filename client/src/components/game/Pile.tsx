@@ -3,7 +3,7 @@ import {
   CardType, PROPERTY_COLOR_HEX, PropertyColor, SET_SIZE, calculateRent, isSetComplete,
   type Card, type PropertySet,
 } from "../../types/game";
-import { fmt } from "../../i18n/format";
+import { comma, fmt } from "../../i18n/format";
 import { useCardText, type CardText } from "../../utils/card-text";
 import { fitText } from "../../utils/fit-text";
 import { FitText } from "../cards/FitText";
@@ -53,8 +53,8 @@ function setSummary(set: PropertySet, text: CardText) {
   const cap = progress.charAt(0).toLocaleUpperCase() + progress.slice(1);
   return {
     full,
-    short: rent ? `${cap}, ${rent}` : cap,
-    long: rent ? `${cap}, ${word}\u00a0${rent}` : cap,
+    short: rent ? `${cap}${comma()}${rent}` : cap,
+    long: rent ? `${cap}${comma()}${word}\u00a0${rent}` : cap,
     spoken: [text.color(set.color), loose ? null : progress, rent && `${word} ${rent}`].filter(Boolean).join(", "),
   };
 }
@@ -107,7 +107,7 @@ export function SetStack({ set, width, column = width, style = "big", named, fre
   const all = (
     <>
       {body}
-      <FitText font="--font-ui" width={style === "big" ? column - 6 : width - 6} height={named ? 34 : style === "big" ? 18 : 16} max={style === "big" ? (width > 160 ? 17 : 14.5) : 12} min={9.5} maxLines={named ? 2 : 1} className="stack-label">{words}</FitText>
+      <FitText font="--font-ui" width={style === "big" ? column - 12 : width - 10} height={named ? 34 : style === "big" ? 18 : 16} max={style === "big" ? (width > 160 ? 17 : 14.5) : 12} min={9.5} maxLines={named ? 2 : 1} className="stack-label">{words}</FitText>
     </>
   );
   const spoken = `${sum.spoken}${off ? `, ${words}` : ""}: ${cards.map(text.name).join(", ")}`;

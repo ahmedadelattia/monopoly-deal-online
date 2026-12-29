@@ -30,3 +30,6 @@ export function fmt(template: string, vars?: Vars): string {
 export function capitalize(s: string): string {
   return s.replace(/^./, (c) => c.toUpperCase());
 }
+
+/** What stands between items of a list. Arabic and Urdu have their own comma. */
+export const comma = () => (/^(ar|ur)/.test(document.documentElement.lang) ? "، " : ", ");
