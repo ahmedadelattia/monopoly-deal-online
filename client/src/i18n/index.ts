@@ -193,8 +193,6 @@ export interface BaseTranslations {
     back: string;
     orJoin: string;
     roomCodePlaceholder: string;
-    buyMeACoffee: string;
-    madeWithLoveBy: string;
     credits: string;
     scanQrTitle: string;
     scanQrHint: string;
@@ -380,7 +378,6 @@ export interface BaseTranslations {
     backend: string;
     analytics: string;
     iconsBy: string;
-    madeBy: string;
   };
   rules: {
     eyebrow: string;
@@ -411,7 +408,6 @@ export interface BaseTranslations {
     sets: string;
     turn: string;
     next: string;
-    sourceCode: string;
     cancel: string;
     rules: string;
     gameRules: string;

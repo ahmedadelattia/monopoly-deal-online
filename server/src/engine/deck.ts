@@ -131,8 +131,8 @@ export function createDeck(): Card[] {
 }
 
 /**
- * How many of each money card No Mercy has, by value. The values are on the
- * cards; the counts come from a single source and may still be corrected here.
+ * How many of each money card No Mercy has, by value. Confirmed against a real
+ * deck.
  */
 export const NO_MERCY_MONEY: Record<number, number> = {
   1: 4,

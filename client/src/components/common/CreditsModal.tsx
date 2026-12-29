@@ -12,7 +12,7 @@ const FRONTEND = [
   ["Lucide", "https://lucide.dev"], ["mobile-drag-drop", "https://github.com/timruffles/mobile-drag-drop"],
   ["@web-kits/audio", "https://github.com/web-kits/audio"], ["web-haptics", "https://github.com/web-kits/web-haptics"],
   ["Tailwind CSS", "https://tailwindcss.com"], ["Vite", "https://vite.dev"],
-  ["TypeScript", "https://www.typescriptlang.org"], ["Umami", "https://umami.is"], ["Barlow", "https://github.com/jpt/barlow"],
+  ["TypeScript", "https://www.typescriptlang.org"], ["Barlow", "https://github.com/jpt/barlow"],
 ];
 const BACKEND = [["Bun", "https://bun.sh"], ["Hono", "https://hono.dev"], ["TypeScript", "https://www.typescriptlang.org"]];
 
@@ -33,8 +33,7 @@ export function CreditsModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
         <h3>{c.openSource}</h3>
         <p>{c.frontend}: {list(FRONTEND)}</p>
         <p>{c.backend}: {list(BACKEND)}</p>
-        <h3>{c.madeBy}</h3>
-        <p><A href="https://alex.wohlbruck.com">Alex Wohlbruck</A>, <A href="https://github.com/alexwohlbruck/coopoly-deal">{t.common.sourceCode}</A></p>
+        <p>Coopoly Deal, Alex Wohlbruck</p>
       </div>
     </Sheet>
   );
