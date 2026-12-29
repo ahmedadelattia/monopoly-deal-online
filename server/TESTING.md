@@ -2,21 +2,9 @@
 
 This document describes how to test game logic changes without needing to spin up the full browser environment.
 
-## Quick Test Script
-
-The fastest way to validate game logic changes:
-
-```bash
-./server/test-quick.sh
-```
-
-This runs:
-1. All unit tests (111 tests covering game mechanics)
-2. Resign functionality test
-
 ## Unit Tests
 
-Run the comprehensive unit test suite:
+Run the test suite:
 
 ```bash
 cd server
@@ -28,29 +16,14 @@ The test suite covers:
 - Card plays (money, property, action cards)
 - Turn management and phase transitions
 - All action cards (Pass Go, Sly Deal, Force Deal, Deal Breaker, etc.)
+- No Mercy: every card and ruling, and whole bot games
+- Rooms, seats and the WebSocket messages
 - Payment mechanics
 - Just Say No chains
 - Win conditions
 - Game settings
 - Rematch and resign functionality
 - Edge cases
-
-## Headless Game Simulation
-
-For testing full game flows with bot players:
-
-```bash
-# Test resign functionality
-bun run server/src/test-game-sim.ts resign
-
-# Test music files
-bun run server/src/test-game-sim.ts music
-
-# Run all tests
-bun run server/src/test-game-sim.ts all
-```
-
-Note: The full game simulation (2-player bot game) has some issues with action resolution loops and is not recommended for regular testing. Use unit tests instead.
 
 ## Adding New Tests
 

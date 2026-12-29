@@ -464,20 +464,6 @@ export const PROPERTY_COLOR_LABEL: Record<PropertyColor, string> = {
   [PropertyColor.Unassigned]: "Rainbow",
 };
 
-export const SOCIALIST_PROPERTY_COLOR_LABEL: Record<PropertyColor, string> = {
-  [PropertyColor.Brown]: "Brown",
-  [PropertyColor.LightBlue]: "Light Blue",
-  [PropertyColor.Pink]: "Pink",
-  [PropertyColor.Orange]: "Orange",
-  [PropertyColor.Red]: "Red",
-  [PropertyColor.Yellow]: "Yellow",
-  [PropertyColor.Green]: "Green",
-  [PropertyColor.DarkBlue]: "Dark Blue",
-  [PropertyColor.Railroad]: "Rail",
-  [PropertyColor.Utility]: "Energy",
-  [PropertyColor.Unassigned]: "Rainbow",
-};
-
 /**
  * Localized property-color name.
  *
@@ -567,70 +553,6 @@ export const PROPERTY_COLOR_FG: Record<PropertyColor, string> = {
   [PropertyColor.Unassigned]: "#141414",
 };
 
-export const CARD_TYPE_LABEL: Record<CardType, string> = {
-  [CardType.Money]: "Money",
-  [CardType.Property]: "Property",
-  [CardType.PropertyWildcard]: "Wild Property",
-  [CardType.RentDual]: "Rent",
-  [CardType.RentWild]: "Wild Rent",
-  [CardType.PassGo]: "Pass Go",
-  [CardType.SlyDeal]: "Sly Deal",
-  [CardType.ForceDeal]: "Force Deal",
-  [CardType.DealBreaker]: "Deal Breaker",
-  [CardType.DebtCollector]: "Debt Collector",
-  [CardType.Birthday]: "It's My Birthday",
-  [CardType.JustSayNo]: "Just Say No",
-  [CardType.DoubleTheRent]: "Double Rent",
-  [CardType.House]: "House",
-  [CardType.Hotel]: "Hotel",
-  [CardType.DoubleRentDual]: "Double Rent",
-  [CardType.DoubleRentWild]: "Wild Double Rent",
-  [CardType.ForcedDebt]: "Forced Debt",
-  [CardType.GoAgain]: "Go Again",
-  [CardType.Heist]: "Heist",
-  [CardType.MarketCrash]: "Market Crash",
-  [CardType.PassGoGoGo]: "Pass Go, Go, Go!",
-  [CardType.Repossession]: "Repossession",
-  [CardType.Shack]: "Shack",
-  [CardType.SuperSlyDeal]: "Super Sly Deal",
-  [CardType.TaxCollector]: "Tax Collector",
-  [CardType.ToughLuck]: "Tough Luck",
-  [CardType.UnfairTrade]: "Unfair Trade",
-  [CardType.Yoink]: "Yoink!",
-};
-
-export const SOCIALIST_CARD_TYPE_LABEL: Record<CardType, string> = {
-  [CardType.Money]: "Ledger",
-  [CardType.Property]: "State Asset",
-  [CardType.PropertyWildcard]: "General Asset",
-  [CardType.RentDual]: "Levy",
-  [CardType.RentWild]: "General Levy",
-  [CardType.PassGo]: "Production Quota",
-  [CardType.SlyDeal]: "Requisition",
-  [CardType.ForceDeal]: "Asset Exchange",
-  [CardType.DealBreaker]: "Nationalization",
-  [CardType.DebtCollector]: "Party Dues",
-  [CardType.Birthday]: "Union Dues",
-  [CardType.JustSayNo]: "Counter-Intelligence",
-  [CardType.DoubleTheRent]: "State Surplus",
-  [CardType.House]: "Marx Monument",
-  [CardType.Hotel]: "Lenin Mausoleum",
-  [CardType.DoubleRentDual]: "Double Levy",
-  [CardType.DoubleRentWild]: "General Double Levy",
-  [CardType.ForcedDebt]: "Forced Loan",
-  [CardType.GoAgain]: "Extra Shift",
-  [CardType.Heist]: "Bank Raid",
-  [CardType.MarketCrash]: "Crisis of Capital",
-  [CardType.PassGoGoGo]: "Record Harvest",
-  [CardType.Repossession]: "Land Reform",
-  [CardType.Shack]: "Communal Hut",
-  [CardType.SuperSlyDeal]: "Mass Requisition",
-  [CardType.TaxCollector]: "Redistribution",
-  [CardType.ToughLuck]: "House Search",
-  [CardType.UnfairTrade]: "Treasury Swap",
-  [CardType.Yoink]: "Emergency Levy",
-};
-
 /** Card-type key → the key used in `Translations["cardTypes"]`. */
 const CARD_TYPE_KEY: Partial<Record<CardType, keyof CardTypeLabels>> = {
   [CardType.Money]: "money",
@@ -684,28 +606,6 @@ export function isRainbowWildcard(card: Card): boolean {
 
 export function isSetComplete(set: PropertySet): boolean {
   return set.cards.length >= SET_SIZE[set.color];
-}
-
-export function isPlayerWaitingForAction(
-  gameState: ClientGameState,
-  playerId: string,
-): boolean {
-  if (
-    gameState.turn?.pendingWildcardAssignments?.some(
-      (a) => a.playerId === playerId,
-    )
-  ) {
-    return true;
-  }
-  if (gameState.turn?.pendingWildcardAssignment?.playerId === playerId) {
-    return true;
-  }
-  if (gameState.turn?.receivedCard?.playerId === playerId) return true;
-
-  const pendingAction = gameState.turn?.pendingAction;
-  if (!pendingAction) return false;
-
-  return mustAnswer(pendingAction, playerId) !== null;
 }
 
 /** Every open Just Say No exchange, whichever shape the server sent. */
